@@ -1,0 +1,7 @@
+.env
+vendor/
+node_modules/
+.env.local
+storage/
+bootstrap/cache/
+
