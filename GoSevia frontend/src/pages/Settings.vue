@@ -1,1 +1,0 @@
-<template><div><h3>Settings</h3><p>Settings controls will appear here.</p></div></template>

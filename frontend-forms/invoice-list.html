@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Invoices — GoSevia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+  :root{
+    --bg:#f8fafc;
+    --panel:#ffffff;
+    --ink:#0f172a;
+    --muted:#5b6b83;
+    --border:#e5e7eb;
+    --border-2:#eef2f7;
+    --sidebar:#0f1a25;
+    --sidebar-ink:#e5e7eb;
+    --accent:#ff6b5f;
+    --accent-600:#ff6b5f;
+    --accent-700:#ff5b4d;
+    --success:#cde7df;
+    --warn:#ffe3df;
+    --info:#d7e7ff;
+    --radius:14px;
+    --r-sm:10px;
+    --shadow:0 10px 30px rgba(17,24,39,.08);
+    --shadow-soft:0 2px 8px rgba(17,24,39,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    color:var(--ink);
+    background:var(--bg);
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+  }
+  .layout{display:grid; grid-template-columns: 260px 1fr; min-height:100dvh;}
+  aside{
+    background:var(--sidebar);
+    color:var(--sidebar-ink);
+    padding:22px 18px;
+  }
+  .brand{display:flex; align-items:center; gap:10px; font-weight:800; color:#fff; margin-bottom:22px;}
+  .brand .logo{display:inline-flex; width:34px;height:34px; border-radius:10px; align-items:center; justify-content:center; background:rgba(255,255,255,.14);}
+  nav{display:grid; gap:8px; margin-top:8px;}
+  .nav-link{
+    display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:12px; color:#d9e1ea; text-decoration:none; font-weight:600;
+  }
+  .nav-link:hover{background:rgba(255,255,255,.06)}
+  .nav-link.active{background:#1f2a37; color:#fff}
+  .icon{width:18px;height:18px; border-radius:4px; background:#223045}
+  main{padding:32px; display:block}
+  h1{margin:6px 0 16px; font-size:28px; letter-spacing:-0.01em}
+  h2{margin:0 0 12px; font-size:20px}
+  .toolbar{display:flex; align-items:center; gap:14px; flex-wrap:wrap}
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:10px;
+    background:var(--accent);
+    color:#fff; font-weight:700; border:0; border-radius:12px; padding:12px 16px; cursor:pointer;
+    box-shadow:0 8px 18px rgba(255,110,97,.35);
+  }
+  .btn.secondary{background:#fff; color:#111827; border:1px solid var(--border); box-shadow:var(--shadow-soft)}
+  .btn.ghost{background:transparent; color:#111827; border:1px dashed var(--border)}
+  .tabs{display:flex; gap:8px; background:#fff; border:1px solid var(--border); border-radius:12px; padding:6px}
+  .tab{padding:10px 14px; border-radius:10px; font-weight:600; color:#1f2937; text-decoration:none}
+  .tab.active{background:#11182710}
+  .search{flex:1; min-width:220px; display:flex; align-items:center; border:1px solid var(--border); background:#fff; border-radius:12px; padding:10px 12px; gap:10px}
+  .search input{border:0; outline:0; flex:1; font-size:15px; background:transparent}
+  .page-card{background:#fff; border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow-soft)}
+  .table{width:100%; border-collapse:separate; border-spacing:0; overflow:hidden; border:1px solid var(--border); border-radius:12px; background:#fff}
+  .table th,.table td{padding:14px 16px; text-align:left; border-bottom:1px solid var(--border-2); font-size:15px}
+  .table thead th{background:#fafbfd; font-weight:700}
+  .badge{display:inline-flex; align-items:center; padding:6px 10px; border-radius:999px; font-weight:700; font-size:13px}
+  .badge.active{background:#d9ece7; color:#0b6046}
+  .badge.low{background:#fae9e5; color:#8b3b2e}
+  .badge.due{background:#fde2e2; color:#8a3131}
+  .right-card{background:var(--accent); color:#fff; padding:18px; border-radius:12px}
+  .split{display:grid; grid-template-columns: 1fr 360px; gap:22px; align-items:start}
+  .chips{display:flex; gap:8px; flex-wrap:wrap}
+  .chip{background:#f3f4f6; border:1px solid var(--border); padding:8px 10px; border-radius:10px; font-weight:600; text-decoration:none; color:#1f2937}
+  .chip.active{background:#11182710}
+  .actions{display:flex; gap:10px; align-items:center}
+  .icon-btn{width:34px;height:34px; border-radius:10px; border:1px solid var(--border); background:#fff}
+  .footer-actions{display:flex; gap:10px; flex-wrap:wrap}
+  .form-grid{display:grid; grid-template-columns: repeat(6,1fr); gap:12px}
+  .input{border:1px solid var(--border); background:#fff; padding:12px 12px; border-radius:10px; width:100%}
+  .section{margin-top:24px}
+  .totals{background:#fff; border:1px solid var(--border); border-radius:12px; padding:16px}
+  .totals .row{display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px dashed #eef1f4}
+  .totals .row:last-child{border-bottom:0}
+  .total-strong{font-weight:800}
+  .pill{display:inline-flex; align-items:center; padding:8px 12px; border-radius:999px; background:#dbe7f3; color:#1f2a37; font-weight:700}
+  .card{background:#fff; border:1px solid var(--border); border-radius:14px; padding:18px}
+  .hero-card{background:#fff; border:1px solid var(--border); border-radius:18px; padding:24px; box-shadow:var(--shadow-soft)}
+  .hero-chart{background:#fff7f6; border:1px solid #ffe1dd; border-radius:16px; height:180px; margin-top:16px}
+  .divider{height:1px; background:#eef2f7; margin:18px 0}
+  .note{color:var(--muted); font-size:14px}
+  .right{justify-self:end}
+  @media (max-width: 1100px){
+    .layout{grid-template-columns: 72px 1fr}
+    aside{padding:18px 12px}
+    .brand span:last-child{display:none}
+    .nav-link span{display:none}
+  }
+  @media (max-width: 880px){
+    .split{grid-template-columns: 1fr}
+  }
+</style>
+</head>
+<body>
+  <div class="layout">
+    <aside>
+      <div class="brand">
+        <span class="logo"></span>
+        <span>GoSevia</span>
+      </div>
+      <nav>
+        <a class="nav-link active" href="#"><span class="icon"></span><span>Dashboard</span></a>
+        <a class="nav-link" href="#"><span class="icon"></span><span>Inventory</span></a>
+        <a class="nav-link" href="#"><span class="icon"></span><span>Clients</span></a>
+        <a class="nav-link" href="#"><span class="icon"></span><span>Invoices</span></a>
+        <a class="nav-link" href="#"><span class="icon"></span><span>Reports</span></a>
+        <a class="nav-link" href="#"><span class="icon"></span><span>Settings</span></a>
+      </nav>
+    </aside>
+    <main>
+      
+  <h1>Invoices</h1>
+  <div class="toolbar">
+    <div class="tabs">
+      <a class="tab" href="#">Draft</a>
+      <a class="tab" href="#">Final</a>
+      <a class="tab" href="#">Paid</a>
+      <a class="tab active" href="#">Overdue</a>
+    </div>
+    <div class="input" style="max-width:220px">Start date</div>
+    <div class="input" style="max-width:220px">Client</div>
+  </div>
+
+  <div class="section">
+    <h2>Invoices</h2>
+    <table class="table">
+      <thead><tr><th>Client</th><th>Status</th><th>Amount</th><th>Date</th><th>Actions</th></tr></thead>
+      <tbody>
+        <tr><td>Beta Ltd</td><td><span class="badge">Draft</span></td><td>$300.00</td><td>Sep 5, 2023</td><td class="actions"><button class="icon-btn"></button><button class="icon-btn"></button><button class="icon-btn"></button></td></tr>
+        <tr><td>Beta Ltd</td><td><span class="badge" style="background:#ddefe5; color:#115e3b">Paid</span></td><td>$250.00</td><td>Sep 25, 2023</td><td class="actions"><button class="icon-btn"></button><button class="icon-btn"></button><button class="icon-btn"></button></td></tr>
+        <tr><td>Acme Corporation</td><td><span class="badge due">Overdue</span></td><td>$450.00</td><td>Sep 20, 2023</td><td class="actions"><button class="icon-btn"></button><button class="icon-btn"></button><button class="icon-btn"></button></td></tr>
+        <tr><td>Acme Corporation</td><td><span class="badge due">Overdue</span></td><td>$350.00</td><td>Sep 15, 2023</td><td class="actions"><button class="icon-btn"></button><button class="icon-btn"></button><button class="icon-btn"></button></td></tr>
+        <tr><td>Acme Corporation</td><td><span class="badge due">Overdue</span></td><td>$1200.00</td><td>Sep 15, 2023</td><td class="actions"><button class="icon-btn"></button><button class="icon-btn"></button><button class="icon-btn"></button></td></tr>
+      </tbody>
+    </table>
+    <div style="display:flex; justify-content:flex-end; margin-top:18px">
+      <button class="btn">Create New</button>
+    </div>
+  </div>
+
+    </main>
+  </div>
+</body>
+</html>

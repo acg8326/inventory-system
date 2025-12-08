@@ -1,1 +1,0 @@
-<template><div><h3>Reports</h3><p>Report summary will appear here.</p></div></template>

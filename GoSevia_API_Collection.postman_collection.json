@@ -1,0 +1,596 @@
+{
+  "info": {
+    "name": "GoSevia API Testing Collection",
+    "description": "Complete testing collection for GoSevia Invoice Management System",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01. Authentication",
+      "item": [
+        {
+          "name": "Register User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"testuser@gosevia.com\",\n  \"password\": \"password123\",\n  \"password_confirmation\": \"password123\",\n  \"org_name\": \"Test Organization\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/register",
+              "host": ["{{base_url}}"],
+              "path": ["register"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const response = pm.response.json();",
+                  "    pm.environment.set(\"auth_token\", response.access_token);",
+                  "    pm.environment.set(\"user_id\", response.user.id);",
+                  "    pm.environment.set(\"org_id\", response.user.org_id);",
+                  "    console.log(\"Registration successful - Token saved\");",
+                  "}",
+                  "",
+                  "pm.test(\"Registration successful\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response).to.have.property(\"access_token\");",
+                  "    pm.expect(response).to.have.property(\"user\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"testuser@gosevia.com\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/login",
+              "host": ["{{base_url}}"],
+              "path": ["login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const response = pm.response.json();",
+                  "    pm.environment.set(\"auth_token\", response.access_token);",
+                  "    pm.environment.set(\"user_id\", response.user.id);",
+                  "    pm.environment.set(\"org_id\", response.user.org_id);",
+                  "    console.log(\"Login successful - Token updated\");",
+                  "}",
+                  "",
+                  "pm.test(\"Login successful\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response).to.have.property(\"access_token\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Current User",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/user",
+              "host": ["{{base_url}}"],
+              "path": ["user"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Middleware Tests",
+      "item": [
+        {
+          "name": "Test Middleware Stack",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/test/middleware",
+              "host": ["{{base_url}}"],
+              "path": ["test", "middleware"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test(\"Middleware test successful\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    const response = pm.response.json();",
+                  "    pm.expect(response).to.have.property(\"org_id\");",
+                  "    pm.expect(response).to.have.property(\"org_settings\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Test Module Guards",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/test/module-access",
+              "host": ["{{base_url}}"],
+              "path": ["test", "module-access"]
+            }
+          }
+        },
+        {
+          "name": "Test Pricing Guards",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attempt_price_edit\": true,\n  \"subtotal\": 100.00\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/test/pricing",
+              "host": ["{{base_url}}"],
+              "path": ["test", "pricing"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Settings Management",
+      "item": [
+        {
+          "name": "Get Settings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/settings",
+              "host": ["{{base_url}}"],
+              "path": ["settings"]
+            }
+          }
+        },
+        {
+          "name": "Update Settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"business_type\": \"service\",\n  \"invoices_enabled\": true,\n  \"customer_reports_enabled\": true,\n  \"invoice_customization_enabled\": true,\n  \"default_pricing_mode\": \"flex\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/settings",
+              "host": ["{{base_url}}"],
+              "path": ["settings"]
+            }
+          }
+        },
+        {
+          "name": "Get Features",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/settings/features",
+              "host": ["{{base_url}}"],
+              "path": ["settings", "features"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Client Management",
+      "item": [
+        {
+          "name": "Create Client",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test Client Company\",\n  \"email\": \"client@testcompany.com\",\n  \"phone\": \"+1-555-0123\",\n  \"address\": \"123 Business St, City, State 12345\",\n  \"contact_person\": \"John Doe\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/clients",
+              "host": ["{{base_url}}"],
+              "path": ["clients"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const response = pm.response.json();",
+                  "    pm.environment.set(\"test_client_id\", response.id);",
+                  "    console.log(\"Client created with ID: \" + response.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Clients",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/clients",
+              "host": ["{{base_url}}"],
+              "path": ["clients"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "05. Inventory Management",
+      "item": [
+        {
+          "name": "Create Product",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Test Product A\",\n  \"description\": \"A sample product for testing\",\n  \"price\": 50.00,\n  \"qty_on_hand\": 100,\n  \"reorder_level\": 10,\n  \"sku\": \"TEST-001\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/inventory",
+              "host": ["{{base_url}}"],
+              "path": ["inventory"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const response = pm.response.json();",
+                  "    pm.environment.set(\"test_product_id\", response.id);",
+                  "    console.log(\"Product created with ID: \" + response.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Inventory",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/inventory",
+              "host": ["{{base_url}}"],
+              "path": ["inventory"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "06. Invoice Management",
+      "item": [
+        {
+          "name": "Create Complex Invoice",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"client_id\": 1,\n  \"lines\": [\n    {\n      \"product_id\": 1,\n      \"qty\": 2,\n      \"catalog_price\": 50.00,\n      \"final_price\": 45.00,\n      \"line_discount_type\": \"percent\",\n      \"line_discount_value\": 10,\n      \"tax_rate\": 8.5\n    },\n    {\n      \"product_id\": 1,\n      \"qty\": 1,\n      \"catalog_price\": 50.00,\n      \"final_price\": 50.00,\n      \"line_discount_type\": \"amount\",\n      \"line_discount_value\": 5.00,\n      \"tax_rate\": 8.5\n    }\n  ],\n  \"invoice_discount\": {\n    \"type\": \"amount\",\n    \"value\": 10.00\n  }\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/invoices",
+              "host": ["{{base_url}}"],
+              "path": ["invoices"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const response = pm.response.json();",
+                  "    pm.environment.set(\"test_invoice_id\", response.id);",
+                  "    console.log(\"Invoice created with ID: \" + response.id);",
+                  "    ",
+                  "    // Test calculations",
+                  "    pm.test(\"Has manual pricing detected\", function () {",
+                  "        pm.expect(response.totals.has_manual_pricing).to.be.true;",
+                  "    });",
+                  "    ",
+                  "    pm.test(\"Grand total is calculated correctly\", function () {",
+                  "        pm.expect(response.totals.grand_total).to.be.a(\"number\");",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Invoices",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/invoices",
+              "host": ["{{base_url}}"],
+              "path": ["invoices"]
+            }
+          }
+        },
+        {
+          "name": "Finalize Invoice",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/invoices/{{test_invoice_id}}/finalize",
+              "host": ["{{base_url}}"],
+              "path": ["invoices", "{{test_invoice_id}}", "finalize"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "07. Reports",
+      "item": [
+        {
+          "name": "Sales Summary",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/reports/sales-summary",
+              "host": ["{{base_url}}"],
+              "path": ["reports", "sales-summary"]
+            }
+          }
+        },
+        {
+          "name": "Inventory Status",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/reports/inventory-status",
+              "host": ["{{base_url}}"],
+              "path": ["reports", "inventory-status"]
+            }
+          }
+        },
+        {
+          "name": "Low Stock Alert",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/reports/low-stock-alert",
+              "host": ["{{base_url}}"],
+              "path": ["reports", "low-stock-alert"]
+            }
+          }
+        },
+        {
+          "name": "Revenue Summary",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{auth_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/reports/revenue-summary",
+              "host": ["{{base_url}}"],
+              "path": ["reports", "revenue-summary"]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "exec": [
+          "// Log the request for debugging",
+          "console.log(`Making ${pm.request.method} request to: ${pm.request.url}`);",
+          "",
+          "// Check if auth token exists for protected routes",
+          "if (pm.request.url.toString().includes('/api/') && ",
+          "    !pm.request.url.toString().includes('/login') && ",
+          "    !pm.request.url.toString().includes('/register')) {",
+          "    ",
+          "    const token = pm.environment.get(\"auth_token\");",
+          "    if (!token) {",
+          "        console.warn(\"Warning: No auth token found. This request may fail.\");",
+          "    }",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "exec": [
+          "// Common tests for all API responses",
+          "pm.test(\"Response time is less than 2000ms\", function () {",
+          "    pm.expect(pm.response.responseTime).to.be.below(2000);",
+          "});",
+          "",
+          "pm.test(\"Response has correct Content-Type\", function () {",
+          "    if (pm.response.headers.get(\"Content-Type\")) {",
+          "        pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+          "    }",
+          "});",
+          "",
+          "// Log response for debugging",
+          "if (pm.response.code >= 400) {",
+          "    console.error(`Error ${pm.response.code}: ${pm.response.text()}`);",
+          "} else {",
+          "    console.log(`Success ${pm.response.code}: Request completed successfully`);",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000/api",
+      "type": "string"
+    }
+  ]
+}

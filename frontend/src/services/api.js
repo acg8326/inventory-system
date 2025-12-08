@@ -1,0 +1,389 @@
+import axios from 'axios'
+
+// API Configuration
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
+
+// Create axios instance
+const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: 30000,
+  withCredentials: true,
+  headers: {
+    'Content-Type': 'application/json',
+    'Accept': 'application/json'
+  }
+})
+
+// Request interceptor to add auth token
+apiClient.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem('auth_token')
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`
+    }
+    return config
+  },
+  (error) => {
+    return Promise.reject(error)
+  }
+)
+
+// Response interceptor for error handling
+apiClient.interceptors.response.use(
+  (response) => {
+    return response
+  },
+  (error) => {
+    if (error.response?.status === 401) {
+      // Clear token and redirect to login
+      localStorage.removeItem('auth_token')
+      localStorage.removeItem('user_data')
+      window.location.href = '/login'
+    }
+    return Promise.reject(error)
+  }
+)
+
+// API Service Class
+class ApiService {
+  
+  // Authentication endpoints
+  async login(credentials) {
+    const response = await apiClient.post('/login', credentials)
+    return response.data
+  }
+
+  async register(userData) {
+    const response = await apiClient.post('/register', userData)
+    return response.data
+  }
+
+  async logout() {
+    try {
+      console.log('Attempting logout with token:', localStorage.getItem('auth_token'))
+      const response = await apiClient.post('/logout')
+      console.log('Logout response:', response.data)
+      return response.data
+    } catch (error) {
+      console.error('Logout API error:', error)
+      throw error
+    }
+  }
+
+  async getUser() {
+    const response = await apiClient.get('/user')
+    return response.data
+  }
+
+  async getDashboardStats() {
+    const response = await apiClient.get('/dashboard-stats')
+    return response.data
+  }
+
+  async testConnection() {
+    const response = await apiClient.get('/test')
+    return response.data
+  }
+
+  async checkOrgName(orgName) {
+    const response = await apiClient.post('/check-org-name', { org_name: orgName })
+    return response.data
+  }
+
+  async forgotPassword(data) {
+    const response = await apiClient.post('/forgot-password', data)
+    return response.data
+  }
+
+  async resetPassword(data) {
+    const response = await apiClient.post('/reset-password', data) 
+    return response.data
+  }
+
+  async updateProfile(data) {
+    const response = await apiClient.put('/profile', data)
+    return response.data
+  }
+
+  async changePassword(data) {
+    const response = await apiClient.put('/change-password', data)
+    return response.data
+  }
+
+  // Dashboard endpoints
+  async getDashboardStats() {
+    const response = await apiClient.get('/dashboard-stats')
+    return response.data
+  }
+
+  // Organization endpoints
+  async getOrganizations() {
+    const response = await apiClient.get('/orgs')
+    return response.data
+  }
+
+  async getOrganization(id) {
+    const response = await apiClient.get(`/orgs/${id}`)
+    return response.data
+  }
+
+  async updateOrganization(id, data) {
+    const response = await apiClient.put(`/orgs/${id}`, data)
+    return response.data
+  }
+
+  // Settings endpoints
+  async getSettings() {
+    const response = await apiClient.get('/settings')
+    return response.data
+  }
+
+  async updateSettings(settings) {
+    const response = await apiClient.put('/settings', settings)
+    return response.data
+  }
+
+  async getFeatures() {
+    const response = await apiClient.get('/settings/features')
+    return response.data
+  }
+
+  async getInventoryMode() {
+    const response = await apiClient.get('/settings/inventory-mode')
+    return response.data
+  }
+
+  async updateInventoryMode(modeData) {
+    const response = await apiClient.put('/settings/inventory-mode', modeData)
+    return response.data
+  }
+
+  // Client endpoints
+  async getClients() {
+    const response = await apiClient.get('/clients')
+    return response.data
+  }
+
+  async getClient(id) {
+    const response = await apiClient.get(`/clients/${id}`)
+    return response.data
+  }
+
+  async createClient(clientData) {
+    const response = await apiClient.post('/clients', clientData)
+    return response.data
+  }
+
+  async updateClient(id, clientData) {
+    const response = await apiClient.put(`/clients/${id}`, clientData)
+    return response.data
+  }
+
+  async deleteClient(id) {
+    const response = await apiClient.delete(`/clients/${id}`)
+    return response.data
+  }
+
+  async getClientInvoices(id) {
+    const response = await apiClient.get(`/clients/${id}/invoices`)
+    return response.data
+  }
+
+  async getClientBalance(id) {
+    const response = await apiClient.get(`/clients/${id}/balance`)
+    return response.data
+  }
+
+  async getClientUsageHistory(id, params = {}) {
+    const response = await apiClient.get(`/clients/${id}/usage-history`, { params })
+    return response.data
+  }
+
+  async logClientUsage(id, usageData) {
+    const response = await apiClient.post(`/clients/${id}/usage`, usageData)
+    return response.data
+  }
+
+  // Inventory endpoints
+  async getInventory() {
+    const response = await apiClient.get('/inventory')
+    return response.data
+  }
+
+  async getInventoryItem(id) {
+    const response = await apiClient.get(`/inventory/${id}`)
+    return response.data
+  }
+
+  async createInventoryItem(itemData) {
+    const response = await apiClient.post('/inventory', itemData)
+    return response.data
+  }
+
+  async updateInventoryItem(id, itemData) {
+    const response = await apiClient.put(`/inventory/${id}`, itemData)
+    return response.data
+  }
+
+  async deleteInventoryItem(id) {
+    const response = await apiClient.delete(`/inventory/${id}`)
+    return response.data
+  }
+
+  async getLowStockItems() {
+    const response = await apiClient.get('/inventory/stats/low-stock')
+    return response.data
+  }
+
+  async auditInventory(id = null, params = {}) {
+    const url = id ? `/inventory/${id}/audit` : '/inventory/audit'
+    const response = await apiClient.get(url, { params })
+    return response.data
+  }
+
+  async reconcileInventory(id, params = {}) {
+    const response = await apiClient.post(`/inventory/${id}/reconcile`, params)
+    return response.data
+  }
+
+  async getInventoryMovements(id, params = {}) {
+    const response = await apiClient.get(`/inventory/${id}/movements`, { params })
+    return response.data
+  }
+
+  async adjustStock(id, adjustmentData) {
+    const response = await apiClient.post(`/inventory/${id}/adjust-stock`, adjustmentData)
+    return response.data
+  }
+
+  async getUsageSummary(id, params = {}) {
+    const response = await apiClient.get(`/inventory/${id}/usage-summary`, { params })
+    return response.data
+  }
+
+  async getIntegrityReport() {
+    const response = await apiClient.get('/inventory/integrity-report')
+    return response.data
+  }
+
+  // Invoice endpoints
+  async getInvoices() {
+    const response = await apiClient.get('/invoices')
+    return response.data
+  }
+
+  async getInvoice(id) {
+    const response = await apiClient.get(`/invoices/${id}`)
+    return response.data
+  }
+
+  async createInvoice(invoiceData) {
+    const response = await apiClient.post('/invoices', invoiceData)
+    return response.data
+  }
+
+  async updateInvoice(id, invoiceData) {
+    const response = await apiClient.put(`/invoices/${id}`, invoiceData)
+    return response.data
+  }
+
+  async deleteInvoice(id) {
+    const response = await apiClient.delete(`/invoices/${id}`)
+    return response.data
+  }
+
+  async finalizeInvoice(id) {
+    const response = await apiClient.post(`/invoices/${id}/finalize`)
+    return response.data
+  }
+
+  // Usage endpoints (for service-based businesses)
+  async getUsageLogs(params = {}) {
+    const response = await apiClient.get('/usage', { params })
+    return response.data
+  }
+
+  async createUsageLog(usageData) {
+    const response = await apiClient.post('/usage', usageData)
+    return response.data
+  }
+
+  async updateUsageLog(id, usageData) {
+    const response = await apiClient.put(`/usage/${id}`, usageData)
+    return response.data
+  }
+
+  async deleteUsageLog(id) {
+    const response = await apiClient.delete(`/usage/${id}`)
+    return response.data
+  }
+
+  async getUsageStatistics(params = {}) {
+    const response = await apiClient.get('/usage/statistics', { params })
+    return response.data
+  }
+
+  async getClientUsageSummary(params = {}) {
+    const response = await apiClient.get('/usage/client-summary', { params })
+    return response.data
+  }
+
+  async validateUsage(usageData) {
+    const response = await apiClient.post('/usage/validate', usageData)
+    return response.data
+  }
+
+  // Reports endpoints
+  async getSalesSummary(params = {}) {
+    const response = await apiClient.get('/reports/sales-summary', { params })
+    return response.data
+  }
+
+  async getInventoryStatus() {
+    const response = await apiClient.get('/reports/inventory-status')
+    return response.data
+  }
+
+  async getTopProducts(params = {}) {
+    const response = await apiClient.get('/reports/products-top', { params })
+    return response.data
+  }
+
+  async getCustomerInsights() {
+    const response = await apiClient.get('/reports/customers-insights')
+    return response.data
+  }
+
+  async getLowStockAlert() {
+    const response = await apiClient.get('/reports/low-stock-alert')
+    return response.data
+  }
+
+  async getRevenueSummary(params = {}) {
+    const response = await apiClient.get('/reports/revenue-summary', { params })
+    return response.data
+  }
+
+  // Generic API calls
+  async get(endpoint, params = {}) {
+    const response = await apiClient.get(endpoint, { params })
+    return response.data
+  }
+
+  async post(endpoint, data = {}) {
+    const response = await apiClient.post(endpoint, data)
+    return response.data
+  }
+
+  async put(endpoint, data = {}) {
+    const response = await apiClient.put(endpoint, data)
+    return response.data
+  }
+
+  async delete(endpoint) {
+    const response = await apiClient.delete(endpoint)
+    return response.data
+  }
+}
+
+export default new ApiService()

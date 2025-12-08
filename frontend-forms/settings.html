@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Settings — GoSevia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+  :root{
+    --bg:#f8fafc;
+    --panel:#ffffff;
+    --ink:#0f172a;
+    --muted:#5b6b83;
+    --border:#e5e7eb;
+    --border-2:#eef2f7;
+    --sidebar:#0f1a25;
+    --sidebar-ink:#e5e7eb;
+    --accent:#ff6b5f;
+    --accent-600:#ff6b5f;
+    --accent-700:#ff5b4d;
+    --good:#d9ece7;
+    --warn:#fde6e3;
+    --radius:14px;
+    --shadow-soft:0 2px 8px rgba(17,24,39,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    color:var(--ink);
+    background:var(--bg);
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+  }
+  .layout{display:grid; grid-template-columns: 260px 1fr; min-height:100dvh;}
+  aside{background:var(--sidebar); color:var(--sidebar-ink); padding:22px 18px;}
+  .brand{display:flex; align-items:center; gap:10px; font-weight:800; color:#fff; margin-bottom:22px;}
+  .brand .logo{display:inline-flex; width:34px;height:34px; border-radius:10px; align-items:center; justify-content:center; background:rgba(255,255,255,.14);}
+  nav{display:grid; gap:8px; margin-top:8px;}
+  .nav-link{display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:12px; color:#d9e1ea; text-decoration:none; font-weight:600;}
+  .nav-link:hover{background:rgba(255,255,255,.06)}
+  .nav-link.active{background:#1f2a37; color:#fff}
+  .icon{width:18px;height:18px; border-radius:4px; background:#223045}
+  main{padding:32px}
+  h1{margin:6px 0 16px; font-size:28px; letter-spacing:-0.01em}
+  h2{margin:0 0 12px; font-size:20px}
+  .grid-3{display:grid; grid-template-columns: repeat(3,1fr); gap:18px}
+  .stat{border-radius:14px; padding:18px; color:#fff; background:#121b26;}
+  .stat.accent{background:var(--accent)}
+  .card{background:#fff; border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow-soft); padding:18px}
+  .table{width:100%; border-collapse:separate; border-spacing:0; overflow:hidden; border:1px solid var(--border); border-radius:12px; background:#fff}
+  .table th,.table td{padding:14px 16px; text-align:left; border-bottom:1px solid var(--border-2); font-size:15px}
+  .table thead th{background:#fafbfd; font-weight:700}
+  .badge{display:inline-flex; align-items:center; padding:6px 10px; border-radius:999px; font-weight:700; font-size:13px}
+  .badge.in{background:#d9ece7; color:#0b6046}
+  .badge.low{background:#fae9e5; color:#8b3b2e}
+  .btn{display:inline-flex; align-items:center; justify-content:center; gap:10px; background:var(--accent); color:#fff; font-weight:700; border:0; border-radius:12px; padding:12px 16px; cursor:pointer; box-shadow:0 8px 18px rgba(255,110,97,.35);}
+  .btn.secondary{background:#fff; color:#111827; border:1px solid var(--border); box-shadow:var(--shadow-soft)}
+  .toolbar{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px}
+  .right{margin-left:auto}
+  .kpis{display:grid; grid-template-columns: 2fr 1fr; gap:18px}
+  .kpi{background:#fff; border:1px solid var(--border); border-radius:14px; padding:16px}
+  .kpi strong{font-size:28px}
+  .chips{display:flex; gap:10px; flex-wrap:wrap}
+  .chip{background:#fff; border:1px solid var(--border); padding:8px 10px; border-radius:10px; font-weight:600; text-decoration:none; color:#1f2937}
+  .controls{display:flex; gap:10px; align-items:center}
+  .ctrl{background:#fff; border:1px solid var(--border); border-radius:12px; padding:10px 12px}
+  .mini-spark{width:44px;height:16px; background:linear-gradient(90deg,#d2def0,#a3b9da); border-radius:8px}
+  @media (max-width: 1100px){
+    .layout{grid-template-columns: 72px 1fr}
+    aside{padding:18px 12px}
+    .brand span:last-child{display:none}
+    .nav-link span{display:none}
+    .grid-3{grid-template-columns:1fr}
+    .kpis{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+  <div class="layout">
+    <aside>
+      <div class="brand"><span class="logo"></span><span>GoSevia</span></div>
+      <nav>
+        <a class="nav-link active" href="#"><span class="icon"></span><span>Dashboard</span></a>
+        <a class="nav-link" href="#"><span class="icon"></span><span>Inventory</span></a>
+        <a class="nav-link" href="#"><span class="icon"></span><span>Clients</span></a>
+        <a class="nav-link" href="#"><span class="icon"></span><span>Invoices</span></a>
+        <a class="nav-link" href="#"><span class="icon"></span><span>Reports</span></a>
+        <a class="nav-link" href="#"><span class="icon"></span><span>Settings</span></a>
+      </nav>
+    </aside>
+    <main>
+      
+  <div class="card" style="padding:0; overflow:hidden">
+    <div style="display:grid; grid-template-columns: 280px 1fr">
+      <div style="background:#0e1a2a; color:#dbe5f0; padding:18px">
+        <div style="display:flex; align-items:center; gap:8px; color:#fff; font-weight:800; margin-bottom:10px">
+          <div class="logo" style="width:28px;height:28px; background:#ff6b5f33; border-radius:8px"></div>
+          GGosevia
+        </div>
+        <div style="font-size:12px; letter-spacing:.08em; opacity:.8; margin:16px 0 6px">ORGANIZATION</div>
+        <div class="chips" style="display:grid; gap:6px">
+          <a class="chip" style="background:#162435; color:#fff; border:0">Overview</a>
+          <a class="chip" style="background:transparent; color:#cbd5e1; border-color:#2b3a52">Plan & Billing</a>
+          <a class="chip" style="background:transparent; color:#cbd5e1; border-color:#2b3a52">Module Toggles</a>
+          <a class="chip" style="background:transparent; color:#cbd5e1; border-color:#2b3a52">User Management</a>
+        </div>
+        <div style="font-size:12px; letter-spacing:.08em; opacity:.8; margin:18px 0 6px">MY ACCOUNT</div>
+        <div class="chips" style="display:grid; gap:6px">
+          <a class="chip" style="background:transparent; color:#cbd5e1; border-color:#2b3a52">Profile</a>
+          <a class="chip" style="background:transparent; color:#cbd5e1; border-color:#2b3a52">Change Password</a>
+        </div>
+        <div style="font-size:12px; letter-spacing:.08em; opacity:.8; margin:18px 0 6px">FEATURE SETTINGS</div>
+        <div class="chips" style="display:grid; gap:6px">
+          <a class="chip" style="background:transparent; color:#cbd5e1; border-color:#2b3a52">Inventory Settings</a>
+          <a class="chip" style="background:transparent; color:#cbd5e1; border-color:#2b3a52">Invoicing Settings</a>
+          <a class="chip" style="background:transparent; color:#cbd5e1; border-color:#2b3a52">Reports Settings</a>
+        </div>
+        <div style="font-size:12px; letter-spacing:.08em; opacity:.8; margin:18px 0 6px">SUPPORT</div>
+        <div class="chips" style="display:grid; gap:6px">
+          <a class="chip" style="background:transparent; color:#cbd5e1; border-color:#2b3a52">Contact Support</a>
+        </div>
+        <div class="card" style="margin-top:16px; background:#152033; border-color:#24324a; color:#fff"><div>Current Plan:</div><strong style="color:#ff7b6e">Growth</strong></div>
+      </div>
+      <div style="padding:22px">
+        <div class="chips" style="margin-bottom:10px"><a class="chip" href="#">Settings</a><a class="chip" href="#">Organization</a></div>
+        <h1>Settings</h1>
+
+        <div class="card" style="display:grid; grid-template-columns: 1fr 140px; gap:16px; align-items:center">
+          <div>
+            <h2>Organization Info</h2>
+            <div style="display:grid; gap:6px; color:#122132">
+              <div><span class="muted">Business Name</span><div>Retail</div></div>
+              <div><span class="muted">Pricing Mode</span><div>Tax-exclusive</div></div>
+              <div><span class="muted">Address</span><div>123 Business St.</div></div>
+            </div>
+          </div>
+          <div class="card" style="height:100px; display:grid; place-items:center; border-style:dashed; color:#9aa4b2">🖼</div>
+          <button class="btn" style="grid-column:1/-1; justify-self:start">Edit Organization Details</button>
+        </div>
+
+        <div style="height:18px"></div>
+        <div class="card">
+          <h2>Your Current Plan</h2>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; align-items:center">
+            <div>
+              <div style="font-size:28px; font-weight:800">P3,999 <span style="font-size:14px; font-weight:600">/ mo</span></div>
+              <ul style="margin:8px 0 0 18px; padding:0">
+                <li>Feature summary</li>
+                <li>Feature summary</li>
+              </ul>
+              <div style="margin-top:12px"><button class="btn">Upgrade Plan</button></div>
+            </div>
+            <div style="justify-self:end; text-align:right">
+              <div>Growth</div>
+              <div>P 3,999 / mo</div>
+              <div style="margin-top:8px"><a class="chip" href="#">View all plans →</a></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="height:18px"></div>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px">
+          <div class="card">
+            <h2>Quick Actions</h2>
+            <div>Manage Users</div>
+          </div>
+          <div class="card">
+            <h2>Contact Uppro</h2>
+            <div>Contact Support</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+    </main>
+  </div>
+</body>
+</html>

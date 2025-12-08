@@ -1,0 +1,125 @@
+We need the Inventory module to work for two types of businesses:
+
+Product-based (stores, car shops, small trading, resellers)
+2. Service-based (clinics, wellness, salons, Kaya Kliniq-type users)
+
+Right now inventory deduction is usually tied to invoices, but service-based users will not always create an invoice inside GoSevia. So we need to support both flows.
+
+---
+
+### 1) Add an org-level inventory setting
+
+Add this in org/org_settings:
+
+* `inventory_mode` (string)
+
+  * possible values: `invoice` or `usage`
+  * default: `invoice`
+
+This will decide how stock is reduced.
+
+We should expose this in Settings → Inventory as a simple select:
+
+* “Inventory tracking mode”
+
+  * ( ) Invoice-based (deduct when invoice is finalized/paid)
+  * ( ) Usage-based (deduct when staff logs item usage)
+
+---
+
+### 2) Invoice-based flow (for product businesses)
+
+If `inventory_mode = 'invoice'`:
+
+* When an invoice is draft → do not change stock.
+* When an invoice is final / sent / paid → loop through `invoice_lines` and deduct from `inventory` table.
+* If invoice is cancelled/voided, check setting:
+
+  * “Return items to stock when invoice is voided?” → if true, add stock back.
+* Log this in `invoice_audit` so we know when/why stock changed.
+
+This is the normal POS-style flow.
+
+---
+
+### 3) Usage-based flow (for clinics / service)
+
+If `inventory_mode = 'usage'`:
+
+* Do not tie stock deduction to invoices.
+* Instead, create a Usage Log under Inventory.
+
+**New table: `service_usage_log`**
+Fields (suggested):
+
+id
+org_id
+item_id
+quantity_used (decimal/int)
+used_by (nullable, string or user_id)
+notes (nullable)
+created_at / updated_at
+Behavior:
+
+On “Add Usage”, user selects:
+ 
+Item (from inventory)
+Quantity
+(optional) Staff / Branch
+Notes
+On save:
+ 
+Subtract quantity from `inventory.stock`
+Insert row in `service_usage_log`
+If stock after subtraction <= item.low_stock_threshold → create alert
+This will let service businesses track consumables (vials, IV sets, serums, cotton, alcohol, injectables) without issuing an invoice.
+
+---
+
+### 4) Inventory UI change
+
+On the Inventory page, add tabs or sub-navigation:
+
+Items (existing table)
+Usage Log (only show if `inventory_mode = 'usage'`)
+Alerts (optional, future)
+Usage Log view should show:
+
+Date
+Item
+Quantity used
+Staff
+Notes
+Add a coral “Add Usage” button on this view.
+
+---
+
+### 5) Low-stock logic (shared)
+
+Low-stock should work for both modes.
+
+Each item can have `low_stock_threshold` (default = 5)
+After any stock change (invoice-based or usage-based), run low-stock check
+If below threshold → create alert/notification for that org
+Later we can add:
+
+send email
+send Google Calendar restock reminder
+---
+
+### 6) Future (not now, but structure for it)
+
+We can add “Usage bundles” later (example: “Gluta IV” deducts 3 items at once)
+This will just write multiple rows to `service_usage_log` in one action
+
+
+SUMMARY
+
+Add `inventory_mode` to org/org_settings
+Build 2 deduction paths:
+ 
+invoice → stock
+usage → stock
+Add `service_usage_log` table + simple UI
+Hide/show “Usage Log” depending on org setting
+Keep low-stock alerts working for both

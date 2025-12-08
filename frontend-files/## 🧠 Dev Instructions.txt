@@ -1,0 +1,104 @@
+“History” pulls from the two main places you already have data:
+
+Invoices (what they were billed for)
+2. Inventory/usage (what was consumed for them — important for clinics)
+
+connect to your invoices and your inventory deductions.
+
+
+---------------------------------------
+
+## 🧾 What “History” Shows (per client)
+
+When you click View in the Clients page, it should open:
+
+**Client: Acme Corporation**
+Tabs:
+
+Invoices (default)
+2. Usage / Services (only if org is usage-based)
+3. Notes (optional, later)
+4. Files (optional)
+
+---
+
+### 1️⃣ Invoices tab (always visible)
+
+This pulls from your `invoices` table filtered by `client_id`.
+
+**Columns:**
+ 
+Invoice #
+Date
+Status (Draft, Sent, Paid, Overdue)
+Amount
+Linked to PDF / View
+Extra:
+
+Show “Total spent with us” on top
+Show “Last transaction date”
+✅ This is automatically connected to your invoicing. No double encoding.
+
+---
+
+### 2️⃣ Usage / Services tab (for clinics / usage-based orgs)
+
+If the org is using usage-based inventory, show a second table:
+
+Data source: `service_usage_log` filtered by `client_id` (or by session/patient, depending on schema).
+
+**Columns:**
+
+Date
+Item / Service used (e.g. Gluta vial, IV Set)
+Quantity
+Staff
+Notes
+✅ This is automatically connected to inventory if the usage log deducts from stock.
+
+---
+
+### 3️⃣ Relationship to Stocks
+
+Here’s the logic:
+
+Invoice-based orgs:
+ 
+When you open a client’s history → all invoices listed there are the same invoices that triggered stock deduction (because stock was reduced when those invoices were finalized).
+So yes, history → invoices → stock is connected.
+ 
+Usage-based orgs:
+ 
+When a clinic logs a usage for a client → it reduces stock → that usage should show under that client’s history
+So history → usage → stock is connected.
+That way, whoever is viewing the client can see what was done and what inventory was consumed for that client.
+
+---
+
+## 🧠 Dev Instructions 
+
+> On the Clients page, the “View” button should open a client details view showing that client’s transaction history.
+
+> * Default tab: Invoices → list all invoices where `client_id = this client`.
+* If org is `inventory_mode = 'usage'`, also show a Usage tab that lists all `service_usage_log` entries attached to this client (or session).
+* For invoice-based orgs, the history entries should implicitly be tied to stock because stock is deducted when the invoice is finalized.
+* For usage-based orgs, the history entries should be tied to stock because stock is deducted when usage is logged.
+* Show at the top: Total Invoices, Total Paid, Outstanding.
+---
+
+## 🪄 What the user will actually see
+
+Top summary:
+
+Total spent: ₱48,500
+Invoices: 12
+Last invoice: Oct 25, 2025
+Invoices list:
+
+#INV-124 — Paid — ₱3,500 — Oct 25, 2025
+#INV-123 — Sent — ₱2,900 — Oct 10, 2025
+#INV-122 — Overdue — ₱1,200 — Oct 1, 2025
+Usage list (if clinic):
+
+Oct 25 — Glutathione vial — x1 — Nurse Denise
+Oct 10 — IV set — x1 — Dr. Camille

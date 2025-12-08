@@ -1,1 +1,0 @@
-<template><div><h3>Invoices</h3><p>Invoice data will appear here.</p></div></template>

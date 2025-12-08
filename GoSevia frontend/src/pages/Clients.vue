@@ -1,1 +1,0 @@
-<template><div><h3>Clients</h3><p>Client list will appear here.</p></div></template>

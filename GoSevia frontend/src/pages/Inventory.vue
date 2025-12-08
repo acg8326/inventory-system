@@ -1,1 +1,0 @@
-<template><div><h3>Inventory</h3><p>Inventory data will appear here.</p></div></template>

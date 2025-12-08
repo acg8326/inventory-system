@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Dashboard — GoSevia</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+  :root{
+    --bg:#f8fafc;
+    --panel:#ffffff;
+    --ink:#0f172a;
+    --muted:#5b6b83;
+    --border:#e5e7eb;
+    --border-2:#eef2f7;
+    --sidebar:#0f1a25;
+    --sidebar-ink:#e5e7eb;
+    --accent:#ff6b5f;
+    --accent-600:#ff6b5f;
+    --accent-700:#ff5b4d;
+    --good:#d9ece7;
+    --warn:#fde6e3;
+    --radius:14px;
+    --shadow-soft:0 2px 8px rgba(17,24,39,.06);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+    color:var(--ink);
+    background:var(--bg);
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+  }
+  .layout{display:grid; grid-template-columns: 260px 1fr; min-height:100dvh;}
+  aside{background:var(--sidebar); color:var(--sidebar-ink); padding:22px 18px;}
+  .brand{display:flex; align-items:center; gap:10px; font-weight:800; color:#fff; margin-bottom:22px;}
+  .brand .logo{display:inline-flex; width:34px;height:34px; border-radius:10px; align-items:center; justify-content:center; background:rgba(255,255,255,.14);}
+  nav{display:grid; gap:8px; margin-top:8px;}
+  .nav-link{display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:12px; color:#d9e1ea; text-decoration:none; font-weight:600;}
+  .nav-link:hover{background:rgba(255,255,255,.06)}
+  .nav-link.active{background:#1f2a37; color:#fff}
+  .icon{width:18px;height:18px; border-radius:4px; background:#223045}
+  main{padding:32px}
+  h1{margin:6px 0 16px; font-size:28px; letter-spacing:-0.01em}
+  h2{margin:0 0 12px; font-size:20px}
+  .grid-3{display:grid; grid-template-columns: repeat(3,1fr); gap:18px}
+  .stat{border-radius:14px; padding:18px; color:#fff; background:#121b26;}
+  .stat.accent{background:var(--accent)}
+  .card{background:#fff; border:1px solid var(--border); border-radius:14px; box-shadow:var(--shadow-soft); padding:18px}
+  .table{width:100%; border-collapse:separate; border-spacing:0; overflow:hidden; border:1px solid var(--border); border-radius:12px; background:#fff}
+  .table th,.table td{padding:14px 16px; text-align:left; border-bottom:1px solid var(--border-2); font-size:15px}
+  .table thead th{background:#fafbfd; font-weight:700}
+  .badge{display:inline-flex; align-items:center; padding:6px 10px; border-radius:999px; font-weight:700; font-size:13px}
+  .badge.in{background:#d9ece7; color:#0b6046}
+  .badge.low{background:#fae9e5; color:#8b3b2e}
+  .btn{display:inline-flex; align-items:center; justify-content:center; gap:10px; background:var(--accent); color:#fff; font-weight:700; border:0; border-radius:12px; padding:12px 16px; cursor:pointer; box-shadow:0 8px 18px rgba(255,110,97,.35);}
+  .btn.secondary{background:#fff; color:#111827; border:1px solid var(--border); box-shadow:var(--shadow-soft)}
+  .toolbar{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px}
+  .right{margin-left:auto}
+  .kpis{display:grid; grid-template-columns: 2fr 1fr; gap:18px}
+  .kpi{background:#fff; border:1px solid var(--border); border-radius:14px; padding:16px}
+  .kpi strong{font-size:28px}
+  .chips{display:flex; gap:10px; flex-wrap:wrap}
+  .chip{background:#fff; border:1px solid var(--border); padding:8px 10px; border-radius:10px; font-weight:600; text-decoration:none; color:#1f2937}
+  .controls{display:flex; gap:10px; align-items:center}
+  .ctrl{background:#fff; border:1px solid var(--border); border-radius:12px; padding:10px 12px}
+  .mini-spark{width:44px;height:16px; background:linear-gradient(90deg,#d2def0,#a3b9da); border-radius:8px}
+  @media (max-width: 1100px){
+    .layout{grid-template-columns: 72px 1fr}
+    aside{padding:18px 12px}
+    .brand span:last-child{display:none}
+    .nav-link span{display:none}
+    .grid-3{grid-template-columns:1fr}
+    .kpis{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+  <div class="layout">
+    <aside>
+      <div class="brand"><span class="logo"></span><span>GoSevia</span></div>
+      <nav>
+        <a class="nav-link active" href="#"><span class="icon"></span><span>Dashboard</span></a>
+        <a class="nav-link" href="#"><span class="icon"></span><span>Inventory</span></a>
+        <a class="nav-link" href="#"><span class="icon"></span><span>Clients</span></a>
+        <a class="nav-link" href="#"><span class="icon"></span><span>Invoices</span></a>
+        <a class="nav-link" href="#"><span class="icon"></span><span>Reports</span></a>
+        <a class="nav-link" href="#"><span class="icon"></span><span>Settings</span></a>
+      </nav>
+    </aside>
+    <main>
+      
+  <h1>Dashboard</h1>
+  <div class="grid-3">
+    <div class="stat"><div>Low Stock</div><h2 style="font-size:40px; margin:8px 0 0">5</h2></div>
+    <div class="stat accent"><div>Overdue invoices</div><h2 style="font-size:40px; margin:8px 0 0">3</h2></div>
+    <div class="stat"><div>Top Clients</div><h2 style="margin:8px 0 0">Acme Corporation</h2></div>
+  </div>
+
+  <div style="height:18px"></div>
+  <div class="card">
+    <div class="toolbar">
+      <h2 style="margin:0">Inventory</h2>
+      <button class="btn secondary">Add Item</button>
+    </div>
+    <table class="table">
+      <thead><tr><th>Name</th><th>Category</th><th>Stock</th><th>Status</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Product A</td><td>Category 1</td><td>12</td><td><span class="badge in">In Stock</span></td><td>In Stock</td></tr>
+        <tr><td>Product B</td><td>Category 1</td><td>0</td><td><span class="badge low">Low Stock</span></td><td>Low Stock</td></tr>
+        <tr><td>Product C</td><td>Category 2</td><td>30</td><td><span class="badge in">In Stock</span></td><td>In Stock</td></tr>
+        <tr><td>Product D</td><td>Category 2</td><td>7</td><td><span class="badge in">In Stock</span></td><td>In Stock</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div style="height:18px"></div>
+  <div class="card">
+    <div class="toolbar">
+      <h2 style="margin:0">Invoices</h2>
+      <button class="btn secondary">New Invoice</button>
+    </div>
+    <table class="table">
+      <thead><tr><th>Client</th><th>Status</th><th>Amount</th><th>Date</th></tr></thead>
+      <tbody>
+        <tr><td>Acme Corporation</td><td style="color:#e2574b">Due</td><td>$1 200.00</td><td>Oct. 1, 2023</td></tr>
+        <tr><td>Beta Ltd</td><td style="color:#0b6046">Paid</td><td>$250.00</td><td>Sep 25, 2023</td></tr>
+        <tr><td>Acme Corporation</td><td style="color:#e2574b">Due</td><td>$350.00</td><td>Sep 20, 2023</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+    </main>
+  </div>
+</body>
+</html>

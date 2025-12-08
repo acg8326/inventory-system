@@ -1,8 +1,0 @@
-// In app/Http/Kernel.php add:
-protected $routeMiddleware = [
-  // ...
-  'load.org.settings' => \App\Http\Middleware\LoadOrgSettings::class,
-  'module.guards'     => \App\Http\Middleware\ModuleGuards::class,
-  'pricing.guards'    => \App\Http\Middleware\PricingGuards::class,
-  'plan.gate'         => \App\Http\Middleware\PlanGate::class,
-];

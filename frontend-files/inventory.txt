@@ -1,0 +1,30 @@
+🖼️ Pop-up / Modal (first time setup)
+Trigger:
+Show this the first time an org/user opens Inventory and they don’t have inventory_mode set yet.
+After they choose, save it in org_settings and don’t show again (but allow changing later in Settings).
+📦 Modal content (UI copy)
+Title:
+How do you want to track your inventory?
+Subtitle:
+Choose the option that matches how your business operates. You can change this later in Settings.
+Option 1 (card):
+Product-based
+For businesses that sell items and create invoices inside GoSevia.
+Inventory updates when invoices are finalized
+Best for shops, parts, dealerships, resellers
+[Use this]
+Option 2 (card):
+Usage-based
+For clinics or service businesses that just want to track supplies used.
+Inventory updates when you log usage
+Best for wellness clinics, salons, IV drips
+[Use this]
+Footer (small):
+You can change this later in Settings → Inventory.
+🧑‍💻 Dev Instructions (copy–paste)
+When the user opens the Inventory module for the first time, check if the org has inventory_mode set in org_settings.
+If not set, show a modal with two options: Product-based and Usage-based.
+On selection, save the value to inventory_mode and reload the Inventory view with the correct tabs.
+If inventory_mode = 'invoice', show Items + Filters only.
+If inventory_mode = 'usage', show Items + Usage Log + Alerts.
+Add a link in Settings → Inventory to change this later.

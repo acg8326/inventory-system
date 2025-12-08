@@ -5,3 +5,6 @@ vendor/
 node_modules/
 storage/
 bootstrap/cache/
+
+# Local development documentation
+PROJECT_CLASSIFICATION.md

@@ -1,0 +1,111 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Carbon\Carbon;
+
+class Invoice extends Model
+{
+    use HasFactory;
+    
+    protected $fillable = [
+        'org_id',
+        'client_id',
+        'status',
+        'subtotal',
+        'discount_total',
+        'tax_total',
+        'grand_total',
+        'has_manual_pricing'
+    ];
+    
+    protected $casts = [
+        'subtotal' => 'decimal:2',
+        'discount_total' => 'decimal:2',
+        'tax_total' => 'decimal:2',
+        'grand_total' => 'decimal:2',
+        'has_manual_pricing' => 'boolean'
+    ];
+    
+    // Relationship: Invoice belongs to an organization
+    public function org()
+    {
+        return $this->belongsTo(Org::class);
+    }
+    
+    // Relationship: Invoice belongs to a client
+    public function client()
+    {
+        return $this->belongsTo(Client::class);
+    }
+    
+    // Relationship: Invoice has many invoice lines
+    public function invoiceLines()
+    {
+        return $this->hasMany(InvoiceLine::class);
+    }
+    
+    // Relationship: Invoice has many audit logs
+    public function auditLogs()
+    {
+        return $this->hasMany(InvoiceAudit::class);
+    }
+    
+    // Business logic: Check if invoice is overdue
+    public function isOverdue()
+    {
+        return $this->status === 'overdue';
+    }
+    
+    // Business logic: Calculate totals from line items
+    public function calculateTotals()
+    {
+        $lines = $this->invoiceLines;
+        
+        $subtotal = $lines->sum(function ($line) {
+            return $line->qty * $line->final_price;
+        });
+        
+        $taxTotal = $lines->sum(function ($line) {
+            return ($line->qty * $line->final_price) * ($line->tax_rate / 100);
+        });
+        
+        $this->subtotal = $subtotal;
+        $this->tax_total = $taxTotal;
+        $this->grand_total = $subtotal - $this->discount_total + $taxTotal;
+        
+        return $this->grand_total;
+    }
+    
+    // Scope: Get overdue invoices
+    public function scopeOverdue($query)
+    {
+        return $query->where('status', 'overdue');
+    }
+    
+    // Scope: Get draft invoices  
+    public function scopeDraft($query)
+    {
+        return $query->where('status', 'draft');
+    }
+    
+    // Scope: Get final invoices  
+    public function scopeFinal($query)
+    {
+        return $query->where('status', 'final');
+    }
+    
+    // Scope: Get paid invoices
+    public function scopePaid($query)
+    {
+        return $query->where('status', 'paid');
+    }
+    
+    // Scope: Invoices by organization
+    public function scopeByOrg($query, $orgId)
+    {
+        return $query->where('org_id', $orgId);
+    }
+}
