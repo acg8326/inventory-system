@@ -168,6 +168,11 @@
               <span class="stat-value">{{ activeClientsThisMonth }}</span>
             </div>
           </div>
+          
+          <button class="btn secondary import-btn" @click="showImportModal = true">
+            <i class="bi bi-upload"></i>
+            Import CSV
+          </button>
         </div>
       </div>
     </div>
@@ -331,6 +336,140 @@
       </div>
     </div>
 
+    <!-- CSV Import Modal -->
+    <div v-if="showImportModal" class="modal-overlay" @click="closeImportModal">
+      <div class="modal import-modal" @click.stop>
+        <div class="modal-header">
+          <h2>Import Clients from CSV</h2>
+          <button class="btn-close" @click="closeImportModal">
+            <i class="bi bi-x"></i>
+          </button>
+        </div>
+        
+        <div class="modal-body">
+          <!-- Step 1: Upload -->
+          <div v-if="importStep === 'upload'" class="import-step">
+            <div class="import-instructions">
+              <h3>Upload your CSV file</h3>
+              <p>Your CSV file should include columns for client information. Download our template to see the expected format.</p>
+              
+              <a 
+                :href="apiBaseUrl + '/import/template/clients'"
+                class="btn secondary download-template-btn"
+                download
+              >
+                <i class="bi bi-download"></i>
+                Download Template
+              </a>
+            </div>
+            
+            <div 
+              class="file-drop-zone"
+              :class="{ 'drag-over': isDragOver }"
+              @dragover.prevent="isDragOver = true"
+              @dragleave.prevent="isDragOver = false"
+              @drop.prevent="handleFileDrop"
+            >
+              <i class="bi bi-cloud-upload"></i>
+              <p>Drag and drop your CSV file here, or</p>
+              <label class="file-input-label">
+                <input 
+                  type="file" 
+                  accept=".csv,.txt"
+                  @change="handleFileSelect"
+                  ref="fileInput"
+                />
+                <span class="btn primary">Choose File</span>
+              </label>
+              <p v-if="importFile" class="selected-file">
+                <i class="bi bi-file-earmark-text"></i>
+                {{ importFile.name }}
+              </p>
+            </div>
+            
+            <div v-if="importFile" class="import-actions">
+              <button class="btn secondary" @click="importFile = null">Clear</button>
+              <button class="btn primary" @click="previewImport" :disabled="isImporting">
+                <span v-if="isImporting" class="spinner-small"></span>
+                Preview Import
+              </button>
+            </div>
+          </div>
+          
+          <!-- Step 2: Preview -->
+          <div v-if="importStep === 'preview'" class="import-step">
+            <div class="import-preview-header">
+              <h3>Preview Import</h3>
+              <p>{{ importPreviewData.total_count }} records found. Showing first {{ importPreviewData.preview_count }}.</p>
+            </div>
+            
+            <div class="preview-table-wrapper">
+              <table class="preview-table">
+                <thead>
+                  <tr>
+                    <th v-for="header in importPreviewData.headers" :key="header">
+                      {{ header }}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(record, index) in importPreviewData.records" :key="index">
+                    <td v-for="header in importPreviewData.headers" :key="header">
+                      {{ record[header] || '—' }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            
+            <div class="import-actions">
+              <button class="btn secondary" @click="importStep = 'upload'">Back</button>
+              <button class="btn primary" @click="executeImport" :disabled="isImporting">
+                <span v-if="isImporting" class="spinner-small"></span>
+                Import {{ importPreviewData.total_count }} Clients
+              </button>
+            </div>
+          </div>
+          
+          <!-- Step 3: Results -->
+          <div v-if="importStep === 'results'" class="import-step">
+            <div class="import-results">
+              <div class="result-icon" :class="importResults.success ? 'success' : 'error'">
+                <i :class="importResults.success ? 'bi bi-check-circle' : 'bi bi-x-circle'"></i>
+              </div>
+              
+              <h3>{{ importResults.success ? 'Import Complete!' : 'Import Failed' }}</h3>
+              <p>{{ importResults.message }}</p>
+              
+              <div v-if="importResults.data" class="result-stats">
+                <div class="stat">
+                  <span class="stat-number success">{{ importResults.data.imported }}</span>
+                  <span class="stat-label">Imported</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-number warning">{{ importResults.data.skipped }}</span>
+                  <span class="stat-label">Skipped</span>
+                </div>
+              </div>
+              
+              <div v-if="importResults.data?.errors?.length" class="import-errors">
+                <h4>Errors:</h4>
+                <ul>
+                  <li v-for="(err, index) in importResults.data.errors.slice(0, 10)" :key="index">
+                    {{ err }}
+                  </li>
+                </ul>
+              </div>
+            </div>
+            
+            <div class="import-actions">
+              <button class="btn primary" @click="finishImport">Done</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Success/Error Messages -->
     <div v-if="successMessage" class="alert success">
       <i class="bi bi-check-circle"></i>
@@ -364,8 +503,18 @@ export default {
     const showAddClientModal = ref(false)
     const showEditClientModal = ref(false)
     const showClientDetailsModal = ref(false)
+    const showImportModal = ref(false)
     const selectedClient = ref(null)
     const isSubmitting = ref(false)
+    
+    // Import state
+    const importStep = ref('upload') // upload, preview, results
+    const importFile = ref(null)
+    const importPreviewData = ref({ headers: [], records: [], total_count: 0, preview_count: 0 })
+    const importResults = ref({ success: false, message: '', data: null })
+    const isImporting = ref(false)
+    const isDragOver = ref(false)
+    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
     
     // Client form data
     const clientForm = ref({
@@ -579,6 +728,101 @@ export default {
       resetClientForm()
     }
     
+    // Import methods
+    const closeImportModal = () => {
+      showImportModal.value = false
+      importStep.value = 'upload'
+      importFile.value = null
+      importPreviewData.value = { headers: [], records: [], total_count: 0, preview_count: 0 }
+      importResults.value = { success: false, message: '', data: null }
+      isDragOver.value = false
+    }
+    
+    const handleFileSelect = (event) => {
+      const file = event.target.files[0]
+      if (file) {
+        importFile.value = file
+      }
+    }
+    
+    const handleFileDrop = (event) => {
+      isDragOver.value = false
+      const file = event.dataTransfer.files[0]
+      if (file && (file.type === 'text/csv' || file.name.endsWith('.csv') || file.name.endsWith('.txt'))) {
+        importFile.value = file
+      } else {
+        errorMessage.value = 'Please upload a CSV file'
+        setTimeout(() => errorMessage.value = '', 3000)
+      }
+    }
+    
+    const previewImport = async () => {
+      if (!importFile.value) return
+      
+      isImporting.value = true
+      
+      try {
+        const formData = new FormData()
+        formData.append('file', importFile.value)
+        formData.append('type', 'clients')
+        
+        const response = await ApiService.previewCsvImport(formData)
+        
+        if (response.success) {
+          importPreviewData.value = response.data
+          importStep.value = 'preview'
+        } else {
+          errorMessage.value = response.message || 'Failed to preview CSV'
+          setTimeout(() => errorMessage.value = '', 5000)
+        }
+      } catch (err) {
+        console.error('Preview error:', err)
+        errorMessage.value = err.response?.data?.message || 'Failed to preview CSV file'
+        setTimeout(() => errorMessage.value = '', 5000)
+      } finally {
+        isImporting.value = false
+      }
+    }
+    
+    const executeImport = async () => {
+      if (!importFile.value) return
+      
+      isImporting.value = true
+      
+      try {
+        const formData = new FormData()
+        formData.append('file', importFile.value)
+        
+        const response = await ApiService.importClients(formData)
+        
+        importResults.value = {
+          success: response.success,
+          message: response.message,
+          data: response.data
+        }
+        importStep.value = 'results'
+        
+        // Refresh clients list
+        if (response.success) {
+          await loadClients()
+        }
+      } catch (err) {
+        console.error('Import error:', err)
+        importResults.value = {
+          success: false,
+          message: err.response?.data?.message || 'Import failed',
+          data: null
+        }
+        importStep.value = 'results'
+      } finally {
+        isImporting.value = false
+      }
+    }
+    
+    const finishImport = () => {
+      closeImportModal()
+    }
+    
     const formatDate = (dateString) => {
       if (!dateString) return '—'
       return new Date(dateString).toLocaleDateString('en-US', {
@@ -625,8 +869,18 @@ export default {
       showAddClientModal,
       showEditClientModal,
       showClientDetailsModal,
+      showImportModal,
       selectedClient,
       isSubmitting,
+      
+      // Import state
+      importStep,
+      importFile,
+      importPreviewData,
+      importResults,
+      isImporting,
+      isDragOver,
+      apiBaseUrl,
       
       // Form data
       clientForm,
@@ -645,6 +899,12 @@ export default {
       viewClient,
       deleteClient,
       closeModals,
+      closeImportModal,
+      handleFileSelect,
+      handleFileDrop,
+      previewImport,
+      executeImport,
+      finishImport,
       formatDate,
       debouncedSearch
     }
@@ -1345,5 +1605,260 @@ export default {
   .table td {
     padding: 0.75rem 0.5rem;
   }
+}
+
+/* Import Button */
+.import-btn {
+  width: 100%;
+  margin-top: 1rem;
+}
+
+/* Import Modal Styles */
+.import-modal {
+  max-width: 700px;
+  width: 90vw;
+}
+
+.import-step {
+  min-height: 300px;
+}
+
+.import-instructions {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.import-instructions h3 {
+  margin: 0 0 0.5rem;
+  color: #1f2937;
+}
+
+.import-instructions p {
+  color: #6b7280;
+  margin-bottom: 1rem;
+}
+
+.download-template-btn {
+  margin-top: 0.5rem;
+}
+
+.file-drop-zone {
+  border: 2px dashed #d1d5db;
+  border-radius: 12px;
+  padding: 3rem 2rem;
+  text-align: center;
+  transition: all 0.2s;
+  background: #fafafa;
+}
+
+.file-drop-zone.drag-over {
+  border-color: #ff6b5f;
+  background: #fff5f4;
+}
+
+.file-drop-zone i {
+  font-size: 3rem;
+  color: #9ca3af;
+  margin-bottom: 1rem;
+  display: block;
+}
+
+.file-drop-zone p {
+  color: #6b7280;
+  margin: 0.5rem 0;
+}
+
+.file-input-label {
+  cursor: pointer;
+}
+
+.file-input-label input {
+  display: none;
+}
+
+.selected-file {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  background: #e7f5e8;
+  border-radius: 8px;
+  color: #166534;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.import-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid #e5e7eb;
+}
+
+.import-preview-header {
+  margin-bottom: 1.5rem;
+}
+
+.import-preview-header h3 {
+  margin: 0 0 0.25rem;
+  color: #1f2937;
+}
+
+.import-preview-header p {
+  margin: 0;
+  color: #6b7280;
+  font-size: 0.875rem;
+}
+
+.preview-table-wrapper {
+  overflow-x: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.preview-table th {
+  background: #f9fafb;
+  padding: 0.75rem;
+  text-align: left;
+  font-weight: 600;
+  color: #374151;
+  border-bottom: 1px solid #e5e7eb;
+  position: sticky;
+  top: 0;
+  white-space: nowrap;
+}
+
+.preview-table td {
+  padding: 0.75rem;
+  border-bottom: 1px solid #f3f4f6;
+  color: #1f2937;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.preview-table tr:last-child td {
+  border-bottom: none;
+}
+
+.import-results {
+  text-align: center;
+  padding: 2rem;
+}
+
+.result-icon {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 1.5rem;
+}
+
+.result-icon i {
+  font-size: 2.5rem;
+}
+
+.result-icon.success {
+  background: #d1fae5;
+  color: #059669;
+}
+
+.result-icon.error {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.import-results h3 {
+  margin: 0 0 0.5rem;
+  color: #1f2937;
+}
+
+.import-results > p {
+  color: #6b7280;
+  margin-bottom: 1.5rem;
+}
+
+.result-stats {
+  display: flex;
+  justify-content: center;
+  gap: 3rem;
+  margin-bottom: 1.5rem;
+}
+
+.result-stats .stat {
+  text-align: center;
+}
+
+.result-stats .stat-number {
+  display: block;
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.result-stats .stat-number.success {
+  color: #059669;
+}
+
+.result-stats .stat-number.warning {
+  color: #d97706;
+}
+
+.result-stats .stat-label {
+  color: #6b7280;
+  font-size: 0.875rem;
+}
+
+.import-errors {
+  text-align: left;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 1rem;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.import-errors h4 {
+  margin: 0 0 0.5rem;
+  color: #991b1b;
+  font-size: 0.875rem;
+}
+
+.import-errors ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.import-errors li {
+  color: #b91c1c;
+  font-size: 0.8125rem;
+  margin-bottom: 0.25rem;
+}
+
+.spinner-small {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  display: inline-block;
+  margin-right: 0.5rem;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
 }
 </style>

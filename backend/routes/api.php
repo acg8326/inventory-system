@@ -13,6 +13,7 @@ use App\Http\Controllers\TestController;
 use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\UsageController;
+use App\Http\Controllers\ImportController;
 
 /*
 |--------------------------------------------------------------------------
@@ -31,6 +32,10 @@ Route::post('/register', [AuthController::class, 'register']);
 Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
 Route::post('/reset-password', [AuthController::class, 'resetPassword']);
 Route::post('/check-org-name', [AuthController::class, 'checkOrgName']);
+
+// CSV Import Templates (public - no sensitive data)
+Route::get('/import/template/inventory', [ImportController::class, 'getInventoryTemplate']);
+Route::get('/import/template/clients', [ImportController::class, 'getClientsTemplate']);
 
 // Test route
 Route::get('/test', function () {
@@ -248,6 +253,21 @@ Route::middleware(['auth:sanctum', 'load.org.settings'])->group(function () {
     // Additional invoice routes beyond the standard resource routes
     Route::prefix('invoices')->middleware(['module.guards', 'pricing.guards', 'plan.gate'])->group(function () {
         Route::post('/{id}/finalize', [InvoiceController::class, 'finalize']);
+        
+        // PDF routes
+        Route::get('/{id}/pdf', [InvoiceController::class, 'downloadPdf']);
+        Route::get('/{id}/pdf/preview', [InvoiceController::class, 'previewPdf']);
+        
+        // Email routes
+        Route::post('/{id}/email', [InvoiceController::class, 'sendEmail']);
+        Route::get('/{id}/email/preview', [InvoiceController::class, 'previewEmail']);
+    });
+    
+    // CSV Import routes (protected - require auth)
+    Route::prefix('import')->group(function () {
+        Route::post('/inventory', [ImportController::class, 'importInventory']);
+        Route::post('/clients', [ImportController::class, 'importClients']);
+        Route::post('/preview', [ImportController::class, 'previewCsv']);
     });
     
     // Service Usage Management routes (for usage-based inventory organizations)

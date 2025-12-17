@@ -367,6 +367,104 @@
       </div>
     </div>
 
+    <!-- Email Invoice Modal -->
+    <div v-if="showEmailModal" class="modal-overlay" @click="closeEmailModal">
+      <div class="modal email-modal" @click.stop>
+        <div class="modal-header">
+          <h2>Email Invoice</h2>
+          <button class="btn-close" @click="closeEmailModal">
+            <i class="bi bi-x"></i>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <p class="lead">Send invoice #INV-{{ String(selectedInvoiceForEmail?.id).padStart(4, '0') }} to client</p>
+          
+          <form @submit.prevent="sendInvoiceEmail" class="email-form">
+            <div class="field">
+              <label for="emailTo">To *</label>
+              <input
+                id="emailTo"
+                v-model="emailForm.to"
+                type="email"
+                placeholder="client@example.com"
+                required
+                :disabled="isSendingEmail"
+              />
+            </div>
+            
+            <div class="field-row">
+              <div class="field">
+                <label for="emailCc">CC</label>
+                <input
+                  id="emailCc"
+                  v-model="emailForm.cc"
+                  type="email"
+                  placeholder="cc@example.com"
+                  :disabled="isSendingEmail"
+                />
+              </div>
+              
+              <div class="field">
+                <label for="emailBcc">BCC</label>
+                <input
+                  id="emailBcc"
+                  v-model="emailForm.bcc"
+                  type="email"
+                  placeholder="bcc@example.com"
+                  :disabled="isSendingEmail"
+                />
+              </div>
+            </div>
+            
+            <div class="field">
+              <label for="emailSubject">Subject</label>
+              <input
+                id="emailSubject"
+                v-model="emailForm.subject"
+                type="text"
+                placeholder="Invoice from your company"
+                :disabled="isSendingEmail"
+              />
+              <div class="field-help">Leave blank to use default subject</div>
+            </div>
+            
+            <div class="field">
+              <label for="emailMessage">Custom Message (Optional)</label>
+              <textarea
+                id="emailMessage"
+                v-model="emailForm.message"
+                rows="4"
+                placeholder="Add a personal message to the email..."
+                :disabled="isSendingEmail"
+              ></textarea>
+              <div class="field-help">Leave blank to use default professional email template</div>
+            </div>
+            
+            <div class="email-info">
+              <i class="bi bi-paperclip"></i>
+              <span>The invoice PDF will be automatically attached to this email.</span>
+            </div>
+          </form>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn secondary" @click="closeEmailModal" :disabled="isSendingEmail">
+            Cancel
+          </button>
+          <button 
+            class="btn primary" 
+            @click="sendInvoiceEmail"
+            :disabled="isSendingEmail || !emailForm.to"
+          >
+            <span v-if="isSendingEmail" class="spinner-small"></span>
+            <i v-else class="bi bi-send"></i>
+            Send Email
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Success/Error Messages -->
     <div v-if="successMessage" class="alert success">
       <i class="bi bi-check-circle"></i>
@@ -402,8 +500,20 @@ const errorMessage = ref('')
 // Modals
 const showInvoiceModal = ref(false)
 const showFinalizeModal = ref(false)
+const showEmailModal = ref(false)
 const selectedInvoice = ref(null)
 const invoiceToFinalize = ref(null)
+const selectedInvoiceForEmail = ref(null)
+
+// Email form
+const emailForm = ref({
+  to: '',
+  cc: '',
+  bcc: '',
+  subject: '',
+  message: ''
+})
+const isSendingEmail = ref(false)
 
 // Filters
 const filters = ref({
@@ -614,20 +724,105 @@ const deleteInvoice = async (invoice) => {
   }
 }
 
-const printInvoice = (invoice) => {
-  // TODO: Implement print functionality
-  successMessage.value = 'Print functionality coming soon!'
-  setTimeout(() => {
-    successMessage.value = ''
-  }, 3000)
+const printInvoice = async (invoice) => {
+  try {
+    successMessage.value = 'Generating PDF...'
+    
+    const response = await ApiService.downloadInvoicePdf(invoice.id)
+    
+    // Create blob and download
+    const blob = new Blob([response.data], { type: 'application/pdf' })
+    const url = window.URL.createObjectURL(blob)
+    
+    // Create temporary link and trigger download
+    const link = document.createElement('a')
+    link.href = url
+    link.setAttribute('download', `Invoice-${invoice.id}-${new Date().toISOString().split('T')[0]}.pdf`)
+    document.body.appendChild(link)
+    link.click()
+    
+    // Cleanup
+    window.URL.revokeObjectURL(url)
+    document.body.removeChild(link)
+    
+    successMessage.value = 'PDF downloaded successfully!'
+    setTimeout(() => {
+      successMessage.value = ''
+    }, 3000)
+  } catch (err) {
+    console.error('Error generating PDF:', err)
+    errorMessage.value = err.response?.data?.error || 'Failed to generate PDF'
+    setTimeout(() => {
+      errorMessage.value = ''
+    }, 5000)
+  }
 }
 
 const emailInvoice = (invoice) => {
-  // TODO: Implement email functionality
-  successMessage.value = 'Email functionality coming soon!'
-  setTimeout(() => {
-    successMessage.value = ''
-  }, 3000)
+  selectedInvoiceForEmail.value = invoice
+  showEmailModal.value = true
+  loadEmailPreview(invoice.id)
+}
+
+const loadEmailPreview = async (invoiceId) => {
+  try {
+    const response = await ApiService.previewInvoiceEmail(invoiceId)
+    emailForm.value = {
+      to: response.to || '',
+      cc: '',
+      bcc: '',
+      subject: response.subject || '',
+      message: '' // Use default
+    }
+  } catch (err) {
+    console.error('Error loading email preview:', err)
+  }
+}
+
+const sendInvoiceEmail = async () => {
+  if (!selectedInvoiceForEmail.value) return
+  
+  isSendingEmail.value = true
+  
+  try {
+    const options = {}
+    if (emailForm.value.to) options.to = emailForm.value.to
+    if (emailForm.value.cc) options.cc = emailForm.value.cc
+    if (emailForm.value.bcc) options.bcc = emailForm.value.bcc
+    if (emailForm.value.subject) options.subject = emailForm.value.subject
+    if (emailForm.value.message) options.message = emailForm.value.message
+    
+    const response = await ApiService.sendInvoiceEmail(selectedInvoiceForEmail.value.id, options)
+    
+    if (response.success) {
+      successMessage.value = response.message || 'Invoice sent successfully!'
+      closeEmailModal()
+      
+      // Refresh invoices to update status
+      await loadInvoices()
+    } else {
+      errorMessage.value = response.message || 'Failed to send email'
+    }
+    
+    setTimeout(() => {
+      successMessage.value = ''
+      errorMessage.value = ''
+    }, 5000)
+  } catch (err) {
+    console.error('Error sending email:', err)
+    errorMessage.value = err.response?.data?.message || 'Failed to send email'
+    setTimeout(() => {
+      errorMessage.value = ''
+    }, 5000)
+  } finally {
+    isSendingEmail.value = false
+  }
+}
+
+const closeEmailModal = () => {
+  showEmailModal.value = false
+  selectedInvoiceForEmail.value = null
+  emailForm.value = { to: '', cc: '', bcc: '', subject: '', message: '' }
 }
 
 const closeModal = () => {
@@ -1378,6 +1573,102 @@ const formatPrice = (price) => {
   .table th,
   .table td {
     padding: 0.75rem 0.5rem;
+  }
+}
+
+/* Email Modal Styles */
+.email-modal {
+  max-width: 600px;
+  width: 90vw;
+}
+
+.email-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.email-form .field {
+  margin-bottom: 0;
+}
+
+.email-form label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 500;
+  color: #374151;
+  font-size: 0.875rem;
+}
+
+.email-form input,
+.email-form textarea {
+  width: 100%;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  padding: 0.75rem;
+  border-radius: 8px;
+  font-size: 1rem;
+  color: #1f2937;
+  transition: all 0.2s;
+}
+
+.email-form input:focus,
+.email-form textarea:focus {
+  outline: none;
+  border-color: #ff6b5f;
+  box-shadow: 0 0 0 3px rgba(255, 107, 95, 0.1);
+}
+
+.email-form input::placeholder,
+.email-form textarea::placeholder {
+  color: #9ca3af;
+}
+
+.field-help {
+  font-size: 0.75rem;
+  color: #6b7280;
+  margin-top: 0.25rem;
+}
+
+.email-info {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: #f0fdf4;
+  border-radius: 8px;
+  color: #166534;
+  font-size: 0.875rem;
+}
+
+.email-info i {
+  font-size: 1.25rem;
+}
+
+.spinner-small {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: white;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  display: inline-block;
+  margin-right: 0.5rem;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 480px) {
+  .field-row {
+    grid-template-columns: 1fr;
   }
 }
 </style>

@@ -253,7 +253,7 @@ export default {
         console.log('Not enough revenue data for growth calculation')
         // Show current month revenue instead of growth
         const currentRevenue = revenueData.value[0]?.revenue || 0
-        return currentRevenue > 0 ? `{currentRevenue.toFixed(0)}` : '+0.0'
+        return currentRevenue > 0 ? `₱${currentRevenue.toFixed(0)}` : '+0.0'
       }
       
       const current = revenueData.value[revenueData.value.length - 1]?.revenue || 0
@@ -693,7 +693,7 @@ export default {
         console.log('API test response:', testData)
       } catch (testError) {
         console.error('API connectivity test failed:', testError)
-        alert('Cannot connect to backend API. Make sure the Laravel server is running on port 8000.')
+        // alert('Cannot connect to backend API. Make sure the Laravel server is running on port 8000.')
       }
       
       loadReportsData()

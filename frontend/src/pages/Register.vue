@@ -3,10 +3,7 @@
     <!-- Marketing Section -->
     <div class="marketing">
       <div class="brand">
-        <div class="logo">
-          <i class="bi bi-receipt"></i>
-        </div>
-        <span class="brand-name">GoSevia</span>
+        <img src="@/assets/logo.png" alt="GoSevia" class="brand-logo">
       </div>
       
       <div class="hero-copy">

@@ -84,6 +84,7 @@ body{
   border-radius:10px;
 }
 .brand .brand-name{ color:#fff; letter-spacing:.2px; }
+.brand .brand-logo{ height: clamp(50px, 6vw, 80px); width: auto; }
 
 .hero-copy{ margin-top: clamp(18px,2vw,24px); max-width: 720px; }
 h1{

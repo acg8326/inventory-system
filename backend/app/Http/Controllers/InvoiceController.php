@@ -7,6 +7,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use App\Services\InvoiceCalcService;
+use App\Services\InvoicePdfService;
+use App\Services\InvoiceEmailService;
 
 /**
  * Invoice Controller
@@ -165,6 +167,22 @@ class InvoiceController extends Controller
             'updated_at' => now()
         ]);
         
+        // Insert invoice lines
+        foreach ($data['lines'] as $line) {
+            DB::table('invoice_lines')->insert([
+                'invoice_id' => $invoiceId,
+                'product_id' => $line['product_id'],
+                'qty' => $line['qty'],
+                'catalog_price' => $line['catalog_price'],
+                'final_price' => $line['final_price'],
+                'line_discount_type' => $line['line_discount_type'] ?? 'amount',
+                'line_discount_value' => $line['line_discount_value'] ?? 0,
+                'tax_rate' => $line['tax_rate'] ?? 0,
+                'created_at' => now(),
+                'updated_at' => now()
+            ]);
+        }
+        
         return response()->json([
             'id' => $invoiceId,
             'totals' => $totals
@@ -281,5 +299,128 @@ class InvoiceController extends Controller
         }
         
         return response()->json(['id' => $id, 'deleted' => true]);
+    }
+    
+    /**
+     * Download invoice as PDF
+     * 
+     * GET /api/invoices/{id}/pdf
+     * 
+     * @param int $id Invoice ID
+     * @param InvoicePdfService $pdfService PDF generation service
+     * @return \Illuminate\Http\Response PDF download response
+     */
+    public function downloadPdf(int $id, InvoicePdfService $pdfService)
+    {
+        $orgId = request()->attributes->get('org_id');
+        
+        try {
+            $invoice = DB::table('invoices')
+                ->where('id', $id)
+                ->where('org_id', $orgId)
+                ->first();
+            
+            if (!$invoice) {
+                return response()->json(['error' => 'Invoice not found'], 404);
+            }
+            
+            $pdf = $pdfService->generatePdf($id, $orgId);
+            $filename = $pdfService->getFilename($invoice);
+            
+            return $pdf->download($filename);
+            
+        } catch (\Exception $e) {
+            return response()->json([
+                'error' => 'Failed to generate PDF: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+    
+    /**
+     * Preview invoice as PDF (inline view, not download)
+     * 
+     * GET /api/invoices/{id}/pdf/preview
+     * 
+     * @param int $id Invoice ID
+     * @param InvoicePdfService $pdfService PDF generation service
+     * @return \Illuminate\Http\Response PDF stream response
+     */
+    public function previewPdf(int $id, InvoicePdfService $pdfService)
+    {
+        $orgId = request()->attributes->get('org_id');
+        
+        try {
+            $invoice = DB::table('invoices')
+                ->where('id', $id)
+                ->where('org_id', $orgId)
+                ->first();
+            
+            if (!$invoice) {
+                return response()->json(['error' => 'Invoice not found'], 404);
+            }
+            
+            $pdf = $pdfService->generatePdf($id, $orgId);
+            
+            return $pdf->stream($pdfService->getFilename($invoice));
+            
+        } catch (\Exception $e) {
+            return response()->json([
+                'error' => 'Failed to generate PDF: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+    
+    /**
+     * Send invoice via email with PDF attachment
+     * 
+     * POST /api/invoices/{id}/email
+     * 
+     * @param int $id Invoice ID
+     * @param Request $request HTTP request with optional email overrides
+     * @param InvoiceEmailService $emailService Email service
+     * @return JsonResponse Success/failure response
+     */
+    public function sendEmail(int $id, Request $request, InvoiceEmailService $emailService): JsonResponse
+    {
+        $orgId = $request->attributes->get('org_id');
+        
+        // Validate optional overrides
+        $options = $request->validate([
+            'to' => 'nullable|email',
+            'cc' => 'nullable|email',
+            'bcc' => 'nullable|email',
+            'subject' => 'nullable|string|max:255',
+            'message' => 'nullable|string|max:5000',
+        ]);
+        
+        $result = $emailService->sendInvoice($id, $orgId, $options);
+        
+        if ($result['success']) {
+            return response()->json($result);
+        }
+        
+        return response()->json($result, 400);
+    }
+    
+    /**
+     * Preview email content before sending
+     * 
+     * GET /api/invoices/{id}/email/preview
+     * 
+     * @param int $id Invoice ID
+     * @param InvoiceEmailService $emailService Email service
+     * @return JsonResponse Email preview data
+     */
+    public function previewEmail(int $id, InvoiceEmailService $emailService): JsonResponse
+    {
+        $orgId = request()->attributes->get('org_id');
+        
+        $result = $emailService->previewEmail($id, $orgId);
+        
+        if ($result['success']) {
+            return response()->json($result['data']);
+        }
+        
+        return response()->json(['error' => $result['message']], 400);
     }
 }

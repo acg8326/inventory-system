@@ -297,6 +297,60 @@ class ApiService {
     return response.data
   }
 
+  // Invoice PDF endpoints
+  async downloadInvoicePdf(id) {
+    const response = await apiClient.get(`/invoices/${id}/pdf`, {
+      responseType: 'blob'
+    })
+    return response
+  }
+
+  async previewInvoicePdf(id) {
+    const response = await apiClient.get(`/invoices/${id}/pdf/preview`, {
+      responseType: 'blob'
+    })
+    return response
+  }
+
+  // Invoice Email endpoints
+  async sendInvoiceEmail(id, options = {}) {
+    const response = await apiClient.post(`/invoices/${id}/email`, options)
+    return response.data
+  }
+
+  async previewInvoiceEmail(id) {
+    const response = await apiClient.get(`/invoices/${id}/email/preview`)
+    return response.data
+  }
+
+  // CSV Import endpoints
+  async previewCsvImport(formData) {
+    const response = await apiClient.post('/import/preview', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
+    })
+    return response.data
+  }
+
+  async importInventory(formData) {
+    const response = await apiClient.post('/import/inventory', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
+    })
+    return response.data
+  }
+
+  async importClients(formData) {
+    const response = await apiClient.post('/import/clients', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
+    })
+    return response.data
+  }
+
   // Usage endpoints (for service-based businesses)
   async getUsageLogs(params = {}) {
     const response = await apiClient.get('/usage', { params })

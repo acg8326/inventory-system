@@ -3,9 +3,8 @@
     <!-- Navigation Bar -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
       <div class="container">
-        <router-link class="navbar-brand" to="/">
-          <i class="bi bi-receipt me-2"></i>
-          GoSevia
+        <router-link class="navbar-brand d-flex align-items-center" to="/">
+          <img src="@/assets/logo.png" alt="GoSevia" height="50" class="me-2">
         </router-link>
         
         <button 
