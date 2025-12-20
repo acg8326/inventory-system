@@ -276,7 +276,7 @@
                   <h3 class="plan-name">Growth</h3>
                   <div class="plan-price">
                     <span class="currency">₱</span>
-                    <span class="amount">4,999</span>
+                    <span class="amount">3,999</span>
                     <span class="period">/month</span>
                   </div>
                   <p class="plan-tagline">Best for growing businesses</p>
@@ -444,7 +444,7 @@ export default {
       growth: {
         name: 'Growth',
         icon: '⚡',
-        price: 4999,
+        price: 3999,
         features: [
           'Up to 5 User Accounts',
           'Multiple Locations',
