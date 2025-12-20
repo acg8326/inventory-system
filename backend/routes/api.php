@@ -14,6 +14,9 @@ use App\Http\Controllers\ReportsController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\UsageController;
 use App\Http\Controllers\ImportController;
+use App\Http\Controllers\PlanController;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\InvoiceTemplateController;
 
 /*
 |--------------------------------------------------------------------------
@@ -177,8 +180,32 @@ Route::middleware(['auth:sanctum', 'load.org.settings'])->group(function () {
     // Dashboard stats
     Route::get('/dashboard-stats', [AuthController::class, 'dashboardStats']);
     
+    // Plan routes
+    Route::prefix('plans')->group(function () {
+        Route::get('/', [PlanController::class, 'index']);
+        Route::get('/current', [PlanController::class, 'current']);
+        Route::get('/comparison', [PlanController::class, 'comparison']);
+        Route::get('/reports', [PlanController::class, 'reports']);
+        Route::get('/check-feature/{feature}', [PlanController::class, 'checkFeature']);
+        Route::post('/upgrade', [PlanController::class, 'requestUpgrade']);
+        // DEV ONLY: Remove before production!
+        Route::post('/switch-dev', [PlanController::class, 'switchDev']);
+    });
+    
+    // User Management routes (requires admin role)
+    Route::prefix('users')->group(function () {
+        Route::get('/', [UserController::class, 'index']);
+        Route::post('/', [UserController::class, 'store']);
+        Route::get('/roles', [UserController::class, 'roles']);
+        Route::get('/{id}', [UserController::class, 'show']);
+        Route::put('/{id}', [UserController::class, 'update']);
+        Route::delete('/{id}', [UserController::class, 'destroy']);
+        Route::post('/{id}/resend-invite', [UserController::class, 'resendInvite']);
+    });
+    
     // Organization routes (no additional middleware needed)
     Route::apiResource('orgs', OrgController::class);
+    Route::post('/orgs/update', [OrgController::class, 'updateCurrent']);
     Route::get('/orgs/{org}/settings', [OrgSettingController::class, 'show']);
     Route::post('/orgs/{org}/settings', [OrgSettingController::class, 'store']);
     Route::put('/orgs/{org}/settings', [OrgSettingController::class, 'update']);
@@ -214,6 +241,8 @@ Route::middleware(['auth:sanctum', 'load.org.settings'])->group(function () {
     // Invoice routes with module guards and pricing protection
     Route::middleware(['module.guards', 'pricing.guards', 'plan.gate'])->group(function () {
         Route::apiResource('invoices', InvoiceController::class);
+        Route::post('/invoices/{invoice}/finalize', [InvoiceController::class, 'finalize']);
+        Route::post('/invoices/{invoice}/mark-paid', [InvoiceController::class, 'markPaid']);
         Route::get('/invoices/stats/overdue', [InvoiceController::class, 'overdue']);
         Route::get('/invoices/stats/revenue', [InvoiceController::class, 'revenue']);
         
@@ -230,11 +259,24 @@ Route::middleware(['auth:sanctum', 'load.org.settings'])->group(function () {
         Route::get('/customers-insights', [ReportsController::class, 'customersInsights']);
         Route::get('/low-stock-alert', [ReportsController::class, 'lowStockAlert']);
         Route::get('/revenue-summary', [ReportsController::class, 'revenueSummary']);
+        Route::get('/top-sales', [ReportsController::class, 'topSales']);
+        Route::get('/top-clients', [ReportsController::class, 'topClients']);
         
         // Legacy customer reports endpoint
         Route::get('/customers', function () {
             return response()->json(['message' => 'Customer reports endpoint']);
         });
+    });
+    
+    // Invoice Templates routes (Growth tier feature)
+    Route::prefix('invoice-templates')->group(function () {
+        Route::get('/', [InvoiceTemplateController::class, 'index']);
+        Route::get('/options', [InvoiceTemplateController::class, 'options']);
+        Route::get('/{templateId}', [InvoiceTemplateController::class, 'show']);
+        Route::put('/{templateId}', [InvoiceTemplateController::class, 'update']);
+        Route::post('/{templateId}/activate', [InvoiceTemplateController::class, 'activate']);
+        Route::post('/{templateId}/reset', [InvoiceTemplateController::class, 'reset']);
+        Route::get('/{templateId}/preview', [InvoiceTemplateController::class, 'preview']);
     });
     
     // Settings routes for organization configuration
@@ -268,6 +310,9 @@ Route::middleware(['auth:sanctum', 'load.org.settings'])->group(function () {
         Route::post('/inventory', [ImportController::class, 'importInventory']);
         Route::post('/clients', [ImportController::class, 'importClients']);
         Route::post('/preview', [ImportController::class, 'previewCsv']);
+        Route::get('/fields/{type}', [ImportController::class, 'getFieldMappings']);
+        Route::post('/detect-mapping', [ImportController::class, 'detectMapping']);
+        Route::post('/mapped/{type}', [ImportController::class, 'importWithMapping']);
     });
     
     // Service Usage Management routes (for usage-based inventory organizations)

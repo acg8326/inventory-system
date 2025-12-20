@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import ApiService from '../services/api.js'
+import { planHasFeature, canAccessReport, canExportCsv, getUserLimit, PLAN_HIERARCHY } from '../utils/plans.js'
 
 export const useOrganizationStore = defineStore('organization', () => {
   // State
@@ -10,6 +11,19 @@ export const useOrganizationStore = defineStore('organization', () => {
   const inventoryMode = ref({})
   const isLoading = ref(false)
   const error = ref(null)
+  
+  // Plan State
+  const currentPlan = ref({
+    slug: 'basic',
+    name: 'Basic',
+    price: 2499,
+    features: {},
+    limits: { users: 1 }
+  })
+  const planUsage = ref({
+    users: { current: 1, limit: 1, remaining: 0 }
+  })
+  const upgradeAvailable = ref(null)
 
   // Getters
   const businessType = computed(() => settings.value?.business_type || 'mixed')
@@ -23,6 +37,20 @@ export const useOrganizationStore = defineStore('organization', () => {
     invoiceCustomization: features.value?.invoice_customization ?? true,
     pricingMode: features.value?.pricing_mode || 'flex'
   }))
+  
+  // Plan Getters
+  const planSlug = computed(() => currentPlan.value?.slug || 'basic')
+  const planName = computed(() => currentPlan.value?.name || 'Basic')
+  const userLimit = computed(() => getUserLimit(planSlug.value))
+  const canAddUsers = computed(() => planUsage.value.users.current < planUsage.value.users.limit)
+  
+  // Feature access helpers
+  const canEditInvoiceTemplates = computed(() => planHasFeature(planSlug.value, 'editableInvoiceTemplates'))
+  const canBulkImport = computed(() => planHasFeature(planSlug.value, 'bulkImport'))
+  const canExportCsvComputed = computed(() => canExportCsv(planSlug.value))
+  const canUseEnhancedReports = computed(() => planHasFeature(planSlug.value, 'enhancedReports'))
+  const hasDueDateReminders = computed(() => planHasFeature(planSlug.value, 'dueDateReminders'))
+  const hasManualPriceEditing = computed(() => planHasFeature(planSlug.value, 'manualPriceEditing'))
 
   // Actions
   async function loadSettings() {
@@ -110,7 +138,8 @@ export const useOrganizationStore = defineStore('organization', () => {
     const promises = [
       loadSettings(),
       loadFeatures(),
-      loadInventoryMode()
+      loadInventoryMode(),
+      loadPlanData()
     ]
     
     try {
@@ -120,6 +149,44 @@ export const useOrganizationStore = defineStore('organization', () => {
       console.error('Failed to initialize organization data:', err)
       return { success: false, error: 'Failed to load organization data' }
     }
+  }
+  
+  async function loadPlanData() {
+    isLoading.value = true
+    error.value = null
+    
+    try {
+      const response = await ApiService.getCurrentPlan()
+      if (response.success && response.data) {
+        currentPlan.value = {
+          slug: response.data.plan.slug,
+          name: response.data.plan.name,
+          price: response.data.plan.price,
+          features: response.data.plan.advanced_features || {},
+          limits: { users: response.data.plan.display?.limits?.users || 1 }
+        }
+        
+        if (response.data.usage) {
+          planUsage.value = response.data.usage
+        }
+        
+        upgradeAvailable.value = response.data.upgrade_available
+      }
+      return { success: true, data: response.data }
+    } catch (err) {
+      console.log('Plan data not available, using defaults:', err.message)
+      return { success: false, error: 'Failed to load plan data' }
+    } finally {
+      isLoading.value = false
+    }
+  }
+  
+  function checkFeatureAccess(feature) {
+    return planHasFeature(planSlug.value, feature)
+  }
+  
+  function checkReportAccess(reportKey) {
+    return canAccessReport(planSlug.value, reportKey)
   }
 
   async function fetchOrganization() {
@@ -169,6 +236,9 @@ export const useOrganizationStore = defineStore('organization', () => {
     inventoryMode,
     isLoading,
     error,
+    currentPlan,
+    planUsage,
+    upgradeAvailable,
     
     // Getters
     businessType,
@@ -176,6 +246,16 @@ export const useOrganizationStore = defineStore('organization', () => {
     isUsageBasedInventory,
     currentInventoryMode,
     featuresEnabled,
+    planSlug,
+    planName,
+    userLimit,
+    canAddUsers,
+    canEditInvoiceTemplates,
+    canBulkImport,
+    canExportCsv: canExportCsvComputed,
+    canUseEnhancedReports,
+    hasDueDateReminders,
+    hasManualPriceEditing,
     
     // Actions
     fetchOrganization,
@@ -186,6 +266,9 @@ export const useOrganizationStore = defineStore('organization', () => {
     loadInventoryMode,
     updateInventoryMode,
     initializeOrganization,
+    loadPlanData,
+    checkFeatureAccess,
+    checkReportAccess,
     clearError
   }
 })

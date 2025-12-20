@@ -1,0 +1,53 @@
+BASIC — ₱2,499/mo
+Core Tools
+
+Inventory (single location)
+Custom low-stock thresholds
+Create, send, edit, finalize & print invoices
+Client management
+Dashboard overview
+
+Email Alerts
+
+Low-stock email alerts
+Invoice status email alerts
+(No calendar sync)
+
+Reports — Standard Only
+
+Low Stock
+Top Sales
+Top Clients
+Users
+1 user
+
+🟦 GROWTH — ₱3,999/mo
+
+Everything in Basic, plus:
+
+Unlimited invoices (meaning there's no limit to the amount of invoices they can make and send)
+Up to 5 users (Admin/Staff)
+Editable Invoice Templates (can choose either templates, can include edit discount within the template, edit price etc basic only allows product price, taxes, etc within the inventory and then go straight to invoice) 
+      - under editable invoice there's Template A/B editor (which is within the settings pdf attached)
+Priority support
+Bulk Import (Products & Clients)
+CSV Upload + Mapping screens
+
+Email Alerts
+Low-stock email alerts
+Invoice status alerts
+Due date reminders (email only)
+Reports — Standard + Enhanced
+
+✔ All Standard Reports:
+Low Stock
+Top Sales
+Top Clients
+
+✔ Enhanced Reports:
+Sales Summary
+Revenue Summary
+Inventory Status
+Top Products
+Customer Insights
+CSV Export for all reports

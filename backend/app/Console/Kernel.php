@@ -15,7 +15,27 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule)
     {
-        // $schedule->command('inspire')->hourly();
+        // Low Stock Alerts - Run daily at 9:00 AM
+        $schedule->command('alerts:low-stock')
+            ->dailyAt('09:00')
+            ->withoutOverlapping()
+            ->runInBackground()
+            ->appendOutputTo(storage_path('logs/low-stock-alerts.log'));
+
+        // Due Date Reminders - Run daily at 8:00 AM
+        // Sends reminders for invoices due in 3 days and includes overdue
+        $schedule->command('alerts:due-date --days=3 --include-overdue')
+            ->dailyAt('08:00')
+            ->withoutOverlapping()
+            ->runInBackground()
+            ->appendOutputTo(storage_path('logs/due-date-reminders.log'));
+
+        // Additional reminder for invoices due tomorrow - Run at 2:00 PM
+        $schedule->command('alerts:due-date --days=1')
+            ->dailyAt('14:00')
+            ->withoutOverlapping()
+            ->runInBackground()
+            ->appendOutputTo(storage_path('logs/due-date-reminders.log'));
     }
 
     /**

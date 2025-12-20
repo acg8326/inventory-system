@@ -50,7 +50,11 @@ class AuthController extends Controller
             'email' => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:8|confirmed',
             'org_name' => 'required|string|max:255|unique:orgs,name',
+            'plan' => 'nullable|string|in:basic,growth',
         ]);
+
+        // Default to basic plan if not specified
+        $selectedPlan = $request->plan ?? 'basic';
 
         // Use database transaction to ensure data consistency
         DB::beginTransaction();
@@ -59,7 +63,7 @@ class AuthController extends Controller
             // Step 1: Create the organization
             $orgId = DB::table('orgs')->insertGetId([
                 'name' => $request->org_name,
-                'plan' => 'business', // Default to business plan for testing
+                'plan' => $selectedPlan,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -70,15 +74,16 @@ class AuthController extends Controller
                 'email' => $request->email,
                 'password' => Hash::make($request->password),
                 'org_id' => $orgId,
+                'role' => 'admin', // First user is always admin
             ]);
 
             // Step 3: Create default organization settings
             DB::table('org_settings')->insert([
                 'org_id' => $orgId,
-                'business_type' => 'mixed',
+                'business_type' => $request->business_type ?? 'mixed',
                 'invoices_enabled' => true,
                 'customer_reports_enabled' => true,
-                'invoice_customization_enabled' => true,
+                'invoice_customization_enabled' => $selectedPlan === 'growth',
                 'default_pricing_mode' => 'flex',
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -98,11 +103,12 @@ class AuthController extends Controller
                     'name' => $user->name,
                     'email' => $user->email,
                     'org_id' => $user->org_id,
+                    'role' => $user->role,
                 ],
                 'organization' => [
                     'id' => $orgId,
                     'name' => $request->org_name,
-                    'plan' => 'business',
+                    'plan' => $selectedPlan,
                 ]
             ], 201);
 

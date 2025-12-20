@@ -3,42 +3,81 @@
     <div class="page-header">
       <h1>New Invoice</h1>
       
-      <!-- Client Selection -->
+      <!-- Client & Invoice Details Section -->
       <div class="section">
-        <label class="field">
-          <span class="field-label">Select Client *</span>
-          <div class="client-selector" :class="{ 'has-error': clientFormErrors.client_id }">
-            <i class="bi bi-person"></i>
-            <select 
-              v-model="invoiceForm.client_id" 
-              class="input"
-              @change="validateClient"
-              :disabled="isSubmitting"
-            >
-              <option value="">Choose a client...</option>
-              <option 
-                v-for="client in clients" 
-                :key="client.id" 
-                :value="client.id"
+        <div class="invoice-details-grid">
+          <!-- Client Selection -->
+          <label class="field">
+            <span class="field-label">Select Client *</span>
+            <div class="client-selector" :class="{ 'has-error': clientFormErrors.client_id }">
+              <i class="bi bi-person"></i>
+              <select 
+                v-model="invoiceForm.client_id" 
+                class="input"
+                @change="validateClient"
+                :disabled="isSubmitting"
               >
-                {{ client.name }}
+                <option value="">Choose a client...</option>
+                <option 
+                  v-for="client in clients" 
+                  :key="client.id" 
+                  :value="client.id"
+                >
+                  {{ client.name }}
+                </option>
+              </select>
+            </div>
+            <div v-if="clientFormErrors.client_id" class="error-message">
+              {{ clientFormErrors.client_id }}
+            </div>
+          </label>
+
+          <!-- Invoice Date -->
+          <label class="field">
+            <span class="field-label">Invoice Date *</span>
+            <input 
+              v-model="invoiceForm.invoice_date"
+              type="date"
+              class="input"
+              :disabled="isSubmitting"
+              @change="calculateDueDate"
+            />
+          </label>
+
+          <!-- Payment Terms -->
+          <label class="field">
+            <span class="field-label">Payment Terms</span>
+            <select 
+              v-model="invoiceForm.terms"
+              class="input"
+              :disabled="isSubmitting"
+              @change="calculateDueDate"
+            >
+              <option 
+                v-for="term in termsOptions" 
+                :key="term.value" 
+                :value="term.value"
+              >
+                {{ term.label }}
               </option>
             </select>
-          </div>
-          <div v-if="clientFormErrors.client_id" class="error-message">
-            {{ clientFormErrors.client_id }}
-          </div>
-        </label>
+          </label>
 
-        <!-- Debug Information (remove in production) -->
-        <!-- <div class="debug-panel" style="background: #f0f9ff; border: 1px solid #0ea5e9; padding: 1rem; margin: 1rem 0; border-radius: 8px; font-size: 0.875rem;">
-          <h4 style="margin: 0 0 0.5rem 0; color: #0369a1;">Debug Info:</h4>
-          <p><strong>Clients loaded:</strong> {{ clients.length }} ({{ clients.map(c => c.name).join(', ') || 'None' }})</p>
-          <p><strong>Products loaded:</strong> {{ products.length }} ({{ products.map(p => p.name).join(', ') || 'None' }})</p>
-          <p><strong>Auth token:</strong> {{ hasAuthToken ? 'Present' : 'Missing' }}</p>
-          <p><strong>Error:</strong> {{ errorMessage || 'None' }}</p>
-          <p><strong>Form valid:</strong> {{ isFormValid ? 'Yes' : 'No' }}</p>
-        </div> -->
+          <!-- Due Date -->
+          <label class="field">
+            <span class="field-label">Due Date</span>
+            <input 
+              v-model="invoiceForm.due_date"
+              type="date"
+              class="input"
+              :disabled="isSubmitting || invoiceForm.terms !== 'custom'"
+              :class="{ 'readonly': invoiceForm.terms !== 'custom' }"
+            />
+            <span v-if="invoiceForm.terms !== 'custom'" class="field-hint">
+              Auto-calculated based on terms
+            </span>
+          </label>
+        </div>
       </div>
 
       <!-- Line Items Section -->
@@ -244,6 +283,20 @@
         </div>
       </div>
 
+      <!-- Notes Section -->
+      <div class="section">
+        <label class="field">
+          <span class="field-label">Notes / Terms</span>
+          <textarea 
+            v-model="invoiceForm.notes"
+            class="input textarea"
+            rows="3"
+            placeholder="Additional notes, payment instructions, or terms to appear on the invoice..."
+            :disabled="isSubmitting"
+          ></textarea>
+        </label>
+      </div>
+
       <!-- Action Buttons -->
       <div class="footer-actions">
         <button 
@@ -317,6 +370,10 @@ const hasAuthToken = computed(() => {
 // Invoice Form Data
 const invoiceForm = ref({
   client_id: '',
+  invoice_date: new Date().toISOString().split('T')[0],
+  due_date: '',
+  terms: 'net_30',
+  notes: '',
   lines: [
     {
       product_id: '',
@@ -333,6 +390,39 @@ const invoiceForm = ref({
     value: 0
   }
 })
+
+// Terms options
+const termsOptions = [
+  { value: 'due_on_receipt', label: 'Due on Receipt' },
+  { value: 'net_7', label: 'Net 7 Days' },
+  { value: 'net_15', label: 'Net 15 Days' },
+  { value: 'net_30', label: 'Net 30 Days' },
+  { value: 'net_60', label: 'Net 60 Days' },
+  { value: 'custom', label: 'Custom' }
+]
+
+// Calculate due date based on terms
+const calculateDueDate = () => {
+  const invoiceDate = new Date(invoiceForm.value.invoice_date)
+  let daysToAdd = 30
+  
+  switch(invoiceForm.value.terms) {
+    case 'due_on_receipt': daysToAdd = 0; break
+    case 'net_7': daysToAdd = 7; break
+    case 'net_15': daysToAdd = 15; break
+    case 'net_30': daysToAdd = 30; break
+    case 'net_60': daysToAdd = 60; break
+    case 'custom': return // Don't auto-calculate for custom
+    default: daysToAdd = 30
+  }
+  
+  const dueDate = new Date(invoiceDate)
+  dueDate.setDate(dueDate.getDate() + daysToAdd)
+  invoiceForm.value.due_date = dueDate.toISOString().split('T')[0]
+}
+
+// Initialize due date
+calculateDueDate()
 
 // Calculated Totals
 const calculatedTotals = ref({
@@ -385,7 +475,7 @@ const loadClients = async () => {
     if (err.response?.status === 401) {
       errorMessage.value = 'Please log in to load clients'
     } else {
-      errorMessage.value = `Failed to load clients: {err.response?.data?.message || err.message}`
+      errorMessage.value = `Failed to load clients: ${err.response?.data?.message || err.message}`
     }
   }
 }
@@ -405,7 +495,7 @@ const loadProducts = async () => {
     if (err.response?.status === 401) {
       errorMessage.value = 'Please log in to load inventory'
     } else {
-      errorMessage.value = `Failed to load inventory: {err.response?.data?.message || err.message}`
+      errorMessage.value = `Failed to load inventory: ${err.response?.data?.message || err.message}`
     }
   }
 }
@@ -634,15 +724,15 @@ const validateForm = () => {
   for (let i = 0; i < invoiceForm.value.lines.length; i++) {
     const line = invoiceForm.value.lines[i]
     if (!line.product_id) {
-      errorMessage.value = `Please select a product for line {i + 1}`
+      errorMessage.value = `Please select a product for line ${i + 1}`
       return false
     }
     if (line.qty < 1) {
-      errorMessage.value = `Quantity must be at least 1 for line {i + 1}`
+      errorMessage.value = `Quantity must be at least 1 for line ${i + 1}`
       return false
     }
     if (line.final_price < 0) {
-      errorMessage.value = `Price cannot be negative for line {i + 1}`
+      errorMessage.value = `Price cannot be negative for line ${i + 1}`
       return false
     }
   }
@@ -653,6 +743,10 @@ const validateForm = () => {
 const prepareInvoiceData = () => {
   return {
     client_id: invoiceForm.value.client_id,
+    invoice_date: invoiceForm.value.invoice_date,
+    due_date: invoiceForm.value.due_date,
+    terms: invoiceForm.value.terms,
+    notes: invoiceForm.value.notes,
     lines: invoiceForm.value.lines.map(line => ({
       product_id: line.product_id,
       qty: line.qty,
@@ -759,6 +853,30 @@ watch(() => errorMessage.value, (newValue) => {
   font-size: 0.875rem;
 }
 
+.field-hint {
+  font-size: 0.75rem;
+  color: #9ca3af;
+}
+
+/* Invoice Details Grid */
+.invoice-details-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.5rem;
+}
+
+@media (max-width: 1024px) {
+  .invoice-details-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .invoice-details-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .client-selector {
   display: flex;
   align-items: center;
@@ -767,7 +885,6 @@ watch(() => errorMessage.value, (newValue) => {
   border: 1px solid #d1d5db;
   border-radius: 8px;
   padding: 0.75rem;
-  max-width: 360px;
   transition: all 0.2s;
 }
 
@@ -794,6 +911,19 @@ watch(() => errorMessage.value, (newValue) => {
 
 .client-selector .input:focus {
   box-shadow: none;
+}
+
+/* Textarea */
+.textarea {
+  resize: vertical;
+  min-height: 80px;
+  font-family: inherit;
+}
+
+/* Readonly input */
+.input.readonly {
+  background: #f9fafb;
+  color: #6b7280;
 }
 
 /* Line Items */

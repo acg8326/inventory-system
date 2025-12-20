@@ -159,74 +159,260 @@ class ReportsController extends Controller
      * Top Products Report
      * 
      * Analyzes product performance to identify best-selling items.
-     * This is a placeholder for future implementation that will include:
-     * - Sales volume by product
-     * - Revenue by product
-     * - Growth trends
-     * - Product performance rankings
+     * Includes sales volume, revenue, and performance rankings.
      * 
-     * @return JsonResponse Empty array (placeholder for future implementation)
-     * 
-     * @todo Implement product performance analysis
-     * @todo Add date range filtering
-     * @todo Include quantity sold and revenue metrics
-     * @todo Add product category grouping
-     * 
-     * Future Response Example:
-     * [
-     *   {
-     *     "product_id": 1,
-     *     "product_name": "Widget A",
-     *     "total_sold": 150,
-     *     "total_revenue": 7500.00,
-     *     "avg_price": 50.00,
-     *     "growth_rate": 15.5
-     *   }
-     * ]
+     * @param Request $request HTTP request containing org_id
+     * @return JsonResponse Array of top products by sales
      */
-    public function productsTop(): JsonResponse
+    public function productsTop(Request $request): JsonResponse
     {
-        // Placeholder for future implementation
-        // Will analyze sales data to identify top-performing products
-        return response()->json([]);
+        $orgId = $request->attributes->get('org_id');
+        $days = $request->input('days', 30);
+        $limit = $request->input('limit', 10);
+        $startDate = now()->subDays($days)->startOfDay();
+        
+        // Get top products by quantity sold and revenue
+        $topProducts = DB::table('invoice_lines')
+            ->join('invoices', 'invoice_lines.invoice_id', '=', 'invoices.id')
+            ->join('inventory', 'invoice_lines.inventory_id', '=', 'inventory.id')
+            ->select(
+                'inventory.id as product_id',
+                'inventory.name as product_name',
+                'inventory.sku',
+                'inventory.category',
+                DB::raw('SUM(invoice_lines.qty) as total_sold'),
+                DB::raw('SUM(invoice_lines.line_total) as total_revenue'),
+                DB::raw('AVG(invoice_lines.final_price) as avg_price'),
+                DB::raw('COUNT(DISTINCT invoices.id) as order_count')
+            )
+            ->where('invoices.org_id', $orgId)
+            ->where('invoices.status', 'final')
+            ->where('invoices.created_at', '>=', $startDate)
+            ->groupBy('inventory.id', 'inventory.name', 'inventory.sku', 'inventory.category')
+            ->orderBy('total_revenue', 'desc')
+            ->limit($limit)
+            ->get();
+        
+        // Calculate rank and format response
+        $result = $topProducts->map(function ($product, $index) {
+            return [
+                'rank' => $index + 1,
+                'product_id' => $product->product_id,
+                'product_name' => $product->product_name,
+                'sku' => $product->sku,
+                'category' => $product->category,
+                'total_sold' => (int) $product->total_sold,
+                'total_revenue' => round((float) $product->total_revenue, 2),
+                'avg_price' => round((float) $product->avg_price, 2),
+                'order_count' => (int) $product->order_count
+            ];
+        });
+        
+        return response()->json($result);
     }
     
     /**
      * Customer Insights Report
      * 
-     * Provides customer behavior analysis and insights.
-     * This is a placeholder for future implementation that will include:
-     * - Customer lifetime value
-     * - Purchase frequency
-     * - Average order value
-     * - Customer segmentation
-     * - Retention analysis
+     * Provides customer behavior analysis including lifetime value,
+     * purchase frequency, and customer segmentation.
      * 
-     * @return JsonResponse Empty array (placeholder for future implementation)
-     * 
-     * @todo Implement customer behavior analysis
-     * @todo Add customer segmentation logic
-     * @todo Include purchase pattern analysis
-     * @todo Add customer retention metrics
-     * 
-     * Future Response Example:
-     * [
-     *   {
-     *     "client_id": 1,
-     *     "client_name": "ABC Company",
-     *     "total_orders": 25,
-     *     "total_spent": 12500.00,
-     *     "avg_order_value": 500.00,
-     *     "last_order_date": "2025-10-20",
-     *     "customer_segment": "high_value"
-     *   }
-     * ]
+     * @param Request $request HTTP request containing org_id
+     * @return JsonResponse Array of customer insights data
      */
-    public function customersInsights(): JsonResponse
+    public function customersInsights(Request $request): JsonResponse
     {
-        // Placeholder for future implementation
-        // Will analyze customer data to provide business insights
-        return response()->json([]);
+        $orgId = $request->attributes->get('org_id');
+        $days = $request->input('days', 365); // Default to 1 year for customer analysis
+        $limit = $request->input('limit', 20);
+        $startDate = now()->subDays($days)->startOfDay();
+        
+        // Get customer insights with purchase behavior
+        $customerData = DB::table('clients')
+            ->leftJoin('invoices', function ($join) use ($orgId, $startDate) {
+                $join->on('clients.id', '=', 'invoices.client_id')
+                    ->where('invoices.org_id', '=', $orgId)
+                    ->where('invoices.status', '=', 'final')
+                    ->where('invoices.created_at', '>=', $startDate);
+            })
+            ->select(
+                'clients.id as client_id',
+                'clients.name as client_name',
+                'clients.email',
+                'clients.phone',
+                DB::raw('COUNT(DISTINCT invoices.id) as total_orders'),
+                DB::raw('COALESCE(SUM(invoices.grand_total), 0) as total_spent'),
+                DB::raw('COALESCE(AVG(invoices.grand_total), 0) as avg_order_value'),
+                DB::raw('MAX(invoices.created_at) as last_order_date'),
+                DB::raw('MIN(invoices.created_at) as first_order_date')
+            )
+            ->where('clients.org_id', $orgId)
+            ->groupBy('clients.id', 'clients.name', 'clients.email', 'clients.phone')
+            ->orderBy('total_spent', 'desc')
+            ->limit($limit)
+            ->get();
+        
+        // Calculate customer segments and additional metrics
+        $result = $customerData->map(function ($customer) {
+            $totalSpent = (float) $customer->total_spent;
+            $orderCount = (int) $customer->total_orders;
+            
+            // Determine customer segment based on spending
+            $segment = 'new';
+            if ($totalSpent >= 50000) {
+                $segment = 'vip';
+            } elseif ($totalSpent >= 20000) {
+                $segment = 'high_value';
+            } elseif ($totalSpent >= 5000) {
+                $segment = 'regular';
+            } elseif ($orderCount > 0) {
+                $segment = 'occasional';
+            }
+            
+            // Calculate days since last order
+            $daysSinceLastOrder = $customer->last_order_date 
+                ? now()->diffInDays($customer->last_order_date) 
+                : null;
+            
+            // Determine activity status
+            $status = 'active';
+            if ($daysSinceLastOrder === null) {
+                $status = 'no_orders';
+            } elseif ($daysSinceLastOrder > 180) {
+                $status = 'inactive';
+            } elseif ($daysSinceLastOrder > 90) {
+                $status = 'at_risk';
+            }
+            
+            return [
+                'client_id' => $customer->client_id,
+                'client_name' => $customer->client_name,
+                'email' => $customer->email,
+                'phone' => $customer->phone,
+                'total_orders' => $orderCount,
+                'total_spent' => round($totalSpent, 2),
+                'avg_order_value' => round((float) $customer->avg_order_value, 2),
+                'last_order_date' => $customer->last_order_date,
+                'first_order_date' => $customer->first_order_date,
+                'days_since_last_order' => $daysSinceLastOrder,
+                'customer_segment' => $segment,
+                'status' => $status
+            ];
+        });
+        
+        return response()->json($result);
+    }
+    
+    /**
+     * Top Sales Report
+     * 
+     * Shows highest value invoices/sales transactions.
+     * Useful for identifying large deals and sales patterns.
+     * 
+     * @param Request $request HTTP request containing org_id
+     * @return JsonResponse Array of top sales by value
+     */
+    public function topSales(Request $request): JsonResponse
+    {
+        $orgId = $request->attributes->get('org_id');
+        $days = $request->input('days', 30);
+        $limit = $request->input('limit', 10);
+        $startDate = now()->subDays($days)->startOfDay();
+        
+        $topSales = DB::table('invoices')
+            ->join('clients', 'invoices.client_id', '=', 'clients.id')
+            ->select(
+                'invoices.id',
+                'invoices.invoice_number',
+                'clients.name as client_name',
+                'invoices.grand_total',
+                'invoices.subtotal',
+                'invoices.tax_total',
+                'invoices.discount_total',
+                'invoices.created_at',
+                'invoices.status',
+                DB::raw('(SELECT COUNT(*) FROM invoice_lines WHERE invoice_id = invoices.id) as line_count')
+            )
+            ->where('invoices.org_id', $orgId)
+            ->where('invoices.status', 'final')
+            ->where('invoices.created_at', '>=', $startDate)
+            ->orderBy('invoices.grand_total', 'desc')
+            ->limit($limit)
+            ->get();
+        
+        $result = $topSales->map(function ($sale, $index) {
+            return [
+                'rank' => $index + 1,
+                'invoice_id' => $sale->id,
+                'invoice_number' => $sale->invoice_number,
+                'client_name' => $sale->client_name,
+                'grand_total' => round((float) $sale->grand_total, 2),
+                'subtotal' => round((float) $sale->subtotal, 2),
+                'tax_total' => round((float) $sale->tax_total, 2),
+                'discount_total' => round((float) $sale->discount_total, 2),
+                'line_count' => (int) $sale->line_count,
+                'date' => $sale->created_at
+            ];
+        });
+        
+        return response()->json($result);
+    }
+    
+    /**
+     * Top Clients Report
+     * 
+     * Shows clients with highest total revenue.
+     * Useful for identifying key accounts and VIP customers.
+     * 
+     * @param Request $request HTTP request containing org_id
+     * @return JsonResponse Array of top clients by revenue
+     */
+    public function topClients(Request $request): JsonResponse
+    {
+        $orgId = $request->attributes->get('org_id');
+        $days = $request->input('days', 30);
+        $limit = $request->input('limit', 10);
+        $startDate = now()->subDays($days)->startOfDay();
+        
+        $topClients = DB::table('clients')
+            ->leftJoin('invoices', function ($join) use ($orgId, $startDate) {
+                $join->on('clients.id', '=', 'invoices.client_id')
+                    ->where('invoices.org_id', '=', $orgId)
+                    ->where('invoices.status', '=', 'final')
+                    ->where('invoices.created_at', '>=', $startDate);
+            })
+            ->select(
+                'clients.id',
+                'clients.name',
+                'clients.email',
+                'clients.phone',
+                DB::raw('COALESCE(SUM(invoices.grand_total), 0) as total_revenue'),
+                DB::raw('COUNT(DISTINCT invoices.id) as invoice_count'),
+                DB::raw('COALESCE(AVG(invoices.grand_total), 0) as avg_invoice_value'),
+                DB::raw('MAX(invoices.created_at) as last_purchase')
+            )
+            ->where('clients.org_id', $orgId)
+            ->groupBy('clients.id', 'clients.name', 'clients.email', 'clients.phone')
+            ->having('total_revenue', '>', 0)
+            ->orderBy('total_revenue', 'desc')
+            ->limit($limit)
+            ->get();
+        
+        $result = $topClients->map(function ($client, $index) {
+            return [
+                'rank' => $index + 1,
+                'client_id' => $client->id,
+                'client_name' => $client->name,
+                'email' => $client->email,
+                'phone' => $client->phone,
+                'total_revenue' => round((float) $client->total_revenue, 2),
+                'invoice_count' => (int) $client->invoice_count,
+                'avg_invoice_value' => round((float) $client->avg_invoice_value, 2),
+                'last_purchase' => $client->last_purchase
+            ];
+        });
+        
+        return response()->json($result);
     }
     
     /**

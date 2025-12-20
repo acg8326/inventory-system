@@ -104,15 +104,15 @@
               <td>
                 <span 
                   class="badge" 
-                  :class="getStatusClass(invoice.status)"
+                  :class="getStatusClass(invoice.effective_status || invoice.status)"
                 >
-                  {{ formatStatus(invoice.status) }}
+                  {{ formatStatus(invoice.effective_status || invoice.status) }}
                 </span>
               </td>
               <td>
                 <strong class="amount">₱{{ formatPrice(invoice.grand_total) }}</strong>
               </td>
-              <td>{{ formatDate(invoice.created_at) }}</td>
+              <td>{{ formatDate(invoice.invoice_date || invoice.created_at) }}</td>
               <td>{{ formatDate(invoice.due_date) || '—' }}</td>
               <td>
                 <div class="actions">
@@ -138,6 +138,14 @@
                     title="Finalize Invoice"
                   >
                     <i class="bi bi-check-circle"></i>
+                  </button>
+                  <button 
+                    v-if="invoice.status === 'final'"
+                    class="icon-btn success" 
+                    @click="markAsPaid(invoice)"
+                    title="Mark as Paid"
+                  >
+                    <i class="bi bi-cash-coin"></i>
                   </button>
                   <button 
                     class="icon-btn" 
@@ -194,9 +202,9 @@
           <h2>Invoice #INV-{{ String(selectedInvoice?.id).padStart(4, '0') }}</h2>
           <span 
             class="pill" 
-            :class="getStatusClass(selectedInvoice?.status)"
+            :class="getStatusClass(selectedInvoice?.effective_status || selectedInvoice?.status)"
           >
-            {{ formatStatus(selectedInvoice?.status) }}
+            {{ formatStatus(selectedInvoice?.effective_status || selectedInvoice?.status) }}
           </span>
           <button class="btn-close" @click="closeModal">
             <i class="bi bi-x"></i>
@@ -213,8 +221,8 @@
                   <span>{{ getClientName(selectedInvoice?.client_id) }}</span>
                 </div>
                 <div class="detail-item">
-                  <label>Date</label>
-                  <span>{{ formatDate(selectedInvoice?.created_at) }}</span>
+                  <label>Invoice Date</label>
+                  <span>{{ formatDate(selectedInvoice?.invoice_date || selectedInvoice?.created_at) }}</span>
                 </div>
                 <div class="detail-item">
                   <label>Due Date</label>
@@ -224,9 +232,9 @@
                   <label>Status</label>
                   <span 
                     class="badge" 
-                    :class="getStatusClass(selectedInvoice?.status)"
+                    :class="getStatusClass(selectedInvoice?.effective_status || selectedInvoice?.status)"
                   >
-                    {{ formatStatus(selectedInvoice?.status) }}
+                    {{ formatStatus(selectedInvoice?.effective_status || selectedInvoice?.status) }}
                   </span>
                 </div>
               </div>
@@ -528,12 +536,16 @@ const hasAuthToken = computed(() => {
 
 const filteredInvoices = computed(() => {
   let filtered = invoices.value.filter(invoice => {
-    // Status filter
-    const statusMatch = activeTab.value === 'all' || invoice.status === activeTab.value
+    // Use effective_status for filtering (handles overdue calculation from backend)
+    const effectiveStatus = invoice.effective_status || invoice.status
     
-    // Date filter
+    // Status filter
+    const statusMatch = activeTab.value === 'all' || effectiveStatus === activeTab.value
+    
+    // Date filter (use invoice_date if available, fallback to created_at)
+    const invoiceDate = invoice.invoice_date || invoice.created_at
     const dateMatch = !filters.value.startDate || 
-      new Date(invoice.created_at) >= new Date(filters.value.startDate)
+      new Date(invoiceDate) >= new Date(filters.value.startDate)
     
     // Client filter
     const clientMatch = !filters.value.clientId || 
@@ -542,7 +554,12 @@ const filteredInvoices = computed(() => {
     return statusMatch && dateMatch && clientMatch
   })
   
-  return filtered.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+  // Sort by invoice_date (or created_at as fallback)
+  return filtered.sort((a, b) => {
+    const dateA = new Date(a.invoice_date || a.created_at)
+    const dateB = new Date(b.invoice_date || b.created_at)
+    return dateB - dateA
+  })
 })
 
 const totalAmount = computed(() => {
@@ -643,6 +660,61 @@ const editInvoice = (invoice) => {
 const finalizeInvoice = (invoice) => {
   invoiceToFinalize.value = invoice
   showFinalizeModal.value = true
+}
+
+const markAsPaid = async (invoice) => {
+  if (!confirm('Mark this invoice as paid?')) {
+    return
+  }
+  
+  try {
+    isProcessing.value = true
+    errorMessage.value = ''
+    
+    const response = await ApiService.post(`/invoices/${invoice.id}/mark-paid`, {
+      payment_date: new Date().toISOString().split('T')[0]
+    })
+    
+    if (response.data) {
+      successMessage.value = 'Invoice marked as paid!'
+      
+      // Update the invoice in our list
+      const index = invoices.value.findIndex(inv => inv.id === invoice.id)
+      if (index !== -1) {
+        invoices.value[index] = { 
+          ...invoices.value[index], 
+          status: 'paid', 
+          effective_status: 'paid',
+          paid_at: response.data.paid_at 
+        }
+      }
+      
+      // Update selected invoice if in modal
+      if (selectedInvoice.value?.id === invoice.id) {
+        selectedInvoice.value = { 
+          ...selectedInvoice.value, 
+          status: 'paid',
+          effective_status: 'paid',
+          paid_at: response.data.paid_at 
+        }
+      }
+      
+      // Clear success message after delay
+      setTimeout(() => {
+        successMessage.value = ''
+      }, 3000)
+    }
+  } catch (err) {
+    console.error('Error marking invoice as paid:', err)
+    errorMessage.value = err.response?.data?.error || err.message || 'Failed to mark invoice as paid'
+    
+    // Clear error message after delay
+    setTimeout(() => {
+      errorMessage.value = ''
+    }, 5000)
+  } finally {
+    isProcessing.value = false
+  }
 }
 
 const confirmFinalize = async () => {
@@ -1156,6 +1228,11 @@ const formatPrice = (price) => {
 .icon-btn.danger:hover {
   background: #fee2e2;
   color: #dc2626;
+}
+
+.icon-btn.success:hover {
+  background: #d1fae5;
+  color: #059669;
 }
 
 /* Table Footer */

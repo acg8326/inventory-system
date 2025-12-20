@@ -16,6 +16,34 @@
           <button class="btn btn-secondary" @click="printReport">
             🖨 Print
           </button>
+          <!-- CSV Export - Plan Gated -->
+          <button 
+            v-if="canExportCsv" 
+            class="btn btn-secondary" 
+            @click="exportSalesData"
+          >
+            📊 Export CSV
+          </button>
+          <div v-else class="export-locked-badge" title="Upgrade to Growth plan to export CSV">
+            <button class="btn btn-secondary btn-locked" disabled>
+              📊 Export CSV
+              <span class="lock-icon">🔒</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      
+      <!-- Plan Badge -->
+      <div v-if="!canAccessEnhancedReports" class="plan-upgrade-banner">
+        <div class="banner-content">
+          <span class="banner-icon">📊</span>
+          <div class="banner-text">
+            <strong>Unlock Enhanced Reports</strong>
+            <p>Upgrade to Growth plan to access Sales Summary, Revenue Summary, Customer Insights, and CSV export.</p>
+          </div>
+          <router-link to="/settings" class="btn btn-primary btn-sm">
+            Upgrade Plan
+          </router-link>
         </div>
       </div>
 
@@ -167,6 +195,107 @@
         </div>
       </div>
 
+      <!-- Third Row - Enhanced Reports (Growth Tier Only) -->
+      <div class="section-spacing"></div>
+      <div class="reports-grid">
+        <!-- Top Products Report (Growth Only) -->
+        <div class="report-card" :class="{ 'locked-report': !canAccessEnhancedReports }">
+          <div class="report-header">
+            <h2>
+              <i class="bi bi-trophy me-2"></i>Top Products
+              <span v-if="!canAccessEnhancedReports" class="lock-badge">🔒 Growth</span>
+            </h2>
+          </div>
+          <div v-if="canAccessEnhancedReports">
+            <div v-if="topProducts.length > 0" class="products-table">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Product</th>
+                    <th>Qty Sold</th>
+                    <th>Revenue</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(product, index) in topProducts" :key="product.product_id">
+                    <td>
+                      <span class="rank-badge" :class="getRankClass(index)">{{ index + 1 }}</span>
+                    </td>
+                    <td>{{ product.product_name }}</td>
+                    <td>{{ product.total_qty_sold }}</td>
+                    <td>{{ formatCurrency(product.total_revenue) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div v-else class="empty-state">
+              <i class="bi bi-box-seam text-muted"></i>
+              <p class="text-muted">No product sales data yet</p>
+            </div>
+          </div>
+          <div v-else class="locked-overlay">
+            <div class="locked-content">
+              <i class="bi bi-lock-fill"></i>
+              <p>Upgrade to Growth to see top performing products</p>
+              <router-link to="/settings" class="btn btn-primary btn-sm">Upgrade Plan</router-link>
+            </div>
+          </div>
+        </div>
+
+        <!-- Customer Insights Report (Growth Only) -->
+        <div class="report-card" :class="{ 'locked-report': !canAccessEnhancedReports }">
+          <div class="report-header">
+            <h2>
+              <i class="bi bi-person-lines-fill me-2"></i>Customer Insights
+              <span v-if="!canAccessEnhancedReports" class="lock-badge">🔒 Growth</span>
+            </h2>
+          </div>
+          <div v-if="canAccessEnhancedReports">
+            <div v-if="customerInsights.length > 0" class="insights-table">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Segment</th>
+                    <th>Orders</th>
+                    <th>Total Spent</th>
+                    <th>Avg Order</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="customer in customerInsights" :key="customer.client_id">
+                    <td>
+                      <div class="customer-name">{{ customer.client_name }}</div>
+                      <small class="text-muted">{{ customer.email }}</small>
+                    </td>
+                    <td>
+                      <span class="segment-badge" :class="'segment-' + customer.segment">
+                        {{ formatSegment(customer.segment) }}
+                      </span>
+                    </td>
+                    <td>{{ customer.total_orders }}</td>
+                    <td>{{ formatCurrency(customer.total_spent) }}</td>
+                    <td>{{ formatCurrency(customer.avg_order_value) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div v-else class="empty-state">
+              <i class="bi bi-graph-up-arrow text-muted"></i>
+              <p class="text-muted">No customer insights available yet</p>
+            </div>
+          </div>
+          <div v-else class="locked-overlay">
+            <div class="locked-content">
+              <i class="bi bi-lock-fill"></i>
+              <p>Upgrade to Growth for customer segmentation & insights</p>
+              <router-link to="/settings" class="btn btn-primary btn-sm">Upgrade Plan</router-link>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- Sales Summary Table -->
       <div class="section-spacing"></div>
       <div class="card">
@@ -221,10 +350,14 @@
 import { ref, onMounted, computed, watch } from 'vue'
 import ApiService from '../services/api.js'
 import { formatCurrency, formatDate } from '../utils/formatters.js'
+import { useOrganizationStore } from '../stores/organization.js'
+import { REPORT_CATEGORIES, getReportsWithAccess } from '../utils/plans.js'
 
 export default {
   name: 'Reports',
   setup() {
+    const orgStore = useOrganizationStore()
+    
     // Reactive data
     const loading = ref(true)
     const error = ref(null)
@@ -236,12 +369,36 @@ export default {
     const revenueData = ref([])
     const topCustomers = ref([])
     const lowStockAlert = ref([])
+    const topProducts = ref([])
+    const customerInsights = ref([])
     
     // Chart data
     const salesChartPoints = ref({ daily: '', monthly: '' })
     const salesDataPoints = ref([])
     const inventoryBars = ref([])
     const inventoryLabels = ref([])
+    
+    // Plan-based access
+    const reportsWithAccess = computed(() => {
+      return getReportsWithAccess(orgStore.planSlug || 'basic')
+    })
+    
+    const canExportCsv = computed(() => orgStore.canExportCsv)
+    const canAccessEnhancedReports = computed(() => orgStore.canUseEnhancedReports)
+    
+    // Check specific report access
+    function canAccessReport(reportKey) {
+      const report = reportsWithAccess.value.find(r => r.key === reportKey)
+      return report?.accessible ?? false
+    }
+    
+    function getLockedReportMessage(reportKey) {
+      const report = reportsWithAccess.value.find(r => r.key === reportKey)
+      if (report && !report.accessible) {
+        return `This report requires the ${report.requiredPlan.charAt(0).toUpperCase() + report.requiredPlan.slice(1)} plan`
+      }
+      return ''
+    }
     
     // KPI computed values
     const revenueGrowth = computed(() => {
@@ -353,14 +510,9 @@ export default {
         
         // Load all reports data in parallel with individual error handling
         console.log('Making API calls...')
-        const [
-          salesResponse,
-          inventoryResponse,
-          revenueResponse,
-          lowStockResponse,
-          clientsResponse,
-          invoicesResponse
-        ] = await Promise.all([
+        
+        // Base API calls for all plans
+        const basePromises = [
           ApiService.getSalesSummary({ days: dateRange.value }).catch(err => {
             console.error('Sales Summary API Error:', err)
             return { data: [], error: err.message }
@@ -385,7 +537,30 @@ export default {
             console.error('Invoices API Error:', err)
             return { data: [], error: err.message }
           })
-        ])
+        ]
+        
+        // Enhanced reports API calls (Growth tier only)
+        const enhancedPromises = canAccessEnhancedReports.value ? [
+          ApiService.getTopProducts({ days: dateRange.value, limit: 10 }).catch(err => {
+            console.error('Top Products API Error:', err)
+            return { data: [], error: err.message }
+          }),
+          ApiService.getCustomerInsights({ days: 365, limit: 15 }).catch(err => {
+            console.error('Customer Insights API Error:', err)
+            return { data: [], error: err.message }
+          })
+        ] : [Promise.resolve([]), Promise.resolve([])]
+        
+        const [
+          salesResponse,
+          inventoryResponse,
+          revenueResponse,
+          lowStockResponse,
+          clientsResponse,
+          invoicesResponse,
+          topProductsResponse,
+          customerInsightsResponse
+        ] = await Promise.all([...basePromises, ...enhancedPromises])
         
         console.log('API calls completed')
         
@@ -473,6 +648,16 @@ export default {
         console.log('Invoice data for customer calculation:', invoices)
         console.log('Finalized invoices:', invoices.filter(inv => inv.status === 'final'))
         topCustomers.value = calculateTopCustomers(clients, invoices)
+        
+        // Process enhanced reports data (Growth tier)
+        if (canAccessEnhancedReports.value) {
+          topProducts.value = topProductsResponse.data || topProductsResponse || []
+          customerInsights.value = customerInsightsResponse.data || customerInsightsResponse || []
+          console.log('Enhanced reports loaded:', {
+            topProductsCount: topProducts.value.length,
+            customerInsightsCount: customerInsights.value.length
+          })
+        }
         
         // Generate chart data
         generateSalesChartData()
@@ -696,6 +881,8 @@ export default {
         // alert('Cannot connect to backend API. Make sure the Laravel server is running on port 8000.')
       }
       
+      // Load plan data first
+      await orgStore.loadPlanData()
       loadReportsData()
     })
     
@@ -708,6 +895,8 @@ export default {
       revenueData,
       topCustomers,
       lowStockAlert,
+      topProducts,
+      customerInsights,
       salesChartPoints,
       salesDataPoints,
       inventoryBars,
@@ -718,7 +907,32 @@ export default {
       printReport,
       exportSalesData,
       formatCurrency,
-      formatDate
+      formatDate,
+      // Plan-based access
+      canExportCsv,
+      canAccessEnhancedReports,
+      canAccessReport,
+      getLockedReportMessage,
+      reportsWithAccess,
+      planName: computed(() => orgStore.planName),
+      // Helper functions for new reports
+      getRankClass: (index) => {
+        if (index === 0) return 'rank-gold'
+        if (index === 1) return 'rank-silver'
+        if (index === 2) return 'rank-bronze'
+        return ''
+      },
+      formatSegment: (segment) => {
+        const segments = {
+          'vip': '🌟 VIP',
+          'high_value': '💎 High Value',
+          'regular': '👤 Regular',
+          'occasional': '📅 Occasional',
+          'new': '🆕 New',
+          'no_orders': '⏳ No Orders'
+        }
+        return segments[segment] || segment
+      }
     }
   }
 }
@@ -1137,11 +1351,242 @@ export default {
   .header-toolbar h1 {
     font-size: 24px;
   }
+  
+  .plan-upgrade-banner {
+    flex-direction: column;
+    text-align: center;
+  }
+  
+  .banner-content {
+    flex-direction: column;
+    gap: 12px;
+  }
+}
+
+/* Plan Upgrade Banner */
+.plan-upgrade-banner {
+  background: linear-gradient(135deg, #dbeafe 0%, #e0e7ff 100%);
+  border: 1px solid #93c5fd;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 24px;
+}
+
+.banner-content {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.banner-icon {
+  font-size: 32px;
+}
+
+.banner-text {
+  flex: 1;
+}
+
+.banner-text strong {
+  display: block;
+  color: #1e40af;
+  font-size: 16px;
+  margin-bottom: 4px;
+}
+
+.banner-text p {
+  margin: 0;
+  color: #3730a3;
+  font-size: 14px;
+}
+
+/* Locked Export Button */
+.export-locked-badge {
+  position: relative;
+}
+
+.btn-locked {
+  opacity: 0.7;
+  cursor: not-allowed;
+  position: relative;
+}
+
+.btn-locked .lock-icon {
+  margin-left: 6px;
+  font-size: 12px;
+}
+
+/* Locked Report Styles */
+.locked-report {
+  position: relative;
+  min-height: 200px;
+}
+
+.report-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.report-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.lock-badge {
+  font-size: 12px;
+  background: #fef3c7;
+  color: #92400e;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-weight: 500;
+}
+
+.locked-overlay {
+  position: absolute;
+  top: 60px;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(255, 255, 255, 0.95);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0 0 14px 14px;
+}
+
+.locked-content {
+  text-align: center;
+  padding: 20px;
+}
+
+.locked-content i {
+  font-size: 32px;
+  color: #9ca3af;
+  margin-bottom: 12px;
+}
+
+.locked-content p {
+  color: #6b7280;
+  margin-bottom: 16px;
+}
+
+/* Rank Badges */
+.rank-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  background: #e5e7eb;
+  color: #374151;
+}
+
+.rank-badge.rank-gold {
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #fff;
+}
+
+.rank-badge.rank-silver {
+  background: linear-gradient(135deg, #d1d5db, #9ca3af);
+  color: #fff;
+}
+
+.rank-badge.rank-bronze {
+  background: linear-gradient(135deg, #d97706, #b45309);
+  color: #fff;
+}
+
+/* Segment Badges */
+.segment-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.segment-badge.segment-vip {
+  background: linear-gradient(135deg, #fef3c7, #fde68a);
+  color: #92400e;
+}
+
+.segment-badge.segment-high_value {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.segment-badge.segment-regular {
+  background: #e5e7eb;
+  color: #374151;
+}
+
+.segment-badge.segment-occasional {
+  background: #f3f4f6;
+  color: #6b7280;
+}
+
+.segment-badge.segment-new {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.segment-badge.segment-no_orders {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+/* Customer name in insights */
+.customer-name {
+  font-weight: 500;
+  color: #111827;
+}
+
+/* Products and Insights tables */
+.products-table,
+.insights-table {
+  overflow-x: auto;
+}
+
+.products-table .data-table,
+.insights-table .data-table {
+  width: 100%;
+  font-size: 14px;
+}
+
+.products-table .data-table th,
+.insights-table .data-table th {
+  background: #f9fafb;
+  padding: 10px 12px;
+  text-align: left;
+  font-weight: 600;
+  color: #374151;
+  border-bottom: 2px solid #e5e7eb;
+}
+
+.products-table .data-table td,
+.insights-table .data-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.products-table .data-table tr:hover,
+.insights-table .data-table tr:hover {
+  background: #f9fafb;
 }
 
 /* Print Styles */
 @media print {
   .controls {
+    display: none;
+  }
+  
+  .plan-upgrade-banner {
     display: none;
   }
   

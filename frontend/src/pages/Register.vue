@@ -32,10 +32,10 @@
 
     <!-- Registration Section -->
     <div class="auth">
-      <div class="auth-card card">
-        <h2 class="auth-title">Create Your Account</h2>
+      <div class="auth-card card" :class="{ 'wide-card': currentStep === 3 }">
+        <h2 class="auth-title">{{ currentStep === 3 ? 'Choose Your Plan' : 'Create Your Account' }}</h2>
         <p class="subtitle" style="color: var(--muted); margin-bottom: var(--space);">
-          Step {{ currentStep }} of 2 - {{ stepTitle }}
+          Step {{ currentStep }} of 3 - {{ stepTitle }}
         </p>
 
         <!-- Progress Indicator -->
@@ -231,8 +231,116 @@
             </div>
           </div>
 
+          <!-- Step 3: Plan Selection -->
+          <div v-show="currentStep === 3" class="step-content plan-selection-step">
+            <!-- Plan Selection View -->
+            <div v-if="!selectedPlanDetails" class="plans-grid">
+              <!-- Basic Plan -->
+              <div 
+                class="plan-card"
+                :class="{ 'selected': form.selected_plan === 'basic' }"
+                @click="selectPlan('basic')"
+              >
+                <div class="plan-header">
+                  <div class="plan-icon">🚀</div>
+                  <h3 class="plan-name">Basic</h3>
+                  <div class="plan-price">
+                    <span class="currency">₱</span>
+                    <span class="amount">2,499</span>
+                    <span class="period">/month</span>
+                  </div>
+                  <p class="plan-tagline">Perfect for getting started</p>
+                </div>
+                <ul class="plan-features">
+                  <li><i class="bi bi-check-circle-fill"></i> 1 User</li>
+                  <li><i class="bi bi-check-circle-fill"></i> Single Location</li>
+                  <li><i class="bi bi-check-circle-fill"></i> Inventory Management</li>
+                  <li><i class="bi bi-check-circle-fill"></i> Client Management</li>
+                  <li><i class="bi bi-check-circle-fill"></i> Invoice Creation</li>
+                  <li><i class="bi bi-check-circle-fill"></i> Standard Reports</li>
+                </ul>
+                <button type="button" class="btn plan-select-btn" :class="{ 'primary': form.selected_plan === 'basic' }">
+                  {{ form.selected_plan === 'basic' ? '✓ Selected' : 'Select Basic' }}
+                </button>
+              </div>
+
+              <!-- Growth Plan -->
+              <div 
+                class="plan-card recommended"
+                :class="{ 'selected': form.selected_plan === 'growth' }"
+                @click="selectPlan('growth')"
+              >
+                <div class="recommended-badge">RECOMMENDED</div>
+                <div class="plan-header">
+                  <div class="plan-icon">⚡</div>
+                  <h3 class="plan-name">Growth</h3>
+                  <div class="plan-price">
+                    <span class="currency">₱</span>
+                    <span class="amount">4,999</span>
+                    <span class="period">/month</span>
+                  </div>
+                  <p class="plan-tagline">Best for growing businesses</p>
+                </div>
+                <ul class="plan-features">
+                  <li><i class="bi bi-check-circle-fill"></i> Up to 5 Users</li>
+                  <li><i class="bi bi-check-circle-fill"></i> Multiple Locations</li>
+                  <li><i class="bi bi-check-circle-fill"></i> Everything in Basic</li>
+                  <li><i class="bi bi-check-circle-fill"></i> Advanced Reports</li>
+                  <li><i class="bi bi-check-circle-fill"></i> Invoice Customization</li>
+                  <li><i class="bi bi-check-circle-fill"></i> PDF with Logo</li>
+                  <li><i class="bi bi-check-circle-fill"></i> Customer Insights</li>
+                  <li><i class="bi bi-check-circle-fill"></i> Priority Support</li>
+                </ul>
+                <button type="button" class="btn plan-select-btn" :class="{ 'primary': form.selected_plan === 'growth' }">
+                  {{ form.selected_plan === 'growth' ? '✓ Selected' : 'Select Growth' }}
+                </button>
+              </div>
+            </div>
+
+            <!-- Plan Confirmation View -->
+            <div v-else class="plan-confirmation">
+              <div class="confirmation-card">
+                <div class="confirmation-header">
+                  <div class="plan-icon-lg">{{ selectedPlanDetails.icon }}</div>
+                  <h3>{{ selectedPlanDetails.name }} Plan</h3>
+                  <p class="plan-price-lg">
+                    <span class="currency">₱</span>{{ selectedPlanDetails.price.toLocaleString() }}<span class="period">/month</span>
+                  </p>
+                </div>
+
+                <div class="confirmation-features">
+                  <h4>What's included:</h4>
+                  <ul>
+                    <li v-for="feature in selectedPlanDetails.features" :key="feature">
+                      <i class="bi bi-check-circle-fill"></i> {{ feature }}
+                    </li>
+                  </ul>
+                </div>
+
+                <div class="billing-section">
+                  <h4>Billing Information</h4>
+                  <div class="billing-placeholder">
+                    <i class="bi bi-credit-card"></i>
+                    <p>Payment setup will be available soon.</p>
+                    <p class="billing-note">You can start with a free trial and set up billing later.</p>
+                  </div>
+                </div>
+
+                <div class="confirmation-actions">
+                  <button type="button" class="btn outline" @click="selectedPlanDetails = null">
+                    <i class="bi bi-arrow-left"></i> Change Plan
+                  </button>
+                  <button type="button" class="btn primary" @click="confirmPlanAndRegister" :disabled="isLoading">
+                    <span v-if="isLoading" class="spinner"></span>
+                    {{ isLoading ? 'Creating Account...' : 'Proceed to Dashboard' }}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <!-- Navigation Buttons -->
-          <div class="step-navigation">
+          <div class="step-navigation" v-show="currentStep < 3 || !selectedPlanDetails">
             <!-- Back Button -->
             <button
               v-if="currentStep > 1"
@@ -245,9 +353,9 @@
             </button>
             <div v-else></div>
 
-            <!-- Next/Register Button -->
+            <!-- Next Button for Steps 1 and 2 -->
             <button
-              v-if="currentStep < 2"
+              v-if="currentStep === 1"
               type="button"
               class="btn primary"
               @click="nextStep"
@@ -256,19 +364,18 @@
               Next<i class="bi bi-arrow-right"></i>
             </button>
             <button
-              v-else
-              type="submit"
+              v-else-if="currentStep === 2"
+              type="button"
               class="btn primary"
-              :disabled="isLoading || !isFormValid"
+              @click="goToPlanSelection"
+              :disabled="!isFormValid"
             >
-              <span v-if="isLoading" class="spinner-border spinner-border-sm me-2"></span>
-              <i v-else class="bi bi-person-check"></i>
-              {{ isLoading ? 'Creating Account...' : 'Create Account' }}
+              Choose Plan<i class="bi bi-arrow-right"></i>
             </button>
           </div>
 
           <!-- Login Link -->
-          <div class="hint">
+          <div class="hint" v-show="currentStep < 3">
             Already have an account? 
             <router-link to="/login" class="link">
               Sign in here
@@ -306,7 +413,8 @@ export default {
       password_confirmation: '',
       org_name: '',
       business_type: 'mixed',
-      terms: false
+      terms: false,
+      selected_plan: 'growth' // Default to growth
     })
     
     const errors = ref({})
@@ -315,14 +423,51 @@ export default {
     const isLoading = ref(false)
     const showPassword = ref(false)
     const checkingOrgName = ref(false)
+    const selectedPlanDetails = ref(null)
+    
+    // Plan definitions
+    const plans = {
+      basic: {
+        name: 'Basic',
+        icon: '🚀',
+        price: 2499,
+        features: [
+          '1 User Account',
+          'Single Location',
+          'Inventory Management',
+          'Client Management',
+          'Invoice Creation & Sending',
+          'Standard Reports',
+          'Email Support'
+        ]
+      },
+      growth: {
+        name: 'Growth',
+        icon: '⚡',
+        price: 4999,
+        features: [
+          'Up to 5 User Accounts',
+          'Multiple Locations',
+          'Everything in Basic',
+          'Advanced Reports & Analytics',
+          'Invoice Customization',
+          'PDF with Company Logo',
+          'Customer Insights',
+          'Top Products Report',
+          'Priority Support'
+        ]
+      }
+    }
     
     // Computed
     const currentYear = computed(() => new Date().getFullYear())
     
-    const progressWidth = computed(() => `${(currentStep.value / 2) * 100}%`)
+    const progressWidth = computed(() => `${(currentStep.value / 3) * 100}%`)
     
     const stepTitle = computed(() => {
-      return currentStep.value === 1 ? 'Personal Information' : 'Organization Details'
+      if (currentStep.value === 1) return 'Personal Information'
+      if (currentStep.value === 2) return 'Organization Details'
+      return 'Choose Your Plan'
     })
     
     const passwordStrength = computed(() => {
@@ -463,37 +608,50 @@ export default {
     
     function previousStep() {
       if (currentStep.value > 1) {
+        // Reset plan selection details when going back from step 3
+        if (currentStep.value === 3) {
+          selectedPlanDetails.value = null
+        }
         currentStep.value--
       }
     }
     
-    async function handleRegister() {
-      // Clear previous errors
-      clearError()
-      errors.value = {}
-      success.value = ''
-      
+    // Go to plan selection (step 3)
+    async function goToPlanSelection() {
       // Validate terms
       if (!form.value.terms) {
         errors.value.terms = 'You must agree to the terms and conditions'
         return
       }
       
-      // Validate entire form
+      // Validate entire form before proceeding
       try {
         await registerSchema.validate(form.value, { abortEarly: false })
       } catch (validationError) {
         validationError.inner.forEach(err => {
           errors.value[err.path] = err.message
         })
-        // Go back to step 1 if there are validation errors there
         if (errors.value.name || errors.value.email || errors.value.password || errors.value.password_confirmation) {
           currentStep.value = 1
         }
         return
       }
       
-      // Attempt registration
+      currentStep.value = 3
+    }
+    
+    // Select a plan
+    function selectPlan(planSlug) {
+      form.value.selected_plan = planSlug
+      selectedPlanDetails.value = plans[planSlug]
+    }
+    
+    // Confirm plan and complete registration
+    async function confirmPlanAndRegister() {
+      clearError()
+      errors.value = {}
+      success.value = ''
+      
       isLoading.value = true
       
       try {
@@ -503,16 +661,16 @@ export default {
           password: form.value.password,
           password_confirmation: form.value.password_confirmation,
           org_name: form.value.org_name,
-          business_type: form.value.business_type
+          business_type: form.value.business_type,
+          plan: form.value.selected_plan
         })
         
         if (result.success) {
           success.value = 'Account created successfully! Redirecting to dashboard...'
           
-          // Redirect after short delay to show success message
           setTimeout(() => {
             router.push('/')
-          }, 2000)
+          }, 1500)
         } else {
           error.value = result.error
         }
@@ -522,6 +680,11 @@ export default {
       } finally {
         isLoading.value = false
       }
+    }
+    
+    async function handleRegister() {
+      // This is now only called if form is submitted directly (shouldn't happen with new flow)
+      await goToPlanSelection()
     }
 
     // Debounced organization name validation
@@ -564,12 +727,17 @@ export default {
       passwordStrengthClass,
       isStepValid,
       isFormValid,
+      selectedPlanDetails,
+      plans,
       validateField,
       clearFieldError,
       clearError,
       handleOrgNameInput,
       nextStep,
       previousStep,
+      goToPlanSelection,
+      selectPlan,
+      confirmPlanAndRegister,
       handleRegister
     }
   }
@@ -705,6 +873,296 @@ export default {
   height: 0.875rem;
 }
 
+/* Wide card for plan selection */
+.wide-card {
+  max-width: 800px !important;
+}
+
+/* Plan Selection Styles */
+.plan-selection-step {
+  min-height: auto;
+}
+
+.plans-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 24px;
+  margin-top: 16px;
+}
+
+.plan-card {
+  background: white;
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  padding: 24px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  position: relative;
+}
+
+.plan-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.1);
+}
+
+.plan-card.selected {
+  border-color: var(--accent);
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.05) 0%, rgba(124, 58, 237, 0.05) 100%);
+}
+
+.plan-card.recommended {
+  border-color: var(--accent);
+}
+
+.recommended-badge {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 6px 16px;
+  border-radius: 20px;
+  letter-spacing: 0.5px;
+}
+
+.plan-header {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.plan-icon {
+  font-size: 40px;
+  margin-bottom: 12px;
+}
+
+.plan-name {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0 0 8px;
+}
+
+.plan-price {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 2px;
+  margin-bottom: 8px;
+}
+
+.plan-price .currency {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.plan-price .amount {
+  font-size: 36px;
+  font-weight: 800;
+  color: var(--ink);
+}
+
+.plan-price .period {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.plan-tagline {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 0;
+}
+
+.plan-features {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 20px;
+}
+
+.plan-features li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0;
+  font-size: 14px;
+  color: var(--ink);
+  border-bottom: 1px solid var(--border);
+}
+
+.plan-features li:last-child {
+  border-bottom: none;
+}
+
+.plan-features li i {
+  color: #10b981;
+  font-size: 16px;
+}
+
+.plan-select-btn {
+  width: 100%;
+  padding: 12px 20px;
+  border-radius: 10px;
+  font-weight: 600;
+  transition: all 0.2s;
+}
+
+.plan-select-btn:not(.primary) {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--ink);
+}
+
+.plan-select-btn:not(.primary):hover {
+  background: var(--border);
+}
+
+/* Plan Confirmation */
+.plan-confirmation {
+  max-width: 500px;
+  margin: 0 auto;
+}
+
+.confirmation-card {
+  background: white;
+  border: 2px solid var(--accent);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.confirmation-header {
+  text-align: center;
+  padding: 32px 24px;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.1) 0%, rgba(124, 58, 237, 0.1) 100%);
+  border-bottom: 1px solid var(--border);
+}
+
+.plan-icon-lg {
+  font-size: 56px;
+  margin-bottom: 12px;
+}
+
+.confirmation-header h3 {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0 0 8px;
+}
+
+.plan-price-lg {
+  font-size: 20px;
+  color: var(--ink);
+  margin: 0;
+}
+
+.plan-price-lg .currency {
+  font-weight: 600;
+}
+
+.plan-price-lg .period {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.confirmation-features {
+  padding: 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.confirmation-features h4 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0 0 16px;
+}
+
+.confirmation-features ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.confirmation-features li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.confirmation-features li i {
+  color: #10b981;
+}
+
+.billing-section {
+  padding: 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.billing-section h4 {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 0 0 16px;
+}
+
+.billing-placeholder {
+  text-align: center;
+  padding: 24px;
+  background: var(--surface);
+  border-radius: 12px;
+  border: 2px dashed var(--border);
+}
+
+.billing-placeholder i {
+  font-size: 40px;
+  color: var(--muted);
+  margin-bottom: 12px;
+  display: block;
+}
+
+.billing-placeholder p {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+
+.billing-note {
+  font-size: 13px;
+  color: var(--accent);
+}
+
+.confirmation-actions {
+  display: flex;
+  gap: 12px;
+  padding: 24px;
+}
+
+.confirmation-actions .btn {
+  flex: 1;
+  padding: 14px 20px;
+  font-weight: 600;
+}
+
+.spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid white;
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  display: inline-block;
+  margin-right: 8px;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
 /* Responsive adjustments */
 @media (max-width: 980px) {
   .marketing {
@@ -729,6 +1187,18 @@ export default {
   
   .business-type-grid {
     grid-template-columns: 1fr;
+  }
+  
+  .plans-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .wide-card {
+    max-width: 100% !important;
+  }
+  
+  .confirmation-actions {
+    flex-direction: column;
   }
 }
 </style>

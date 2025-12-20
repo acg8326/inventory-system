@@ -2,7 +2,17 @@
 <html>
 <head>
     <meta charset="utf-8">
-    <title>Invoice #{{ $invoice->id }}</title>
+    <title>Invoice {{ $invoice->invoice_number ?? '#' . $invoice->id }}</title>
+    @php
+        // Template styling with fallbacks
+        $primaryColor = $template['primary_color'] ?? '#1a365d';
+        $secondaryColor = $template['secondary_color'] ?? '#2d3748';
+        $accentColor = $template['accent_color'] ?? '#3182ce';
+        $fontFamily = $template['font_family'] ?? 'DejaVu Sans, Arial, sans-serif';
+        $headerBg = $template['header_bg'] ?? '#ffffff';
+        $tableStyle = $template['table_style'] ?? 'bordered';
+        $showLogo = $template['show_logo'] ?? true;
+    @endphp
     <style>
         * {
             margin: 0;
@@ -11,7 +21,7 @@
         }
         
         body {
-            font-family: 'DejaVu Sans', Arial, sans-serif;
+            font-family: {{ $fontFamily }};
             font-size: 12px;
             line-height: 1.5;
             color: #333;
@@ -29,8 +39,9 @@
             display: table;
             width: 100%;
             margin-bottom: 40px;
-            border-bottom: 3px solid #ff6b5f;
+            border-bottom: 3px solid {{ $primaryColor }};
             padding-bottom: 20px;
+            background: {{ $headerBg }};
         }
         
         .header-left {
@@ -46,28 +57,35 @@
             text-align: right;
         }
         
+        .company-logo {
+            max-height: 60px;
+            max-width: 150px;
+            margin-bottom: 10px;
+        }
+        
         .company-name {
             font-size: 24px;
             font-weight: bold;
-            color: #ff6b5f;
+            color: {{ $primaryColor }};
             margin-bottom: 5px;
         }
         
         .company-info {
             color: #666;
             font-size: 11px;
+            line-height: 1.6;
         }
         
         .invoice-title {
             font-size: 32px;
             font-weight: bold;
-            color: #333;
+            color: {{ $primaryColor }};
             margin-bottom: 5px;
         }
         
         .invoice-number {
             font-size: 16px;
-            color: #666;
+            color: {{ $secondaryColor }};
         }
         
         /* Info Section */
@@ -79,9 +97,9 @@
         
         .info-box {
             display: table-cell;
-            width: 33%;
+            width: 25%;
             vertical-align: top;
-            padding-right: 20px;
+            padding-right: 15px;
         }
         
         .info-box:last-child {
@@ -91,9 +109,10 @@
         .info-label {
             font-size: 10px;
             text-transform: uppercase;
-            color: #999;
+            color: {{ $secondaryColor }};
             letter-spacing: 1px;
             margin-bottom: 5px;
+            font-weight: bold;
         }
         
         .info-value {
@@ -127,7 +146,7 @@
             color: #6c757d;
         }
         
-        .status-sent {
+        .status-final {
             background: #cce5ff;
             color: #004085;
         }
@@ -145,14 +164,14 @@
         }
         
         .items-table th {
-            background: #f8f9fa;
+            background: {{ $primaryColor }}15;
             padding: 12px 15px;
             text-align: left;
             font-size: 11px;
             text-transform: uppercase;
-            color: #666;
+            color: {{ $primaryColor }};
             letter-spacing: 0.5px;
-            border-bottom: 2px solid #ddd;
+            border-bottom: 2px solid {{ $primaryColor }};
         }
         
         .items-table th:last-child,
@@ -162,9 +181,19 @@
         
         .items-table td {
             padding: 12px 15px;
-            border-bottom: 1px solid #eee;
+            @if($tableStyle === 'bordered')
+            border-bottom: 1px solid #ddd;
+            @elseif($tableStyle === 'minimal')
+            border-bottom: 1px solid #f0f0f0;
+            @endif
             vertical-align: top;
         }
+        
+        @if($tableStyle === 'striped')
+        .items-table tbody tr:nth-child(even) {
+            background: #f9fafb;
+        }
+        @endif
         
         .items-table tr:last-child td {
             border-bottom: none;
@@ -213,9 +242,32 @@
         .totals-table .total-row {
             font-size: 16px;
             font-weight: bold;
-            color: #ff6b5f;
-            border-top: 2px solid #333;
+            color: {{ $primaryColor }};
+            border-top: 2px solid {{ $primaryColor }};
             padding-top: 12px;
+        }
+        
+        /* Payment Info */
+        .payment-info {
+            background: {{ $primaryColor }}10;
+            padding: 15px 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid {{ $primaryColor }};
+        }
+        
+        .payment-info-title {
+            font-size: 11px;
+            text-transform: uppercase;
+            color: {{ $primaryColor }};
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        
+        .payment-info-content {
+            color: #333;
+            font-size: 12px;
         }
         
         /* Notes */
@@ -229,9 +281,10 @@
         .notes-title {
             font-size: 11px;
             text-transform: uppercase;
-            color: #999;
+            color: {{ $secondaryColor }};
             letter-spacing: 1px;
             margin-bottom: 8px;
+            font-weight: bold;
         }
         
         .notes-content {
@@ -249,7 +302,7 @@
         }
         
         .footer-brand {
-            color: #ff6b5f;
+            color: {{ $primaryColor }};
             font-weight: bold;
         }
     </style>
@@ -259,14 +312,19 @@
         <!-- Header -->
         <div class="header">
             <div class="header-left">
+                @if($showLogo && isset($logo_base64) && $logo_base64)
+                    <img src="{{ $logo_base64 }}" alt="{{ $org->name ?? 'Logo' }}" class="company-logo">
+                @endif
                 <div class="company-name">{{ $org->name ?? 'Company Name' }}</div>
                 <div class="company-info">
-                    {{-- org_settings doesn't have address/phone/email fields yet --}}
+                    @if(isset($org->address) && $org->address){{ $org->address }}<br>@endif
+                    @if(isset($org->phone) && $org->phone){{ $org->phone }}<br>@endif
+                    @if(isset($org->email) && $org->email){{ $org->email }}@endif
                 </div>
             </div>
             <div class="header-right">
                 <div class="invoice-title">INVOICE</div>
-                <div class="invoice-number">#{{ str_pad($invoice->id, 6, '0', STR_PAD_LEFT) }}</div>
+                <div class="invoice-number">{{ $invoice->invoice_number ?? '#' . str_pad($invoice->id, 6, '0', STR_PAD_LEFT) }}</div>
             </div>
         </div>
         
@@ -279,6 +337,7 @@
                         <strong>{{ $client->name }}</strong>
                         @if($client->email)<br>{{ $client->email }}@endif
                         @if($client->phone)<br>{{ $client->phone }}@endif
+                        @if(isset($client->address) && $client->address)<br>{{ $client->address }}@endif
                     @else
                         <strong>Client Not Found</strong>
                     @endif
@@ -287,9 +346,16 @@
             <div class="info-box">
                 <div class="info-label">Invoice Date</div>
                 <div class="info-value">
-                    <strong>{{ date('F j, Y', strtotime($invoice->created_at)) }}</strong>
+                    <strong>{{ date('F j, Y', strtotime($invoice->invoice_date ?? $invoice->created_at)) }}</strong>
+                </div>
+            </div>
+            <div class="info-box">
+                <div class="info-label">Due Date</div>
+                <div class="info-value">
                     @if(isset($invoice->due_date) && $invoice->due_date)
-                        <br>Due: {{ date('F j, Y', strtotime($invoice->due_date)) }}
+                        <strong>{{ date('F j, Y', strtotime($invoice->due_date)) }}</strong>
+                    @else
+                        <strong>Upon Receipt</strong>
                     @endif
                 </div>
             </div>
@@ -299,7 +365,7 @@
                     @php
                         $statusClass = match(strtolower($invoice->status ?? 'draft')) {
                             'paid' => 'status-paid',
-                            'sent' => 'status-sent',
+                            'final' => 'status-final',
                             'overdue' => 'status-overdue',
                             default => 'status-draft'
                         };
@@ -310,6 +376,14 @@
                 </div>
             </div>
         </div>
+        
+        <!-- Payment Terms -->
+        @if(isset($terms_label))
+        <div class="payment-info">
+            <div class="payment-info-title">Payment Terms</div>
+            <div class="payment-info-content">{{ $terms_label }}</div>
+        </div>
+        @endif
         
         <!-- Items Table -->
         <table class="items-table">
@@ -354,23 +428,23 @@
                 <table class="totals-table">
                     <tr>
                         <td>Subtotal</td>
-                        <td>₱{{ number_format($subtotal, 2) }}</td>
+                        <td>₱{{ number_format($invoice->subtotal ?? $subtotal, 2) }}</td>
                     </tr>
-                    @if(isset($invoice->discount_value) && $invoice->discount_value > 0)
+                    @if(isset($invoice->discount_total) && $invoice->discount_total > 0)
                         <tr>
                             <td>Discount</td>
-                            <td>-₱{{ number_format($invoice->discount_value, 2) }}</td>
+                            <td>-₱{{ number_format($invoice->discount_total, 2) }}</td>
                         </tr>
                     @endif
-                    @if($totalTax > 0)
+                    @if(isset($invoice->tax_total) && $invoice->tax_total > 0)
                         <tr>
                             <td>Tax</td>
-                            <td>₱{{ number_format($totalTax, 2) }}</td>
+                            <td>₱{{ number_format($invoice->tax_total, 2) }}</td>
                         </tr>
                     @endif
                     <tr class="total-row">
-                        <td>Total</td>
-                        <td>₱{{ number_format($invoice->grand_total ?? ($subtotal + $totalTax - ($invoice->discount_value ?? 0)), 2) }}</td>
+                        <td>Total Due</td>
+                        <td>₱{{ number_format($invoice->grand_total ?? ($subtotal + $totalTax - ($invoice->discount_total ?? 0)), 2) }}</td>
                     </tr>
                 </table>
             </div>

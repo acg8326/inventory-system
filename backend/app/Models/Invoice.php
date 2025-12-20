@@ -10,10 +10,27 @@ class Invoice extends Model
 {
     use HasFactory;
     
+    /**
+     * Payment terms options
+     */
+    public const TERMS = [
+        'due_on_receipt' => 'Due on Receipt',
+        'net_7' => 'Net 7 Days',
+        'net_15' => 'Net 15 Days',
+        'net_30' => 'Net 30 Days',
+        'net_60' => 'Net 60 Days',
+        'custom' => 'Custom',
+    ];
+    
     protected $fillable = [
         'org_id',
         'client_id',
+        'invoice_number',
         'status',
+        'invoice_date',
+        'due_date',
+        'terms',
+        'notes',
         'subtotal',
         'discount_total',
         'tax_total',
@@ -22,12 +39,54 @@ class Invoice extends Model
     ];
     
     protected $casts = [
+        'invoice_date' => 'date',
+        'due_date' => 'date',
         'subtotal' => 'decimal:2',
         'discount_total' => 'decimal:2',
         'tax_total' => 'decimal:2',
         'grand_total' => 'decimal:2',
         'has_manual_pricing' => 'boolean'
     ];
+    
+    /**
+     * Calculate due date based on terms
+     */
+    public function calculateDueDate(?string $terms = null): ?Carbon
+    {
+        $terms = $terms ?? $this->terms;
+        $invoiceDate = $this->invoice_date ?? Carbon::now();
+        
+        return match($terms) {
+            'due_on_receipt' => $invoiceDate,
+            'net_7' => $invoiceDate->copy()->addDays(7),
+            'net_15' => $invoiceDate->copy()->addDays(15),
+            'net_30' => $invoiceDate->copy()->addDays(30),
+            'net_60' => $invoiceDate->copy()->addDays(60),
+            default => null,
+        };
+    }
+    
+    /**
+     * Check if invoice is past due
+     */
+    public function isPastDue(): bool
+    {
+        if (!$this->due_date) {
+            return false;
+        }
+        return Carbon::now()->startOfDay()->gt($this->due_date) && $this->status !== 'paid';
+    }
+    
+    /**
+     * Get days until due or days overdue
+     */
+    public function getDaysUntilDue(): ?int
+    {
+        if (!$this->due_date) {
+            return null;
+        }
+        return Carbon::now()->startOfDay()->diffInDays($this->due_date, false);
+    }
     
     // Relationship: Invoice belongs to an organization
     public function org()

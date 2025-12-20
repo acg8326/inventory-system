@@ -61,7 +61,18 @@ class InvoiceController extends Controller
             ->where('org_id', $orgId)
             ->orderByDesc('id')
             ->limit(25)
-            ->get();
+            ->get()
+            ->map(function ($invoice) {
+                // Calculate effective status (overdue if final, unpaid, and past due date)
+                if ($invoice->status === 'final' && 
+                    $invoice->due_date && 
+                    now()->startOfDay()->gt($invoice->due_date)) {
+                    $invoice->effective_status = 'overdue';
+                } else {
+                    $invoice->effective_status = $invoice->status;
+                }
+                return $invoice;
+            });
         
         return response()->json($invoices);
     }
@@ -122,6 +133,12 @@ class InvoiceController extends Controller
             // Basic invoice information
             'client_id' => 'required|integer|exists:clients,id',
             
+            // Invoice dates and terms
+            'invoice_date' => 'nullable|date',
+            'due_date' => 'nullable|date|after_or_equal:invoice_date',
+            'terms' => 'nullable|string|in:due_on_receipt,net_7,net_15,net_30,net_60,custom',
+            'notes' => 'nullable|string|max:1000',
+            
             // Line items (must have at least one)
             'lines' => 'required|array|min:1',
             'lines.*.product_id' => 'required|integer|exists:inventory,id',
@@ -149,11 +166,40 @@ class InvoiceController extends Controller
             'invoice_discount' => $data['invoice_discount'] ?? ['type' => 'amount', 'value' => 0],
         ]);
         
+        // Calculate due date from terms if not provided
+        $invoiceDate = isset($data['invoice_date']) ? \Carbon\Carbon::parse($data['invoice_date']) : now();
+        $dueDate = $data['due_date'] ?? null;
+        
+        if (!$dueDate && isset($data['terms'])) {
+            $dueDate = match($data['terms']) {
+                'due_on_receipt' => $invoiceDate->copy(),
+                'net_7' => $invoiceDate->copy()->addDays(7),
+                'net_15' => $invoiceDate->copy()->addDays(15),
+                'net_30' => $invoiceDate->copy()->addDays(30),
+                'net_60' => $invoiceDate->copy()->addDays(60),
+                default => null,
+            };
+        }
+        
+        // Generate invoice number
+        $lastInvoice = DB::table('invoices')
+            ->where('org_id', $orgId)
+            ->orderByDesc('id')
+            ->first();
+        $invoiceNumber = 'INV-' . str_pad(($lastInvoice ? $lastInvoice->id + 1 : 1), 6, '0', STR_PAD_LEFT);
+        
         // Create the invoice record
         $invoiceId = DB::table('invoices')->insertGetId([
             'org_id' => $orgId,
             'client_id' => $data['client_id'],
+            'invoice_number' => $invoiceNumber,
             'status' => 'draft',
+            
+            // Dates and terms
+            'invoice_date' => $invoiceDate,
+            'due_date' => $dueDate,
+            'terms' => $data['terms'] ?? 'net_30',
+            'notes' => $data['notes'] ?? null,
             
             // Calculated totals
             'subtotal' => $totals['subtotal'],
@@ -226,6 +272,56 @@ class InvoiceController extends Controller
             'id' => $id,
             'status' => 'final',
             'finalized_at' => now()->toISOString()
+        ]);
+    }
+
+    /**
+     * Mark an invoice as paid
+     * 
+     * Changes status from 'final' to 'paid' and records payment date.
+     * Only finalized invoices can be marked as paid.
+     * 
+     * @param Request $request HTTP request with optional payment_date
+     * @param int $id Invoice ID
+     * @return JsonResponse Confirmation of payment with new status
+     */
+    public function markPaid(Request $request, int $id): JsonResponse
+    {
+        $orgId = $request->attributes->get('org_id');
+        
+        // Get the invoice
+        $invoice = DB::table('invoices')
+            ->where('id', $id)
+            ->where('org_id', $orgId)
+            ->first();
+        
+        if (!$invoice) {
+            return response()->json(['error' => 'Invoice not found'], 404);
+        }
+        
+        // Only finalized invoices can be marked as paid
+        if ($invoice->status !== 'final') {
+            return response()->json([
+                'error' => 'Only finalized invoices can be marked as paid'
+            ], 422);
+        }
+        
+        // Update invoice status to paid
+        $paymentDate = $request->input('payment_date', now()->toDateString());
+        
+        DB::table('invoices')
+            ->where('id', $id)
+            ->update([
+                'status' => 'paid',
+                'paid_at' => $paymentDate,
+                'updated_at' => now()
+            ]);
+        
+        return response()->json([
+            'id' => $id,
+            'status' => 'paid',
+            'paid_at' => $paymentDate,
+            'message' => 'Invoice marked as paid'
         ]);
     }
 

@@ -116,6 +116,43 @@ class ApiService {
     return response.data
   }
 
+  // Plan endpoints
+  async getPlans() {
+    const response = await apiClient.get('/plans')
+    return response.data
+  }
+
+  async getCurrentPlan() {
+    const response = await apiClient.get('/plans/current')
+    return response.data
+  }
+
+  async getPlanComparison() {
+    const response = await apiClient.get('/plans/comparison')
+    return response.data
+  }
+
+  async getPlanReports() {
+    const response = await apiClient.get('/plans/reports')
+    return response.data
+  }
+
+  async checkFeatureAccess(feature) {
+    const response = await apiClient.get(`/plans/check-feature/${feature}`)
+    return response.data
+  }
+
+  async requestPlanUpgrade(plan) {
+    const response = await apiClient.post('/plans/upgrade', { plan })
+    return response.data
+  }
+
+  // DEV ONLY: Switch tier without payment
+  async switchTierDev(plan) {
+    const response = await apiClient.post('/plans/switch-dev', { plan })
+    return response.data
+  }
+
   // Organization endpoints
   async getOrganizations() {
     const response = await apiClient.get('/orgs')
@@ -127,7 +164,16 @@ class ApiService {
     return response.data
   }
 
-  async updateOrganization(id, data) {
+  async updateOrganization(formData) {
+    // For FormData (with logo upload), use multipart form
+    const config = formData instanceof FormData 
+      ? { headers: { 'Content-Type': 'multipart/form-data' } }
+      : {}
+    const response = await apiClient.post('/orgs/update', formData, config)
+    return response.data
+  }
+
+  async updateOrganizationById(id, data) {
     const response = await apiClient.put(`/orgs/${id}`, data)
     return response.data
   }
@@ -403,8 +449,8 @@ class ApiService {
     return response.data
   }
 
-  async getCustomerInsights() {
-    const response = await apiClient.get('/reports/customers-insights')
+  async getCustomerInsights(params = {}) {
+    const response = await apiClient.get('/reports/customers-insights', { params })
     return response.data
   }
 
@@ -415,6 +461,111 @@ class ApiService {
 
   async getRevenueSummary(params = {}) {
     const response = await apiClient.get('/reports/revenue-summary', { params })
+    return response.data
+  }
+
+  async getTopSales(params = {}) {
+    const response = await apiClient.get('/reports/top-sales', { params })
+    return response.data
+  }
+
+  async getTopClients(params = {}) {
+    const response = await apiClient.get('/reports/top-clients', { params })
+    return response.data
+  }
+
+  // User Management endpoints
+  async getUsers() {
+    const response = await apiClient.get('/users')
+    return response.data
+  }
+
+  async createUser(data) {
+    const response = await apiClient.post('/users', data)
+    return response.data
+  }
+
+  async updateUser(id, data) {
+    const response = await apiClient.put(`/users/${id}`, data)
+    return response.data
+  }
+
+  async deleteUser(id) {
+    const response = await apiClient.delete(`/users/${id}`)
+    return response.data
+  }
+
+  async resendUserInvite(id) {
+    const response = await apiClient.post(`/users/${id}/resend-invite`)
+    return response.data
+  }
+
+  async getUserRoles() {
+    const response = await apiClient.get('/users/roles')
+    return response.data
+  }
+
+  // Invoice Template endpoints
+  async getInvoiceTemplates() {
+    const response = await apiClient.get('/invoice-templates')
+    return response.data
+  }
+
+  async getInvoiceTemplate(templateId) {
+    const response = await apiClient.get(`/invoice-templates/${templateId}`)
+    return response.data
+  }
+
+  async updateInvoiceTemplate(templateId, config) {
+    const response = await apiClient.put(`/invoice-templates/${templateId}`, { config })
+    return response.data
+  }
+
+  async activateInvoiceTemplate(templateId) {
+    const response = await apiClient.post(`/invoice-templates/${templateId}/activate`)
+    return response.data
+  }
+
+  async resetInvoiceTemplate(templateId) {
+    const response = await apiClient.post(`/invoice-templates/${templateId}/reset`)
+    return response.data
+  }
+
+  async previewInvoiceTemplate(templateId) {
+    const response = await apiClient.get(`/invoice-templates/${templateId}/preview`)
+    return response.data
+  }
+
+  async getTemplateOptions() {
+    const response = await apiClient.get('/invoice-templates/options')
+    return response.data
+  }
+
+  // CSV Import with Field Mapping endpoints
+  async getImportFields(type) {
+    const response = await apiClient.get(`/import/fields/${type}`)
+    return response.data
+  }
+
+  async detectCsvMapping(file, type) {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('type', type)
+    const response = await apiClient.post('/import/detect-mapping', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+    return response.data
+  }
+
+  async importWithMapping(file, type, mapping) {
+    const formData = new FormData()
+    formData.append('file', file)
+    Object.entries(mapping).forEach(([key, value]) => {
+      formData.append(`mapping[${key}]`, value)
+    })
+    const response = await apiClient.post(`/import/mapped/${type}`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
     return response.data
   }
 
