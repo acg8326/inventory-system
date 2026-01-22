@@ -391,10 +391,10 @@ class InvoiceController extends Controller
             ->delete();
         
         if ($deleted === 0) {
-            return response()->json(['error' => 'Invoice not found'], 404);
+            return response()->json(['success' => false, 'error' => 'Invoice not found'], 404);
         }
         
-        return response()->json(['id' => $id, 'deleted' => true]);
+        return response()->json(['success' => true, 'id' => $id, 'deleted' => true]);
     }
     
     /**

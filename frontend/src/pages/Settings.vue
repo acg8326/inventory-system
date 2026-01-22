@@ -1511,6 +1511,7 @@
 <script>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useAuthStore } from '../stores/auth.js'
+import { useOrganizationStore } from '../stores/organization.js'
 import ApiService from '../services/api.js'
 import { PLANS, PLAN_HIERARCHY, getPlanComparison, formatPlanPrice } from '../utils/plans.js'
 
@@ -1518,6 +1519,7 @@ export default {
   name: 'Settings',
   setup() {
     const authStore = useAuthStore()
+    const orgStore = useOrganizationStore()
     
     // Reactive data
     const loading = ref(true)
@@ -1796,6 +1798,9 @@ export default {
         
         const response = await ApiService.updateSettings(dbSettings)
         console.log('Settings updated:', response)
+        
+        // Update the organization store so navigation reflects changes immediately
+        await orgStore.updateSettings(dbSettings)
         
         showSuccessMessage('Settings updated successfully')
         

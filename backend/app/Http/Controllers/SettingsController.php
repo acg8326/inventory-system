@@ -86,6 +86,40 @@ class SettingsController extends Controller
             ]);
         }
         
+        // Cast boolean fields (MySQL returns 0/1 as strings)
+        $settings->invoices_enabled = (bool) $settings->invoices_enabled;
+        $settings->customer_reports_enabled = (bool) $settings->customer_reports_enabled;
+        $settings->invoice_customization_enabled = (bool) $settings->invoice_customization_enabled;
+        
+        // Cast additional boolean fields if they exist
+        if (isset($settings->allow_stock_restoration)) {
+            $settings->allow_stock_restoration = (bool) $settings->allow_stock_restoration;
+        }
+        if (isset($settings->require_void_approval)) {
+            $settings->require_void_approval = (bool) $settings->require_void_approval;
+        }
+        if (isset($settings->editable_invoice_templates)) {
+            $settings->editable_invoice_templates = (bool) $settings->editable_invoice_templates;
+        }
+        if (isset($settings->bulk_import_enabled)) {
+            $settings->bulk_import_enabled = (bool) $settings->bulk_import_enabled;
+        }
+        if (isset($settings->csv_export_enabled)) {
+            $settings->csv_export_enabled = (bool) $settings->csv_export_enabled;
+        }
+        if (isset($settings->low_stock_alerts_enabled)) {
+            $settings->low_stock_alerts_enabled = (bool) $settings->low_stock_alerts_enabled;
+        }
+        if (isset($settings->invoice_status_alerts_enabled)) {
+            $settings->invoice_status_alerts_enabled = (bool) $settings->invoice_status_alerts_enabled;
+        }
+        if (isset($settings->due_date_reminders_enabled)) {
+            $settings->due_date_reminders_enabled = (bool) $settings->due_date_reminders_enabled;
+        }
+        if (isset($settings->enhanced_reports_enabled)) {
+            $settings->enhanced_reports_enabled = (bool) $settings->enhanced_reports_enabled;
+        }
+        
         return response()->json($settings);
     }
     

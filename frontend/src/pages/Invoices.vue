@@ -934,7 +934,8 @@ const deleteInvoice = async (invoice) => {
   try {
     const response = await ApiService.delete(`/invoices/${invoice.id}`)
     
-    if (response.data.success) {
+    // ApiService.delete() returns response.data directly
+    if (response.success || response.deleted) {
       successMessage.value = 'Invoice deleted successfully!'
       
       // Remove from our list
@@ -945,7 +946,7 @@ const deleteInvoice = async (invoice) => {
         successMessage.value = ''
       }, 3000)
     } else {
-      throw new Error(response.data.message || 'Failed to delete invoice')
+      throw new Error(response.message || response.error || 'Failed to delete invoice')
     }
   } catch (err) {
     console.error('Error deleting invoice:', err)

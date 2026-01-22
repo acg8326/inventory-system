@@ -445,8 +445,8 @@ class CsvImportService
                     
                     // Calculate discount
                     $discountPercent = (float)($lineData['discount_percent'] ?? 0);
-                    $discountType = $discountPercent > 0 ? 'percent' : null;
-                    $discountValue = $discountPercent;
+                    $discountType = $discountPercent > 0 ? 'percent' : 'amount'; // Default to 'amount' (DB doesn't allow null)
+                    $discountValue = $discountPercent > 0 ? $discountPercent : 0;
                     
                     // Apply discount to final price
                     if ($discountPercent > 0) {
