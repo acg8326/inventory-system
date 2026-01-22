@@ -39,7 +39,7 @@
           <span class="banner-icon">📊</span>
           <div class="banner-text">
             <strong>Unlock Enhanced Reports</strong>
-            <p>Upgrade to Growth plan to access Sales Summary, Revenue Summary, Customer Insights, and CSV export.</p>
+            <p>Your Basic plan includes Low Stock, Top Sales, and Top Clients reports. Upgrade to Growth for Revenue Analytics, Sales Summary, Top Products, Customer Insights, and CSV export.</p>
           </div>
           <router-link to="/settings" class="btn btn-primary btn-sm">
             Upgrade Plan
@@ -97,28 +97,37 @@
           </div>
         </div>
 
-        <!-- Revenue Trends -->
-        <div class="kpi-card">
-          <div class="kpi-item">
-            <div class="kpi-label">
-              {{ revenueData.length < 2 ? 'Current Revenue' : 'Revenue Growth' }}
+        <!-- Revenue Trends (Growth Tier Only) -->
+        <div class="kpi-card" :class="{ 'locked-report': !canAccessEnhancedReports }">
+          <div v-if="canAccessEnhancedReports">
+            <div class="kpi-item">
+              <div class="kpi-label">
+                {{ revenueData.length < 2 ? 'Current Revenue' : 'Revenue Growth' }}
+              </div>
+              <strong class="kpi-value">
+                {{ revenueData.length < 2 ? revenueGrowth : revenueGrowth + '%' }}
+              </strong>
+              <!-- Debug info -->
+              <small style="display:block; font-size:10px; color:#666;">
+                {{ revenueData.length }} month(s) of data
+              </small>
             </div>
-            <strong class="kpi-value">
-              {{ revenueData.length < 2 ? revenueGrowth : revenueGrowth + '%' }}
-            </strong>
-            <!-- Debug info -->
-            <small style="display:block; font-size:10px; color:#666;">
-              {{ revenueData.length }} month(s) of data
-            </small>
+            <div class="kpi-spacing"></div>
+            <div class="kpi-item">
+              <div class="kpi-label">Inventory Turnover</div>
+              <strong class="kpi-value">{{ inventoryTurnover }}</strong>
+              <!-- Debug info -->
+              <small style="display:block; font-size:10px; color:#666;">
+                Inventory: {{ inventoryStatus.length }} items
+              </small>
+            </div>
           </div>
-          <div class="kpi-spacing"></div>
-          <div class="kpi-item">
-            <div class="kpi-label">Inventory Turnover</div>
-            <strong class="kpi-value">{{ inventoryTurnover }}</strong>
-            <!-- Debug info -->
-            <small style="display:block; font-size:10px; color:#666;">
-              Inventory: {{ inventoryStatus.length }} items
-            </small>
+          <div v-else class="locked-overlay kpi-locked">
+            <div class="locked-content">
+              <i class="bi bi-lock-fill"></i>
+              <p>Upgrade to Growth for revenue analytics</p>
+              <router-link to="/settings" class="btn btn-primary btn-sm">Upgrade Plan</router-link>
+            </div>
           </div>
         </div>
       </div>
@@ -296,44 +305,60 @@
         </div>
       </div>
 
-      <!-- Sales Summary Table -->
+      <!-- Sales Summary Table (Growth Tier Only) -->
       <div class="section-spacing"></div>
-      <div class="card">
+      <div class="card" :class="{ 'locked-report': !canAccessEnhancedReports }">
         <div class="card-header">
-          <h2>Detailed Sales Summary</h2>
-          <button class="btn btn-secondary" @click="exportSalesData">
+          <h2>
+            Detailed Sales Summary
+            <span v-if="!canAccessEnhancedReports" class="lock-badge">🔒 Growth</span>
+          </h2>
+          <button 
+            v-if="canAccessEnhancedReports" 
+            class="btn btn-secondary" 
+            @click="exportSalesData"
+          >
             📊 Export Data
           </button>
         </div>
-        <div v-if="salesSummary.length > 0" class="table-container">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Total Sales</th>
-                <th>Invoices</th>
-                <th>Avg. Invoice</th>
-                <th>Growth</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="day in salesSummary" :key="day.date">
-                <td>{{ formatDate(day.date) }}</td>
-                <td>{{ formatCurrency(day.total) }}</td>
-                <td>{{ day.invoice_count || 0 }}</td>
-                <td>{{ formatCurrency(day.avg_invoice || 0) }}</td>
-                <td>
-                  <span :class="['growth-indicator', day.growth_class]">
-                    {{ day.growth || '0' }}%
-                  </span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div v-if="canAccessEnhancedReports">
+          <div v-if="salesSummary.length > 0" class="table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Total Sales</th>
+                  <th>Invoices</th>
+                  <th>Avg. Invoice</th>
+                  <th>Growth</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="day in salesSummary" :key="day.date">
+                  <td>{{ formatDate(day.date) }}</td>
+                  <td>{{ formatCurrency(day.total) }}</td>
+                  <td>{{ day.invoice_count || 0 }}</td>
+                  <td>{{ formatCurrency(day.avg_invoice || 0) }}</td>
+                  <td>
+                    <span :class="['growth-indicator', day.growth_class]">
+                      {{ day.growth || '0' }}%
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div v-else class="empty-state">
+            <i class="bi bi-graph-up text-muted"></i>
+            <p class="text-muted">No sales data available for selected period</p>
+          </div>
         </div>
-        <div v-else class="empty-state">
-          <i class="bi bi-graph-up text-muted"></i>
-          <p class="text-muted">No sales data available for selected period</p>
+        <div v-else class="locked-overlay">
+          <div class="locked-content">
+            <i class="bi bi-lock-fill"></i>
+            <p>Upgrade to Growth for detailed sales analytics</p>
+            <router-link to="/settings" class="btn btn-primary btn-sm">Upgrade Plan</router-link>
+          </div>
         </div>
       </div>
 
@@ -384,7 +409,10 @@ export default {
     })
     
     const canExportCsv = computed(() => orgStore.canExportCsv)
-    const canAccessEnhancedReports = computed(() => orgStore.canUseEnhancedReports)
+    const canAccessEnhancedReports = computed(() => {
+      console.log('canAccessEnhancedReports computed - planSlug:', orgStore.planSlug, 'canUseEnhancedReports:', orgStore.canUseEnhancedReports)
+      return orgStore.canUseEnhancedReports
+    })
     
     // Check specific report access
     function canAccessReport(reportKey) {
@@ -1455,6 +1483,13 @@ export default {
   align-items: center;
   justify-content: center;
   border-radius: 0 0 14px 14px;
+}
+
+.locked-overlay.kpi-locked {
+  position: relative;
+  top: 0;
+  min-height: 120px;
+  border-radius: 14px;
 }
 
 .locked-content {

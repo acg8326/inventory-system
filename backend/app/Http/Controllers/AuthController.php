@@ -38,6 +38,7 @@ class AuthController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'org_id' => $user->org_id,
+                'role' => $user->role ?? 'admin',
             ],
         ]);
     }
@@ -144,6 +145,7 @@ class AuthController extends Controller
                 'name' => $request->user()->name,
                 'email' => $request->user()->email,
                 'org_id' => $request->user()->org_id,
+                'role' => $request->user()->role ?? 'admin',
             ]
         ]);
     }

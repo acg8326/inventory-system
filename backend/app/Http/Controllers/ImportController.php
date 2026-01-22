@@ -131,6 +131,63 @@ class ImportController extends Controller
     }
     
     /**
+     * Import invoices from CSV
+     * 
+     * POST /api/import/invoices
+     */
+    public function importInvoices(Request $request)
+    {
+        try {
+            $request->validate([
+                'file' => 'required|file|mimes:csv,txt|max:5120' // 5MB max
+            ]);
+            
+            $orgId = Auth::user()->org_id;
+            $file = $request->file('file');
+            
+            // Parse CSV
+            $csvContent = file_get_contents($file->getRealPath());
+            $records = $this->importService->parseCsv($csvContent);
+            
+            if (empty($records)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'No valid records found in CSV file'
+                ], 400);
+            }
+            
+            // Import records
+            $result = $this->importService->importInvoices($orgId, $records);
+            
+            return response()->json([
+                'success' => true,
+                'message' => "Import completed: {$result['imported']} invoices imported ({$result['lines_imported']} line items), {$result['skipped']} skipped",
+                'data' => $result
+            ]);
+            
+        } catch (Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Import failed: ' . $e->getMessage()
+            ], 500);
+        }
+    }
+    
+    /**
+     * Get CSV template for invoices
+     * 
+     * GET /api/import/template/invoices
+     */
+    public function getInvoicesTemplate()
+    {
+        $template = $this->importService->getInvoiceTemplate();
+        
+        return response($template, 200)
+            ->header('Content-Type', 'text/csv')
+            ->header('Content-Disposition', 'attachment; filename="invoices_import_template.csv"');
+    }
+
+    /**
      * Preview CSV file contents before import
      * 
      * POST /api/import/preview
@@ -140,7 +197,7 @@ class ImportController extends Controller
         try {
             $request->validate([
                 'file' => 'required|file|mimes:csv,txt|max:5120',
-                'type' => 'required|in:inventory,clients'
+                'type' => 'required|in:inventory,clients,invoices'
             ]);
             
             $file = $request->file('file');
@@ -327,6 +384,103 @@ class ImportController extends Controller
                     ],
                 ]
             ],
+            'invoices' => [
+                'required' => [
+                    'client_name' => [
+                        'field' => 'client_name',
+                        'label' => 'Client Name',
+                        'description' => 'Name of the client (or provide client_email)',
+                        'type' => 'string',
+                        'aliases' => ['customer_name', 'client', 'customer']
+                    ],
+                    'product_sku' => [
+                        'field' => 'product_sku',
+                        'label' => 'Product SKU',
+                        'description' => 'Product SKU code (or provide product_name)',
+                        'type' => 'string',
+                        'aliases' => ['sku', 'item_code', 'code']
+                    ],
+                    'qty' => [
+                        'field' => 'qty',
+                        'label' => 'Quantity',
+                        'description' => 'Quantity of items',
+                        'type' => 'integer',
+                        'aliases' => ['quantity', 'units']
+                    ],
+                ],
+                'optional' => [
+                    'invoice_number' => [
+                        'field' => 'invoice_number',
+                        'label' => 'Invoice Number',
+                        'description' => 'Invoice number (auto-generated if blank)',
+                        'type' => 'string',
+                        'aliases' => ['inv_number', 'number', 'inv_no']
+                    ],
+                    'client_email' => [
+                        'field' => 'client_email',
+                        'label' => 'Client Email',
+                        'description' => 'Client email address',
+                        'type' => 'email',
+                        'aliases' => ['customer_email', 'email']
+                    ],
+                    'product_name' => [
+                        'field' => 'product_name',
+                        'label' => 'Product Name',
+                        'description' => 'Name of the product',
+                        'type' => 'string',
+                        'aliases' => ['item_name', 'product', 'item']
+                    ],
+                    'invoice_date' => [
+                        'field' => 'invoice_date',
+                        'label' => 'Invoice Date',
+                        'description' => 'Date of invoice (defaults to today)',
+                        'type' => 'date',
+                        'aliases' => ['date', 'inv_date']
+                    ],
+                    'due_date' => [
+                        'field' => 'due_date',
+                        'label' => 'Due Date',
+                        'description' => 'Payment due date',
+                        'type' => 'date',
+                        'aliases' => ['payment_due', 'due']
+                    ],
+                    'terms' => [
+                        'field' => 'terms',
+                        'label' => 'Payment Terms',
+                        'description' => 'Payment terms (due_on_receipt, net_7, net_15, net_30, net_60)',
+                        'type' => 'string',
+                        'aliases' => ['payment_terms']
+                    ],
+                    'unit_price' => [
+                        'field' => 'unit_price',
+                        'label' => 'Unit Price',
+                        'description' => 'Price per unit (uses catalog price if blank)',
+                        'type' => 'number',
+                        'aliases' => ['price', 'rate', 'amount']
+                    ],
+                    'discount_percent' => [
+                        'field' => 'discount_percent',
+                        'label' => 'Discount %',
+                        'description' => 'Line item discount percentage',
+                        'type' => 'number',
+                        'aliases' => ['discount', 'disc']
+                    ],
+                    'tax_rate' => [
+                        'field' => 'tax_rate',
+                        'label' => 'Tax Rate %',
+                        'description' => 'Tax rate percentage',
+                        'type' => 'number',
+                        'aliases' => ['tax', 'vat']
+                    ],
+                    'notes' => [
+                        'field' => 'notes',
+                        'label' => 'Notes',
+                        'description' => 'Invoice notes or memo',
+                        'type' => 'text',
+                        'aliases' => ['remarks', 'memo', 'description']
+                    ],
+                ]
+            ],
             default => null
         };
 
@@ -356,7 +510,7 @@ class ImportController extends Controller
                 'mapping.*' => 'nullable|string'
             ]);
 
-            if (!in_array($type, ['inventory', 'clients'])) {
+            if (!in_array($type, ['inventory', 'clients', 'invoices'])) {
                 return response()->json([
                     'success' => false,
                     'message' => 'Invalid import type'
@@ -403,6 +557,7 @@ class ImportController extends Controller
             $result = match ($type) {
                 'inventory' => $this->importService->importInventory($orgId, $mappedRecords),
                 'clients' => $this->importService->importClients($orgId, $mappedRecords),
+                'invoices' => $this->importService->importInvoices($orgId, $mappedRecords),
             };
 
             return response()->json([
@@ -429,7 +584,7 @@ class ImportController extends Controller
         try {
             $request->validate([
                 'file' => 'required|file|mimes:csv,txt|max:5120',
-                'type' => 'required|in:inventory,clients'
+                'type' => 'required|in:inventory,clients,invoices'
             ]);
 
             $file = $request->file('file');

@@ -397,6 +397,15 @@ class ApiService {
     return response.data
   }
 
+  async importInvoices(formData) {
+    const response = await apiClient.post('/import/invoices', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data'
+      }
+    })
+    return response.data
+  }
+
   // Usage endpoints (for service-based businesses)
   async getUsageLogs(params = {}) {
     const response = await apiClient.get('/usage', { params })

@@ -31,18 +31,30 @@
               </router-link>
             </li>
             <li class="nav-item">
-              <router-link class="nav-link" to="/clients" active-class="active">
+              <router-link 
+                class="nav-link" 
+                :class="{ 'disabled-module': !orgStore.settings?.customer_reports_enabled }" 
+                to="/clients" 
+                active-class="active"
+              >
                 <i class="bi bi-people me-1"></i>
                 Clients
+                <i v-if="!orgStore.settings?.customer_reports_enabled" class="bi bi-lock-fill ms-1 lock-icon"></i>
               </router-link>
             </li>
             <li class="nav-item">
-              <router-link class="nav-link" to="/invoices" active-class="active">
+              <router-link 
+                class="nav-link" 
+                :class="{ 'disabled-module': !orgStore.settings?.invoices_enabled }" 
+                to="/invoices" 
+                active-class="active"
+              >
                 <i class="bi bi-receipt-cutoff me-1"></i>
                 Invoices
+                <i v-if="!orgStore.settings?.invoices_enabled" class="bi bi-lock-fill ms-1 lock-icon"></i>
               </router-link>
             </li>
-            <li class="nav-item">
+            <li v-if="authStore.userRole !== 'staff'" class="nav-item">
               <router-link class="nav-link" to="/reports" active-class="active">
                 <i class="bi bi-graph-up me-1"></i>
                 Reports
@@ -300,6 +312,18 @@ export default {
   width: 2rem;
   height: 2rem;
   font-size: 0.875rem;
+}
+
+/* Locked/Disabled module styles */
+.nav-link.disabled-module {
+  opacity: 0.6;
+  position: relative;
+}
+
+.nav-link .lock-icon {
+  font-size: 0.7rem;
+  opacity: 0.8;
+  color: #ffc107;
 }
 
 .toast-container .toast {

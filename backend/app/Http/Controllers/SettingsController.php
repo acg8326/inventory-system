@@ -134,7 +134,7 @@ class SettingsController extends Controller
         // Get organization ID from middleware (LoadOrgSettings)
         $orgId = $request->attributes->get('org_id');
         
-        // Validate the settings data with comprehensive rules
+        // Validate the settings data - only fields that exist in org_settings table
         $data = $request->validate([
             // Business configuration
             'business_type' => 'sometimes|in:service,product,mixed',
@@ -147,11 +147,22 @@ class SettingsController extends Controller
             // Pricing and calculation settings
             'default_pricing_mode' => 'sometimes|in:fixed,flex',
             
-            // Optional additional settings
-            'tax_rate' => 'sometimes|numeric|min:0|max:100',
-            'currency' => 'sometimes|string|size:3', // ISO currency codes
-            'invoice_prefix' => 'sometimes|string|max:10',
-            'auto_finalize_invoices' => 'sometimes|boolean',
+            // Inventory settings
+            'inventory_mode' => 'sometimes|in:invoice,manual,auto',
+            'allow_stock_restoration' => 'sometimes|boolean',
+            'require_void_approval' => 'sometimes|boolean',
+            'void_time_limit_hours' => 'sometimes|integer|min:0|max:720',
+            'stock_deduction_timing' => 'sometimes|in:draft,final',
+            
+            // Plan features
+            'editable_invoice_templates' => 'sometimes|boolean',
+            'active_invoice_template' => 'sometimes|string|max:50',
+            'bulk_import_enabled' => 'sometimes|boolean',
+            'csv_export_enabled' => 'sometimes|boolean',
+            'low_stock_alerts_enabled' => 'sometimes|boolean',
+            'invoice_status_alerts_enabled' => 'sometimes|boolean',
+            'due_date_reminders_enabled' => 'sometimes|boolean',
+            'enhanced_reports_enabled' => 'sometimes|boolean',
         ]);
         
         // Update or insert settings (upsert operation)
@@ -184,17 +195,26 @@ class SettingsController extends Controller
     {
         $orgId = $request->attributes->get('org_id');
         
-        // Default settings configuration
+        // Default settings configuration - matches org_settings table columns
         $defaultSettings = [
             'business_type' => 'mixed',
             'invoices_enabled' => true,
             'customer_reports_enabled' => true,
             'invoice_customization_enabled' => true,
             'default_pricing_mode' => 'flex',
-            'tax_rate' => 0,
-            'currency' => 'USD',
-            'invoice_prefix' => 'INV',
-            'auto_finalize_invoices' => false,
+            'inventory_mode' => 'invoice',
+            'allow_stock_restoration' => true,
+            'require_void_approval' => false,
+            'void_time_limit_hours' => 24,
+            'stock_deduction_timing' => 'final',
+            'editable_invoice_templates' => false,
+            'active_invoice_template' => 'default',
+            'bulk_import_enabled' => false,
+            'csv_export_enabled' => false,
+            'low_stock_alerts_enabled' => true,
+            'invoice_status_alerts_enabled' => true,
+            'due_date_reminders_enabled' => false,
+            'enhanced_reports_enabled' => false,
             'updated_at' => now(),
             'created_at' => now()
         ];

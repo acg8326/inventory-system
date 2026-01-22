@@ -299,4 +299,456 @@ class CsvImportService
                "John Doe,john@example.com,+1234567890,Regular customer\n" .
                "Jane Smith,jane@example.com,+0987654321,VIP client";
     }
+
+    /**
+     * Import invoices from CSV (flat format: one row per line item)
+     * 
+     * @param int $orgId Organization ID
+     * @param array $records Parsed CSV records
+     * @return array Import results
+     */
+    public function importInvoices(int $orgId, array $records): array
+    {
+        $imported = 0;
+        $skipped = 0;
+        $linesImported = 0;
+        $linesSkipped = 0;
+        $clientsCreated = 0;
+        $errors = [];
+        
+        // Group records by invoice_number
+        $groupedInvoices = [];
+        foreach ($records as $index => $record) {
+            $mapped = $this->mapInvoiceRecord($record);
+            $invoiceKey = $mapped['invoice_number'] ?? 'auto_' . ($index + 1);
+            
+            if (!isset($groupedInvoices[$invoiceKey])) {
+                $groupedInvoices[$invoiceKey] = [
+                    'header' => $mapped,
+                    'lines' => [],
+                    'row_numbers' => []
+                ];
+            }
+            
+            $groupedInvoices[$invoiceKey]['lines'][] = $mapped;
+            $groupedInvoices[$invoiceKey]['row_numbers'][] = $index + 2; // Account for header row
+        }
+        
+        // Process each invoice group
+        foreach ($groupedInvoices as $invoiceKey => $invoiceData) {
+            $headerData = $invoiceData['header'];
+            $lineItems = $invoiceData['lines'];
+            $rowNumbers = $invoiceData['row_numbers'];
+            
+            try {
+                DB::beginTransaction();
+                
+                // 1. Resolve or create client
+                $clientId = $this->resolveOrCreateClient($orgId, $headerData, $clientsCreated);
+                
+                if (!$clientId) {
+                    $errors[] = [
+                        'rows' => $rowNumbers,
+                        'invoice' => $invoiceKey,
+                        'errors' => ['client' => 'Could not resolve or create client. Provide client_name or client_email.']
+                    ];
+                    DB::rollBack();
+                    $skipped++;
+                    continue;
+                }
+                
+                // 2. Check for duplicate invoice_number within org
+                if (!str_starts_with($invoiceKey, 'auto_')) {
+                    $existingInvoice = DB::table('invoices')
+                        ->where('org_id', $orgId)
+                        ->where('invoice_number', $invoiceKey)
+                        ->first();
+                    
+                    if ($existingInvoice) {
+                        $errors[] = [
+                            'rows' => $rowNumbers,
+                            'invoice' => $invoiceKey,
+                            'errors' => ['invoice_number' => "Invoice number '{$invoiceKey}' already exists."]
+                        ];
+                        DB::rollBack();
+                        $skipped++;
+                        continue;
+                    }
+                }
+                
+                // 3. Generate invoice number if not provided
+                $invoiceNumber = str_starts_with($invoiceKey, 'auto_') 
+                    ? $this->generateInvoiceNumber($orgId) 
+                    : $invoiceKey;
+                
+                // 4. Parse dates
+                $invoiceDate = $this->parseDate($headerData['invoice_date']) ?? now()->toDateString();
+                $dueDate = $this->parseDate($headerData['due_date']);
+                $terms = $this->validateTerms($headerData['terms']);
+                
+                // Calculate due date from terms if not provided
+                if (!$dueDate && $terms) {
+                    $dueDate = $this->calculateDueDateFromTerms($invoiceDate, $terms);
+                }
+                
+                // 5. Create the invoice (as draft)
+                $invoiceId = DB::table('invoices')->insertGetId([
+                    'org_id' => $orgId,
+                    'client_id' => $clientId,
+                    'invoice_number' => $invoiceNumber,
+                    'status' => 'draft',
+                    'invoice_date' => $invoiceDate,
+                    'due_date' => $dueDate,
+                    'terms' => $terms ?? 'due_on_receipt',
+                    'notes' => $headerData['notes'] ?? null,
+                    'subtotal' => 0,
+                    'discount_total' => 0,
+                    'tax_total' => 0,
+                    'grand_total' => 0,
+                    'has_manual_pricing' => false,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                
+                // 6. Process line items
+                $subtotal = 0;
+                $taxTotal = 0;
+                $discountTotal = 0;
+                $hasManualPricing = false;
+                
+                foreach ($lineItems as $lineIndex => $lineData) {
+                    $rowNum = $rowNumbers[$lineIndex];
+                    
+                    // Resolve product
+                    $product = $this->resolveProduct($orgId, $lineData);
+                    
+                    if (!$product) {
+                        $errors[] = [
+                            'row' => $rowNum,
+                            'invoice' => $invoiceKey,
+                            'errors' => ['product' => "Product not found: " . ($lineData['product_sku'] ?? $lineData['product_name'] ?? 'unknown')]
+                        ];
+                        $linesSkipped++;
+                        continue;
+                    }
+                    
+                    // Get prices
+                    $qty = max(1, (int)($lineData['qty'] ?? 1));
+                    $catalogPrice = (float)$product->catalog_price;
+                    $unitPrice = $lineData['unit_price'] ?? $catalogPrice;
+                    $finalPrice = (float)$unitPrice;
+                    
+                    // Check for manual pricing
+                    if (abs($finalPrice - $catalogPrice) > 0.01) {
+                        $hasManualPricing = true;
+                    }
+                    
+                    // Calculate discount
+                    $discountPercent = (float)($lineData['discount_percent'] ?? 0);
+                    $discountType = $discountPercent > 0 ? 'percent' : null;
+                    $discountValue = $discountPercent;
+                    
+                    // Apply discount to final price
+                    if ($discountPercent > 0) {
+                        $finalPrice = $finalPrice * (1 - $discountPercent / 100);
+                    }
+                    
+                    // Calculate tax
+                    $taxRate = (float)($lineData['tax_rate'] ?? 0);
+                    $lineSubtotal = $qty * $finalPrice;
+                    $lineTax = $lineSubtotal * ($taxRate / 100);
+                    $lineDiscount = $qty * ($unitPrice - $finalPrice);
+                    
+                    // Insert line item
+                    DB::table('invoice_lines')->insert([
+                        'invoice_id' => $invoiceId,
+                        'product_id' => $product->id,
+                        'qty' => $qty,
+                        'catalog_price' => $catalogPrice,
+                        'final_price' => $finalPrice,
+                        'line_discount_type' => $discountType,
+                        'line_discount_value' => $discountValue,
+                        'tax_rate' => $taxRate,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                    
+                    $subtotal += $lineSubtotal;
+                    $taxTotal += $lineTax;
+                    $discountTotal += $lineDiscount;
+                    $linesImported++;
+                }
+                
+                // 7. Update invoice totals
+                $grandTotal = $subtotal + $taxTotal;
+                
+                DB::table('invoices')
+                    ->where('id', $invoiceId)
+                    ->update([
+                        'subtotal' => round($subtotal, 2),
+                        'discount_total' => round($discountTotal, 2),
+                        'tax_total' => round($taxTotal, 2),
+                        'grand_total' => round($grandTotal, 2),
+                        'has_manual_pricing' => $hasManualPricing,
+                        'updated_at' => now(),
+                    ]);
+                
+                DB::commit();
+                $imported++;
+                
+            } catch (Exception $e) {
+                DB::rollBack();
+                $errors[] = [
+                    'rows' => $rowNumbers,
+                    'invoice' => $invoiceKey,
+                    'errors' => ['exception' => $e->getMessage()]
+                ];
+                $skipped++;
+            }
+        }
+        
+        return [
+            'imported' => $imported,
+            'skipped' => $skipped,
+            'lines_imported' => $linesImported,
+            'lines_skipped' => $linesSkipped,
+            'clients_created' => $clientsCreated,
+            'errors' => $errors,
+            'total' => count($groupedInvoices)
+        ];
+    }
+    
+    /**
+     * Map invoice CSV record to database fields
+     */
+    private function mapInvoiceRecord(array $record): array
+    {
+        return [
+            // Invoice header fields
+            'invoice_number' => $record['invoice_number'] ?? $record['inv_number'] ?? $record['number'] ?? $record['inv_no'] ?? null,
+            'client_name' => $record['client_name'] ?? $record['customer_name'] ?? $record['client'] ?? $record['customer'] ?? null,
+            'client_email' => $record['client_email'] ?? $record['customer_email'] ?? $record['email'] ?? null,
+            'invoice_date' => $record['invoice_date'] ?? $record['date'] ?? $record['inv_date'] ?? null,
+            'due_date' => $record['due_date'] ?? $record['payment_due'] ?? $record['due'] ?? null,
+            'terms' => $record['terms'] ?? $record['payment_terms'] ?? null,
+            'notes' => $record['notes'] ?? $record['remarks'] ?? $record['memo'] ?? $record['description'] ?? null,
+            
+            // Line item fields
+            'product_sku' => $record['product_sku'] ?? $record['sku'] ?? $record['item_code'] ?? $record['code'] ?? null,
+            'product_name' => $record['product_name'] ?? $record['item_name'] ?? $record['product'] ?? $record['item'] ?? null,
+            'qty' => (int)($record['qty'] ?? $record['quantity'] ?? $record['units'] ?? 1),
+            'unit_price' => $this->parseNumber($record['unit_price'] ?? $record['price'] ?? $record['rate'] ?? $record['amount'] ?? 0),
+            'discount_percent' => $this->parseNumber($record['discount_percent'] ?? $record['discount'] ?? $record['disc'] ?? 0),
+            'tax_rate' => $this->parseNumber($record['tax_rate'] ?? $record['tax'] ?? $record['vat'] ?? 0),
+        ];
+    }
+    
+    /**
+     * Resolve existing client or create a new one
+     */
+    private function resolveOrCreateClient(int $orgId, array $data, int &$clientsCreated): ?int
+    {
+        $clientEmail = $data['client_email'] ?? null;
+        $clientName = $data['client_name'] ?? null;
+        
+        if (!$clientEmail && !$clientName) {
+            return null;
+        }
+        
+        // Try to find by email first
+        if ($clientEmail) {
+            $existing = DB::table('clients')
+                ->where('org_id', $orgId)
+                ->where('email', $clientEmail)
+                ->first();
+            
+            if ($existing) {
+                return $existing->id;
+            }
+        }
+        
+        // Try to find by name
+        if ($clientName) {
+            $existing = DB::table('clients')
+                ->where('org_id', $orgId)
+                ->where('name', $clientName)
+                ->first();
+            
+            if ($existing) {
+                return $existing->id;
+            }
+        }
+        
+        // Create new client
+        $clientId = DB::table('clients')->insertGetId([
+            'org_id' => $orgId,
+            'name' => $clientName ?? explode('@', $clientEmail)[0],
+            'email' => $clientEmail,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        
+        $clientsCreated++;
+        return $clientId;
+    }
+    
+    /**
+     * Resolve product by SKU or name
+     */
+    private function resolveProduct(int $orgId, array $data): ?object
+    {
+        $sku = $data['product_sku'] ?? null;
+        $name = $data['product_name'] ?? null;
+        
+        // Try by SKU first
+        if ($sku) {
+            $product = DB::table('inventory')
+                ->where('org_id', $orgId)
+                ->where('sku', $sku)
+                ->first();
+            
+            if ($product) {
+                return $product;
+            }
+        }
+        
+        // Try by name
+        if ($name) {
+            $product = DB::table('inventory')
+                ->where('org_id', $orgId)
+                ->where('name', $name)
+                ->first();
+            
+            if ($product) {
+                return $product;
+            }
+        }
+        
+        return null;
+    }
+    
+    /**
+     * Parse date from various formats
+     */
+    private function parseDate(?string $dateString): ?string
+    {
+        if (!$dateString || empty(trim($dateString))) {
+            return null;
+        }
+        
+        try {
+            // Try common formats
+            $formats = ['Y-m-d', 'm/d/Y', 'd/m/Y', 'Y/m/d', 'M d, Y', 'd-m-Y', 'm-d-Y'];
+            
+            foreach ($formats as $format) {
+                $date = \DateTime::createFromFormat($format, trim($dateString));
+                if ($date !== false) {
+                    return $date->format('Y-m-d');
+                }
+            }
+            
+            // Try strtotime as fallback
+            $timestamp = strtotime($dateString);
+            if ($timestamp !== false) {
+                return date('Y-m-d', $timestamp);
+            }
+        } catch (Exception $e) {
+            // Ignore parse errors
+        }
+        
+        return null;
+    }
+    
+    /**
+     * Validate payment terms
+     */
+    private function validateTerms(?string $terms): ?string
+    {
+        $validTerms = ['due_on_receipt', 'net_7', 'net_15', 'net_30', 'net_60', 'custom'];
+        
+        if (!$terms) {
+            return null;
+        }
+        
+        $normalized = strtolower(str_replace([' ', '-'], '_', trim($terms)));
+        
+        // Handle common aliases
+        $aliases = [
+            'due_on_receipt' => 'due_on_receipt',
+            'immediate' => 'due_on_receipt',
+            'net7' => 'net_7',
+            'net_7' => 'net_7',
+            'net15' => 'net_15',
+            'net_15' => 'net_15',
+            'net30' => 'net_30',
+            'net_30' => 'net_30',
+            'net60' => 'net_60',
+            'net_60' => 'net_60',
+        ];
+        
+        return $aliases[$normalized] ?? (in_array($normalized, $validTerms) ? $normalized : null);
+    }
+    
+    /**
+     * Calculate due date from payment terms
+     */
+    private function calculateDueDateFromTerms(string $invoiceDate, string $terms): ?string
+    {
+        $daysMap = [
+            'due_on_receipt' => 0,
+            'net_7' => 7,
+            'net_15' => 15,
+            'net_30' => 30,
+            'net_60' => 60,
+        ];
+        
+        if (!isset($daysMap[$terms])) {
+            return null;
+        }
+        
+        $date = new \DateTime($invoiceDate);
+        $date->modify('+' . $daysMap[$terms] . ' days');
+        return $date->format('Y-m-d');
+    }
+    
+    /**
+     * Generate a unique invoice number for the organization
+     */
+    private function generateInvoiceNumber(int $orgId): string
+    {
+        $prefix = 'INV';
+        $year = date('Y');
+        
+        // Get the last invoice number for this org
+        $lastInvoice = DB::table('invoices')
+            ->where('org_id', $orgId)
+            ->where('invoice_number', 'like', "{$prefix}-{$year}-%")
+            ->orderBy('invoice_number', 'desc')
+            ->first();
+        
+        if ($lastInvoice) {
+            // Extract number and increment
+            preg_match('/-(\d+)$/', $lastInvoice->invoice_number, $matches);
+            $nextNum = isset($matches[1]) ? ((int)$matches[1] + 1) : 1;
+        } else {
+            // Count existing invoices to start after them
+            $count = DB::table('invoices')
+                ->where('org_id', $orgId)
+                ->count();
+            $nextNum = $count + 1;
+        }
+        
+        return "{$prefix}-{$year}-" . str_pad($nextNum, 4, '0', STR_PAD_LEFT);
+    }
+    
+    /**
+     * Get sample CSV template for invoices
+     */
+    public function getInvoiceTemplate(): string
+    {
+        return "invoice_number,client_name,client_email,invoice_date,due_date,terms,product_sku,product_name,qty,unit_price,discount_percent,tax_rate,notes\n" .
+               "INV-2026-0001,Acme Corp,acme@example.com,2026-01-15,2026-02-14,net_30,SKU-001,Product A,2,500.00,10,12,First invoice\n" .
+               "INV-2026-0001,Acme Corp,acme@example.com,2026-01-15,2026-02-14,net_30,SKU-002,Product B,1,300.00,0,12,First invoice\n" .
+               "INV-2026-0002,Beta Inc,beta@example.com,2026-01-16,2026-01-16,due_on_receipt,SKU-001,Product A,5,500.00,5,12,Second invoice";
+    }
 }

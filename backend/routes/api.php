@@ -39,6 +39,7 @@ Route::post('/check-org-name', [AuthController::class, 'checkOrgName']);
 // CSV Import Templates (public - no sensitive data)
 Route::get('/import/template/inventory', [ImportController::class, 'getInventoryTemplate']);
 Route::get('/import/template/clients', [ImportController::class, 'getClientsTemplate']);
+Route::get('/import/template/invoices', [ImportController::class, 'getInvoicesTemplate']);
 
 // Test route
 Route::get('/test', function () {
@@ -309,6 +310,7 @@ Route::middleware(['auth:sanctum', 'load.org.settings'])->group(function () {
     Route::prefix('import')->group(function () {
         Route::post('/inventory', [ImportController::class, 'importInventory']);
         Route::post('/clients', [ImportController::class, 'importClients']);
+        Route::post('/invoices', [ImportController::class, 'importInvoices']);
         Route::post('/preview', [ImportController::class, 'previewCsv']);
         Route::get('/fields/{type}', [ImportController::class, 'getFieldMappings']);
         Route::post('/detect-mapping', [ImportController::class, 'detectMapping']);

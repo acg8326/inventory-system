@@ -187,10 +187,16 @@
             </div>
           </div>
           
-          <button class="btn primary" @click="createNewInvoice">
-            <i class="bi bi-plus"></i>
-            Create New
-          </button>
+          <div class="action-buttons">
+            <button class="btn secondary" @click="showImportModal = true">
+              <i class="bi bi-upload"></i>
+              Import CSV
+            </button>
+            <button class="btn primary" @click="createNewInvoice">
+              <i class="bi bi-plus"></i>
+              Create New
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -473,6 +479,152 @@
       </div>
     </div>
 
+    <!-- CSV Import Modal -->
+    <div v-if="showImportModal" class="modal-overlay" @click="closeImportModal">
+      <div class="modal import-modal" @click.stop>
+        <div class="modal-header">
+          <h2>Import Invoices from CSV</h2>
+          <button class="btn-close" @click="closeImportModal">
+            <i class="bi bi-x"></i>
+          </button>
+        </div>
+        
+        <div class="modal-body">
+          <!-- Step 1: Upload -->
+          <div v-if="importStep === 'upload'" class="import-step">
+            <div class="import-instructions">
+              <h3>Upload your CSV file</h3>
+              <p>Your CSV file should include invoice details with one row per line item. Invoices with the same invoice_number will be grouped together.</p>
+              
+              <a 
+                :href="apiBaseUrl + '/import/template/invoices'"
+                class="btn secondary download-template-btn"
+                download
+              >
+                <i class="bi bi-download"></i>
+                Download Template
+              </a>
+            </div>
+            
+            <div 
+              class="file-drop-zone"
+              :class="{ 'drag-over': isDragOver }"
+              @dragover.prevent="isDragOver = true"
+              @dragleave.prevent="isDragOver = false"
+              @drop.prevent="handleFileDrop"
+            >
+              <i class="bi bi-cloud-upload"></i>
+              <p>Drag and drop your CSV file here, or</p>
+              <label class="file-input-label">
+                <input 
+                  type="file" 
+                  accept=".csv,.txt"
+                  @change="handleFileSelect"
+                  ref="fileInput"
+                />
+                <span class="btn primary">Choose File</span>
+              </label>
+              <p v-if="importFile" class="selected-file">
+                <i class="bi bi-file-earmark-text"></i>
+                {{ importFile.name }}
+              </p>
+            </div>
+            
+            <div v-if="importFile" class="import-actions">
+              <button class="btn secondary" @click="importFile = null">Clear</button>
+              <button class="btn primary" @click="previewImport" :disabled="isImporting">
+                <span v-if="isImporting" class="spinner-small"></span>
+                Preview Import
+              </button>
+            </div>
+          </div>
+          
+          <!-- Step 2: Preview -->
+          <div v-if="importStep === 'preview'" class="import-step">
+            <div class="import-preview-header">
+              <h3>Preview Import</h3>
+              <p>{{ importPreviewData.total_count }} records found. Showing first {{ importPreviewData.preview_count }}.</p>
+            </div>
+            
+            <div class="preview-table-wrapper">
+              <table class="preview-table">
+                <thead>
+                  <tr>
+                    <th v-for="header in importPreviewData.headers" :key="header">
+                      {{ header }}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="(record, index) in importPreviewData.records" :key="index">
+                    <td v-for="header in importPreviewData.headers" :key="header">
+                      {{ record[header] || '—' }}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            
+            <div class="import-actions">
+              <button class="btn secondary" @click="importStep = 'upload'">Back</button>
+              <button class="btn primary" @click="executeImport" :disabled="isImporting">
+                <span v-if="isImporting" class="spinner-small"></span>
+                Import {{ importPreviewData.total_count }} Records
+              </button>
+            </div>
+          </div>
+          
+          <!-- Step 3: Results -->
+          <div v-if="importStep === 'results'" class="import-step">
+            <div class="import-results">
+              <div class="result-icon" :class="importResults.success ? 'success' : 'error'">
+                <i :class="importResults.success ? 'bi bi-check-circle' : 'bi bi-x-circle'"></i>
+              </div>
+              
+              <h3>{{ importResults.success ? 'Import Complete!' : 'Import Failed' }}</h3>
+              <p>{{ importResults.message }}</p>
+              
+              <div v-if="importResults.data" class="result-stats">
+                <div class="stat">
+                  <span class="stat-number success">{{ importResults.data.imported }}</span>
+                  <span class="stat-label">Invoices Imported</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-number info">{{ importResults.data.lines_imported }}</span>
+                  <span class="stat-label">Line Items</span>
+                </div>
+                <div class="stat">
+                  <span class="stat-number warning">{{ importResults.data.skipped }}</span>
+                  <span class="stat-label">Skipped</span>
+                </div>
+                <div v-if="importResults.data.clients_created > 0" class="stat">
+                  <span class="stat-number info">{{ importResults.data.clients_created }}</span>
+                  <span class="stat-label">Clients Created</span>
+                </div>
+              </div>
+              
+              <div v-if="importResults.data?.errors?.length" class="import-errors">
+                <h4>Errors:</h4>
+                <ul>
+                  <li v-for="(err, index) in importResults.data.errors.slice(0, 10)" :key="index">
+                    <strong>Invoice {{ err.invoice || 'Unknown' }}:</strong>
+                    {{ formatImportError(err) }}
+                  </li>
+                </ul>
+                <p v-if="importResults.data.errors.length > 10" class="more-errors">
+                  ... and {{ importResults.data.errors.length - 10 }} more errors
+                </p>
+              </div>
+            </div>
+            
+            <div class="import-actions">
+              <button class="btn primary" @click="finishImport">Done</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Success/Error Messages -->
     <div v-if="successMessage" class="alert success">
       <i class="bi bi-check-circle"></i>
@@ -509,9 +661,19 @@ const errorMessage = ref('')
 const showInvoiceModal = ref(false)
 const showFinalizeModal = ref(false)
 const showEmailModal = ref(false)
+const showImportModal = ref(false)
 const selectedInvoice = ref(null)
 const invoiceToFinalize = ref(null)
 const selectedInvoiceForEmail = ref(null)
+
+// Import state
+const importStep = ref('upload') // upload, preview, results
+const importFile = ref(null)
+const importPreviewData = ref({ headers: [], records: [], total_count: 0, preview_count: 0 })
+const importResults = ref({ success: false, message: '', data: null })
+const isImporting = ref(false)
+const isDragOver = ref(false)
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
 
 // Email form
 const emailForm = ref({
@@ -895,6 +1057,108 @@ const closeEmailModal = () => {
   showEmailModal.value = false
   selectedInvoiceForEmail.value = null
   emailForm.value = { to: '', cc: '', bcc: '', subject: '', message: '' }
+}
+
+// Import Methods
+const closeImportModal = () => {
+  showImportModal.value = false
+  importStep.value = 'upload'
+  importFile.value = null
+  importPreviewData.value = { headers: [], records: [], total_count: 0, preview_count: 0 }
+  importResults.value = { success: false, message: '', data: null }
+  isDragOver.value = false
+}
+
+const handleFileSelect = (event) => {
+  const file = event.target.files[0]
+  if (file) {
+    importFile.value = file
+  }
+}
+
+const handleFileDrop = (event) => {
+  isDragOver.value = false
+  const file = event.dataTransfer.files[0]
+  if (file && (file.type === 'text/csv' || file.name.endsWith('.csv') || file.name.endsWith('.txt'))) {
+    importFile.value = file
+  } else {
+    errorMessage.value = 'Please upload a CSV file'
+    setTimeout(() => errorMessage.value = '', 3000)
+  }
+}
+
+const previewImport = async () => {
+  if (!importFile.value) return
+  
+  isImporting.value = true
+  
+  try {
+    const formData = new FormData()
+    formData.append('file', importFile.value)
+    formData.append('type', 'invoices')
+    
+    const response = await ApiService.previewCsvImport(formData)
+    
+    if (response.success) {
+      importPreviewData.value = response.data
+      importStep.value = 'preview'
+    } else {
+      errorMessage.value = response.message || 'Failed to preview CSV'
+      setTimeout(() => errorMessage.value = '', 5000)
+    }
+  } catch (err) {
+    console.error('Preview error:', err)
+    errorMessage.value = err.response?.data?.message || 'Failed to preview CSV file'
+    setTimeout(() => errorMessage.value = '', 5000)
+  } finally {
+    isImporting.value = false
+  }
+}
+
+const executeImport = async () => {
+  if (!importFile.value) return
+  
+  isImporting.value = true
+  
+  try {
+    const formData = new FormData()
+    formData.append('file', importFile.value)
+    
+    const response = await ApiService.importInvoices(formData)
+    
+    importResults.value = {
+      success: response.success,
+      message: response.message,
+      data: response.data
+    }
+    importStep.value = 'results'
+    
+    // Refresh invoices list
+    if (response.success) {
+      await loadInvoices()
+    }
+  } catch (err) {
+    console.error('Import error:', err)
+    importResults.value = {
+      success: false,
+      message: err.response?.data?.message || 'Import failed',
+      data: null
+    }
+    importStep.value = 'results'
+  } finally {
+    isImporting.value = false
+  }
+}
+
+const finishImport = () => {
+  closeImportModal()
+}
+
+const formatImportError = (err) => {
+  if (err.errors) {
+    return Object.values(err.errors).flat().join(', ')
+  }
+  return 'Unknown error'
 }
 
 const closeModal = () => {
@@ -1743,9 +2007,281 @@ const formatPrice = (price) => {
   to { transform: rotate(360deg); }
 }
 
+/* Action Buttons */
+.action-buttons {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+/* Import Modal Styles */
+.import-modal {
+  max-width: 700px;
+  width: 90vw;
+}
+
+.import-step {
+  min-height: 300px;
+}
+
+.import-instructions {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.import-instructions h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.import-instructions p {
+  margin: 0 0 1.5rem;
+  color: #6b7280;
+  font-size: 0.95rem;
+}
+
+.download-template-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.file-drop-zone {
+  border: 2px dashed #d1d5db;
+  border-radius: 12px;
+  padding: 3rem 2rem;
+  text-align: center;
+  transition: all 0.2s;
+  background: #f9fafb;
+}
+
+.file-drop-zone:hover,
+.file-drop-zone.drag-over {
+  border-color: #ff6b5f;
+  background: #fff5f4;
+}
+
+.file-drop-zone i {
+  font-size: 3rem;
+  color: #9ca3af;
+  margin-bottom: 1rem;
+  display: block;
+}
+
+.file-drop-zone p {
+  margin: 0 0 1rem;
+  color: #6b7280;
+}
+
+.file-input-label {
+  cursor: pointer;
+}
+
+.file-input-label input {
+  display: none;
+}
+
+.selected-file {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding: 0.75rem;
+  background: #ffffff;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  color: #374151;
+  font-weight: 500;
+}
+
+.import-actions {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid #e5e7eb;
+}
+
+.import-preview-header {
+  margin-bottom: 1.5rem;
+}
+
+.import-preview-header h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.import-preview-header p {
+  margin: 0;
+  color: #6b7280;
+  font-size: 0.875rem;
+}
+
+.preview-table-wrapper {
+  max-height: 300px;
+  overflow: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.preview-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.preview-table th {
+  position: sticky;
+  top: 0;
+  background: #f3f4f6;
+  padding: 0.75rem;
+  text-align: left;
+  font-weight: 600;
+  color: #374151;
+  border-bottom: 1px solid #e5e7eb;
+  white-space: nowrap;
+}
+
+.preview-table td {
+  padding: 0.75rem;
+  border-bottom: 1px solid #e5e7eb;
+  color: #4b5563;
+  white-space: nowrap;
+}
+
+.preview-table tbody tr:hover {
+  background: #f9fafb;
+}
+
+.import-results {
+  text-align: center;
+  padding: 2rem 0;
+}
+
+.result-icon {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 1.5rem;
+}
+
+.result-icon.success {
+  background: #dcfce7;
+}
+
+.result-icon.success i {
+  font-size: 2.5rem;
+  color: #16a34a;
+}
+
+.result-icon.error {
+  background: #fee2e2;
+}
+
+.result-icon.error i {
+  font-size: 2.5rem;
+  color: #dc2626;
+}
+
+.import-results h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.import-results p {
+  margin: 0 0 2rem;
+  color: #6b7280;
+}
+
+.result-stats {
+  display: flex;
+  justify-content: center;
+  gap: 2rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.5rem;
+}
+
+.result-stats .stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.stat-number {
+  font-size: 2rem;
+  font-weight: 700;
+}
+
+.stat-number.success {
+  color: #16a34a;
+}
+
+.stat-number.warning {
+  color: #d97706;
+}
+
+.stat-number.info {
+  color: #2563eb;
+}
+
+.import-errors {
+  text-align: left;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-top: 1.5rem;
+}
+
+.import-errors h4 {
+  margin: 0 0 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #991b1b;
+}
+
+.import-errors ul {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.875rem;
+  color: #7f1d1d;
+}
+
+.import-errors li {
+  margin-bottom: 0.5rem;
+}
+
+.more-errors {
+  margin: 0.75rem 0 0;
+  font-size: 0.75rem;
+  color: #991b1b;
+  font-style: italic;
+}
+
 @media (max-width: 480px) {
   .field-row {
     grid-template-columns: 1fr;
+  }
+  
+  .action-buttons {
+    flex-direction: column;
+    width: 100%;
+  }
+  
+  .action-buttons .btn {
+    width: 100%;
   }
 }
 </style>

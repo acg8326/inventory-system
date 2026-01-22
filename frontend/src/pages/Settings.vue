@@ -455,46 +455,49 @@
                 <p class="section-description">Enable or disable features for your organization.</p>
                 
                 <div class="module-toggles">
-                  <div class="toggle-item">
-                    <label class="toggle-label">
+                  <div class="toggle-setting">
+                    <div class="toggle-info">
+                      <label class="toggle-label">Invoice Management</label>
+                      <p class="toggle-description">Enable invoice creation, editing, and management</p>
+                    </div>
+                    <label class="toggle-switch">
                       <input 
                         type="checkbox" 
                         v-model="settings.invoices_enabled"
                         @change="updateSettings"
-                        class="toggle-input"
-                      >
+                      />
                       <span class="toggle-slider"></span>
-                      Invoice Management
                     </label>
-                    <p class="toggle-description">Enable invoice creation, editing, and management</p>
                   </div>
                   
-                  <div class="toggle-item">
-                    <label class="toggle-label">
+                  <div class="toggle-setting">
+                    <div class="toggle-info">
+                      <label class="toggle-label">Customer Reports</label>
+                      <p class="toggle-description">Enable detailed customer analytics and reporting</p>
+                    </div>
+                    <label class="toggle-switch">
                       <input 
                         type="checkbox" 
                         v-model="settings.customer_reports_enabled"
                         @change="updateSettings"
-                        class="toggle-input"
-                      >
+                      />
                       <span class="toggle-slider"></span>
-                      Customer Reports
                     </label>
-                    <p class="toggle-description">Enable detailed customer analytics and reporting</p>
                   </div>
                   
-                  <div class="toggle-item">
-                    <label class="toggle-label">
+                  <div class="toggle-setting">
+                    <div class="toggle-info">
+                      <label class="toggle-label">Invoice Customization</label>
+                      <p class="toggle-description">Allow custom pricing and invoice modifications</p>
+                    </div>
+                    <label class="toggle-switch">
                       <input 
                         type="checkbox" 
                         v-model="settings.invoice_customization_enabled"
                         @change="updateSettings"
-                        class="toggle-input"
-                      >
+                      />
                       <span class="toggle-slider"></span>
-                      Invoice Customization
                     </label>
-                    <p class="toggle-description">Allow custom pricing and invoice modifications</p>
                   </div>
                 </div>
               </div>
@@ -552,7 +555,7 @@
                     <label class="toggle-switch">
                       <input 
                         type="checkbox" 
-                        v-model="settings.email_low_stock"
+                        v-model="settings.low_stock_alerts_enabled"
                         @change="updateSettings"
                       />
                       <span class="toggle-slider"></span>
@@ -561,13 +564,13 @@
                   
                   <div class="toggle-setting">
                     <div class="toggle-info">
-                      <label class="toggle-label">Enable out-of-stock email alerts</label>
-                      <p class="toggle-description">Receive email notifications when items are completely out of stock</p>
+                      <label class="toggle-label">Enable invoice status alerts</label>
+                      <p class="toggle-description">Receive email notifications for invoice status changes</p>
                     </div>
                     <label class="toggle-switch">
                       <input 
                         type="checkbox" 
-                        v-model="settings.email_no_stock"
+                        v-model="settings.invoice_status_alerts_enabled"
                         @change="updateSettings"
                       />
                       <span class="toggle-slider"></span>
@@ -585,42 +588,14 @@
                 
                 <div class="settings-form">
                   <div class="form-group">
-                    <label class="form-label">Invoice Template</label>
-                    <select v-model="settings.invoice_template" @change="updateSettings" class="form-control">
+                    <label class="form-label">Active Invoice Template</label>
+                    <select v-model="settings.active_invoice_template" @change="updateSettings" class="form-control">
+                      <option value="default">Default</option>
                       <option value="classic">Classic</option>
                       <option value="modern">Modern</option>
                       <option value="minimal">Minimal</option>
-                      <option value="professional">Professional</option>
                     </select>
                     <p class="help-text">Default template for new invoices</p>
-                  </div>
-                  
-                  <div class="form-group">
-                    <label class="form-label">Default Payment Terms</label>
-                    <select v-model="settings.default_payment_terms" @change="updateSettings" class="form-control">
-                      <option value="due_on_receipt">Due on Receipt</option>
-                      <option value="net_7">Net 7 (7 days)</option>
-                      <option value="net_15">Net 15 (15 days)</option>
-                      <option value="net_30">Net 30 (30 days)</option>
-                      <option value="net_45">Net 45 (45 days)</option>
-                      <option value="net_60">Net 60 (60 days)</option>
-                    </select>
-                    <p class="help-text">Default payment due period for new invoices</p>
-                  </div>
-                  
-                  <div class="form-group">
-                    <label class="form-label">Tax Percentage (%)</label>
-                    <input 
-                      type="number" 
-                      v-model.number="settings.tax_percentage" 
-                      @change="updateSettings"
-                      class="form-control"
-                      min="0"
-                      max="100"
-                      step="0.5"
-                      placeholder="12"
-                    >
-                    <p class="help-text">Default tax rate applied to invoices</p>
                   </div>
                   
                   <div class="divider"></div>
@@ -629,13 +604,13 @@
                   
                   <div class="toggle-setting">
                     <div class="toggle-info">
-                      <label class="toggle-label">Send invoice via email</label>
-                      <p class="toggle-description">Automatically email invoices to clients when created</p>
+                      <label class="toggle-label">Invoice status alerts</label>
+                      <p class="toggle-description">Receive notifications when invoice status changes</p>
                     </div>
                     <label class="toggle-switch">
                       <input 
                         type="checkbox" 
-                        v-model="settings.email_each_invoice"
+                        v-model="settings.invoice_status_alerts_enabled"
                         @change="updateSettings"
                       />
                       <span class="toggle-slider"></span>
@@ -644,13 +619,13 @@
                   
                   <div class="toggle-setting">
                     <div class="toggle-info">
-                      <label class="toggle-label">Late payment reminders</label>
-                      <p class="toggle-description">Send email alerts for overdue invoices</p>
+                      <label class="toggle-label">Due date reminders</label>
+                      <p class="toggle-description">Send email alerts for upcoming due dates (Growth plan)</p>
                     </div>
                     <label class="toggle-switch">
                       <input 
                         type="checkbox" 
-                        v-model="settings.email_late_payment"
+                        v-model="settings.due_date_reminders_enabled"
                         @change="updateSettings"
                       />
                       <span class="toggle-slider"></span>
@@ -664,48 +639,22 @@
             <div v-else-if="activeSection === 'reports-settings'">
               <div class="settings-card">
                 <h2>Report Settings</h2>
-                <p class="section-description">Configure reporting preferences and formats.</p>
+                <p class="section-description">Configure reporting preferences and export options.</p>
                 
                 <div class="settings-form">
-                  <div class="form-group">
-                    <label class="form-label">Default Reporting Period</label>
-                    <select v-model="settings.default_report_period" @change="updateSettings" class="form-control">
-                      <option value="daily">Daily</option>
-                      <option value="weekly">Weekly</option>
-                      <option value="monthly">Monthly</option>
-                      <option value="quarterly">Quarterly</option>
-                      <option value="yearly">Yearly</option>
-                    </select>
-                    <p class="help-text">Default time period for reports</p>
-                  </div>
-                  
-                  <div class="form-group">
-                    <label class="form-label">Currency Display</label>
-                    <select v-model="settings.currency_display" @change="updateSettings" class="form-control">
-                      <option value="PHP">PHP - Philippine Peso (₱)</option>
-                      <option value="USD">USD - US Dollar ($)</option>
-                      <option value="EUR">EUR - Euro (€)</option>
-                      <option value="GBP">GBP - British Pound (£)</option>
-                      <option value="JPY">JPY - Japanese Yen (¥)</option>
-                      <option value="SGD">SGD - Singapore Dollar (S$)</option>
-                      <option value="AUD">AUD - Australian Dollar (A$)</option>
-                    </select>
-                    <p class="help-text">Currency format for reports and invoices</p>
-                  </div>
-                  
-                  <div class="form-group">
-                    <label class="form-label">Timezone</label>
-                    <select v-model="settings.timezone" @change="updateSettings" class="form-control">
-                      <option value="Asia/Manila">Asia/Manila (UTC+8)</option>
-                      <option value="Asia/Singapore">Asia/Singapore (UTC+8)</option>
-                      <option value="Asia/Hong_Kong">Asia/Hong Kong (UTC+8)</option>
-                      <option value="Asia/Tokyo">Asia/Tokyo (UTC+9)</option>
-                      <option value="America/New_York">America/New York (EST)</option>
-                      <option value="America/Los_Angeles">America/Los Angeles (PST)</option>
-                      <option value="Europe/London">Europe/London (GMT)</option>
-                      <option value="Australia/Sydney">Australia/Sydney (AEST)</option>
-                    </select>
-                    <p class="help-text">Timezone for report timestamps</p>
+                  <div class="toggle-setting">
+                    <div class="toggle-info">
+                      <label class="toggle-label">Enhanced reports</label>
+                      <p class="toggle-description">Access advanced reports (Growth plan feature)</p>
+                    </div>
+                    <label class="toggle-switch">
+                      <input 
+                        type="checkbox" 
+                        v-model="settings.enhanced_reports_enabled"
+                        @change="updateSettings"
+                      />
+                      <span class="toggle-slider"></span>
+                    </label>
                   </div>
                   
                   <div class="divider"></div>
@@ -721,6 +670,21 @@
                       <input 
                         type="checkbox" 
                         v-model="settings.csv_export_enabled"
+                        @change="updateSettings"
+                      />
+                      <span class="toggle-slider"></span>
+                    </label>
+                  </div>
+                  
+                  <div class="toggle-setting">
+                    <div class="toggle-info">
+                      <label class="toggle-label">Enable bulk import</label>
+                      <p class="toggle-description">Allow bulk importing data via CSV</p>
+                    </div>
+                    <label class="toggle-switch">
+                      <input 
+                        type="checkbox" 
+                        v-model="settings.bulk_import_enabled"
                         @change="updateSettings"
                       />
                       <span class="toggle-slider"></span>
@@ -1046,17 +1010,9 @@
                           <span class="toggle-slider"></span>
                         </label>
                       </div>
-                      <div class="permission-item">
+                      <div class="permission-item disabled-perm">
                         <span class="permission-name">Reports & Analytics</span>
-                        <label class="toggle-switch">
-                          <input 
-                            type="checkbox" 
-                            v-model="rolePermissions.staff.reports"
-                            :disabled="currentPlan.slug === 'basic'"
-                            @change="saveRolePermissions"
-                          />
-                          <span class="toggle-slider"></span>
-                        </label>
+                        <span class="permission-status disabled">Admin Only</span>
                       </div>
                       <div class="permission-item disabled-perm">
                         <span class="permission-name">Settings & Configuration</span>
@@ -1625,30 +1581,40 @@ export default {
       logo_preview: null
     })
     
-    // Settings data
+    // Settings data - only include columns that exist in org_settings table
     const settings = ref({
+      // Core settings (from create_org_settings_table migration)
       business_type: 'mixed',
       invoices_enabled: true,
       customer_reports_enabled: true,
       invoice_customization_enabled: true,
       default_pricing_mode: 'flex',
-      tax_rate: 0,
-      currency: 'PHP',
-      // Inventory Settings
+      // Inventory mode settings (from add_inventory_settings migration)
+      inventory_mode: 'invoice',
+      allow_stock_restoration: true,
+      require_void_approval: false,
+      void_time_limit_hours: 24,
+      stock_deduction_timing: 'final',
+      // Plan features (from add_plan_features migration)
+      editable_invoice_templates: false,
+      active_invoice_template: 'default',
+      bulk_import_enabled: false,
+      csv_export_enabled: false,
+      low_stock_alerts_enabled: true,
+      invoice_status_alerts_enabled: true,
+      due_date_reminders_enabled: false,
+      enhanced_reports_enabled: false
+    })
+    
+    // UI-only settings (not persisted to database)
+    const uiSettings = ref({
       low_stock_threshold: 10,
-      email_low_stock: false,
-      email_no_stock: false,
-      // Invoice Settings
       invoice_template: 'classic',
       default_payment_terms: 'net_30',
       tax_percentage: 12,
-      email_each_invoice: false,
-      email_late_payment: false,
-      // Report Settings
       default_report_period: 'monthly',
       currency_display: 'PHP',
-      timezone: 'Asia/Manila',
-      csv_export_enabled: true
+      timezone: 'Asia/Manila'
     })
     
     // Support form
@@ -1740,11 +1706,13 @@ export default {
           ApiService.getUser()
         ])
         
-        // Update settings
-        if (settingsResponse.data) {
+        // Update settings - handle both wrapped and unwrapped response
+        const settingsData = settingsResponse?.data || settingsResponse
+        if (settingsData) {
+          console.log('Loaded settings from API:', settingsData)
           settings.value = {
             ...settings.value,
-            ...settingsResponse.data
+            ...settingsData
           }
         }
         
@@ -1804,7 +1772,29 @@ export default {
     
     async function updateSettings() {
       try {
-        const response = await ApiService.updateSettings(settings.value)
+        // Only send fields that exist in the org_settings database table
+        const dbSettings = {
+          business_type: settings.value.business_type,
+          invoices_enabled: settings.value.invoices_enabled,
+          customer_reports_enabled: settings.value.customer_reports_enabled,
+          invoice_customization_enabled: settings.value.invoice_customization_enabled,
+          default_pricing_mode: settings.value.default_pricing_mode,
+          inventory_mode: settings.value.inventory_mode,
+          allow_stock_restoration: settings.value.allow_stock_restoration,
+          require_void_approval: settings.value.require_void_approval,
+          void_time_limit_hours: settings.value.void_time_limit_hours,
+          stock_deduction_timing: settings.value.stock_deduction_timing,
+          editable_invoice_templates: settings.value.editable_invoice_templates,
+          active_invoice_template: settings.value.active_invoice_template,
+          bulk_import_enabled: settings.value.bulk_import_enabled,
+          csv_export_enabled: settings.value.csv_export_enabled,
+          low_stock_alerts_enabled: settings.value.low_stock_alerts_enabled,
+          invoice_status_alerts_enabled: settings.value.invoice_status_alerts_enabled,
+          due_date_reminders_enabled: settings.value.due_date_reminders_enabled,
+          enhanced_reports_enabled: settings.value.enhanced_reports_enabled
+        }
+        
+        const response = await ApiService.updateSettings(dbSettings)
         console.log('Settings updated:', response)
         
         showSuccessMessage('Settings updated successfully')

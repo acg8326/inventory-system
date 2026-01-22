@@ -59,8 +59,11 @@ export const useOrganizationStore = defineStore('organization', () => {
     
     try {
       const response = await ApiService.getSettings()
-      settings.value = response
-      return { success: true, data: response }
+      // Handle both wrapped and unwrapped response
+      const settingsData = response?.data || response
+      settings.value = settingsData
+      console.log('Organization store - settings loaded:', settingsData)
+      return { success: true, data: settingsData }
     } catch (err) {
       error.value = err.response?.data?.message || err.message || 'Failed to load settings'
       return { success: false, error: error.value }
@@ -157,6 +160,7 @@ export const useOrganizationStore = defineStore('organization', () => {
     
     try {
       const response = await ApiService.getCurrentPlan()
+      console.log('loadPlanData response:', response)
       if (response.success && response.data) {
         currentPlan.value = {
           slug: response.data.plan.slug,
@@ -165,6 +169,7 @@ export const useOrganizationStore = defineStore('organization', () => {
           features: response.data.plan.advanced_features || {},
           limits: { users: response.data.plan.display?.limits?.users || 1 }
         }
+        console.log('currentPlan updated to:', currentPlan.value.slug)
         
         if (response.data.usage) {
           planUsage.value = response.data.usage
