@@ -473,7 +473,14 @@ const loadInvoice = async () => {
     
     if (response) {
       invoice.value = response
-      await loadInvoiceLines()
+      // Load invoice lines from the response if available
+      if (response.lines && Array.isArray(response.lines)) {
+        invoiceLines.value = response.lines
+        console.log('Loaded invoice lines from response:', invoiceLines.value)
+      } else {
+        invoiceLines.value = []
+        console.log('No invoice lines in response')
+      }
     } else {
       throw new Error('Invoice not found')
     }
@@ -488,42 +495,6 @@ const loadInvoice = async () => {
     }
   } finally {
     isLoading.value = false
-  }
-}
-
-const loadInvoiceLines = async () => {
-  try {
-    console.log('Loading invoice lines. Products available:', products.value.length)
-    console.log('Products:', products.value.map(p => ({ id: p.id, name: p.name })))
-    
-    // For now, since InvoiceLineController is not implemented,
-    // create mock lines based on the invoice data
-    if (invoice.value && products.value.length > 0) {
-      // Use the first available product for mock data
-      const firstProduct = products.value[0]
-      console.log('Using first product:', firstProduct)
-      
-      invoiceLines.value = [
-        {
-          id: 1,
-          invoice_id: invoice.value.id,
-          product_id: firstProduct.id,
-          qty: 1,
-          catalog_price: firstProduct.catalog_price || 100,
-          final_price: firstProduct.catalog_price || 100,
-          line_discount_type: 'percent',
-          line_discount_value: 0,
-          tax_rate: 0
-        }
-      ]
-      console.log('Created invoice lines:', invoiceLines.value)
-    } else {
-      console.log('No invoice or products available for mock data')
-      invoiceLines.value = []
-    }
-  } catch (err) {
-    console.error('Error loading invoice lines:', err)
-    invoiceLines.value = []
   }
 }
 
@@ -659,22 +630,29 @@ const saveChanges = async () => {
       }))
     }
     
-    const response = await ApiService.put(`/invoices/${invoiceId.value}`, updateData)
+    const response = await ApiService.updateInvoice(invoiceId.value, updateData)
     
-    if (response.data.success) {
+    // API now returns the updated invoice with lines directly
+    if (response && response.id) {
       successMessage.value = 'Invoice updated successfully!'
-      await loadInvoice() // Reload invoice data
+      
+      // Update local state with the response
+      invoice.value = response
+      if (response.lines && Array.isArray(response.lines)) {
+        invoiceLines.value = response.lines
+      }
+      
       isEditMode.value = false
       
       setTimeout(() => {
         successMessage.value = ''
       }, 3000)
     } else {
-      throw new Error(response.data.message || 'Failed to update invoice')
+      throw new Error(response?.error || response?.message || 'Failed to update invoice')
     }
   } catch (err) {
     console.error('Error updating invoice:', err)
-    errorMessage.value = err.response?.data?.message || err.message || 'Failed to update invoice'
+    errorMessage.value = err.response?.data?.message || err.response?.data?.error || err.message || 'Failed to update invoice'
   } finally {
     isSubmitting.value = false
   }
@@ -717,19 +695,20 @@ const deleteInvoice = async () => {
   }
   
   try {
-    const response = await ApiService.delete(`/invoices/${invoiceId.value}`)
+    const response = await ApiService.deleteInvoice(invoiceId.value)
     
-    if (response.data.success) {
+    // API returns { success: true, id: ..., deleted: true }
+    if (response && (response.success || response.deleted)) {
       successMessage.value = 'Invoice deleted successfully!'
       setTimeout(() => {
         router.push('/invoices')
       }, 2000)
     } else {
-      throw new Error(response.data.message || 'Failed to delete invoice')
+      throw new Error(response?.error || response?.message || 'Failed to delete invoice')
     }
   } catch (err) {
     console.error('Error deleting invoice:', err)
-    errorMessage.value = err.response?.data?.message || err.message || 'Failed to delete invoice'
+    errorMessage.value = err.response?.data?.message || err.response?.data?.error || err.message || 'Failed to delete invoice'
   }
 }
 

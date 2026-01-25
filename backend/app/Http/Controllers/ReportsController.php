@@ -147,7 +147,7 @@ class ReportsController extends Controller
         
         // Query current inventory levels for this organization
         $inventoryData = DB::table('inventory')
-            ->select('id', 'name', 'qty_on_hand', 'reorder_level')
+            ->select('id', 'name', 'qty_on_hand', 'reorder_level', 'catalog_price')
             ->where('org_id', $orgId)
             ->orderBy('name') // Alphabetical order for easy browsing
             ->get();
@@ -174,14 +174,14 @@ class ReportsController extends Controller
         // Get top products by quantity sold and revenue
         $topProducts = DB::table('invoice_lines')
             ->join('invoices', 'invoice_lines.invoice_id', '=', 'invoices.id')
-            ->join('inventory', 'invoice_lines.inventory_id', '=', 'inventory.id')
+            ->join('inventory', 'invoice_lines.product_id', '=', 'inventory.id')
             ->select(
                 'inventory.id as product_id',
                 'inventory.name as product_name',
                 'inventory.sku',
                 'inventory.category',
                 DB::raw('SUM(invoice_lines.qty) as total_sold'),
-                DB::raw('SUM(invoice_lines.line_total) as total_revenue'),
+                DB::raw('SUM(invoice_lines.qty * invoice_lines.final_price) as total_revenue'),
                 DB::raw('AVG(invoice_lines.final_price) as avg_price'),
                 DB::raw('COUNT(DISTINCT invoices.id) as order_count')
             )

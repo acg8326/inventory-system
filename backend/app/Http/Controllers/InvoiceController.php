@@ -242,6 +242,9 @@ class InvoiceController extends Controller
      * and becomes part of the official accounting records. This action
      * represents the business decision to make the invoice official.
      * 
+     * When finalized, inventory quantities are deducted for each line item.
+     * 
+     * @param Request $request HTTP request
      * @param int $id Invoice ID to finalize
      * @return JsonResponse Confirmation of finalization with new status
      * 
@@ -252,27 +255,106 @@ class InvoiceController extends Controller
      *   "finalized_at": "2025-10-23T15:45:00Z"
      * }
      */
-    public function finalize(int $id): JsonResponse
+    public function finalize(Request $request, int $id): JsonResponse
     {
-        // Update invoice status to final
-        $updated = DB::table('invoices')
-            ->where('id', $id)
-            ->update([
-                'status' => 'final',
-                'updated_at' => now()
-            ]);
+        $orgId = $request->attributes->get('org_id');
+        $userId = $request->user()->id;
         
-        if ($updated === 0) {
-            return response()->json([
-                'error' => 'Invoice not found or already finalized'
-            ], 404);
+        // Get the invoice
+        $invoice = DB::table('invoices')
+            ->where('id', $id)
+            ->where('org_id', $orgId)
+            ->first();
+        
+        if (!$invoice) {
+            return response()->json(['error' => 'Invoice not found'], 404);
         }
         
-        return response()->json([
-            'id' => $id,
-            'status' => 'final',
-            'finalized_at' => now()->toISOString()
-        ]);
+        if ($invoice->status !== 'draft') {
+            return response()->json(['error' => 'Only draft invoices can be finalized'], 422);
+        }
+        
+        // Get invoice lines
+        $lines = DB::table('invoice_lines')
+            ->where('invoice_id', $id)
+            ->get();
+        
+        if ($lines->isEmpty()) {
+            return response()->json(['error' => 'Invoice has no line items'], 422);
+        }
+        
+        DB::beginTransaction();
+        
+        try {
+            // Deduct inventory for each line item
+            foreach ($lines as $line) {
+                // Get current inventory
+                $inventory = DB::table('inventory')
+                    ->where('id', $line->product_id)
+                    ->where('org_id', $orgId)
+                    ->first();
+                
+                if (!$inventory) {
+                    throw new \Exception("Product ID {$line->product_id} not found in inventory");
+                }
+                
+                $qtyBefore = $inventory->qty_on_hand;
+                $qtyChanged = -$line->qty; // Negative for deduction
+                $qtyAfter = $qtyBefore + $qtyChanged;
+                
+                // Update inventory quantity
+                DB::table('inventory')
+                    ->where('id', $line->product_id)
+                    ->update([
+                        'qty_on_hand' => $qtyAfter,
+                        'updated_at' => now()
+                    ]);
+                
+                // Record inventory movement
+                DB::table('inventory_movements')->insert([
+                    'org_id' => $orgId,
+                    'inventory_id' => $line->product_id,
+                    'user_id' => $userId,
+                    'reference_type' => 'invoice',
+                    'reference_id' => $id,
+                    'quantity_before' => $qtyBefore,
+                    'quantity_changed' => $qtyChanged,
+                    'quantity_after' => $qtyAfter,
+                    'reason' => "Invoice #{$invoice->invoice_number} finalized - sold {$line->qty} units",
+                    'metadata' => json_encode([
+                        'invoice_id' => $id,
+                        'invoice_number' => $invoice->invoice_number,
+                        'line_id' => $line->id,
+                        'unit_price' => $line->final_price
+                    ]),
+                    'created_at' => now(),
+                    'updated_at' => now()
+                ]);
+            }
+            
+            // Update invoice status to final
+            DB::table('invoices')
+                ->where('id', $id)
+                ->update([
+                    'status' => 'final',
+                    'updated_at' => now()
+                ]);
+            
+            DB::commit();
+            
+            return response()->json([
+                'id' => $id,
+                'status' => 'final',
+                'finalized_at' => now()->toISOString(),
+                'inventory_updated' => true
+            ]);
+            
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'error' => 'Failed to finalize invoice: ' . $e->getMessage()
+            ], 500);
+        }
     }
 
     /**
@@ -326,10 +408,10 @@ class InvoiceController extends Controller
     }
 
     /**
-     * Display the specified invoice
+     * Display the specified invoice with line items
      * 
      * @param int $id Invoice ID
-     * @return JsonResponse Invoice details
+     * @return JsonResponse Invoice details with lines
      */
     public function show(int $id): JsonResponse
     {
@@ -344,7 +426,25 @@ class InvoiceController extends Controller
             return response()->json(['error' => 'Invoice not found'], 404);
         }
         
-        return response()->json($invoice);
+        // Get invoice lines with product information
+        $lines = DB::table('invoice_lines')
+            ->where('invoice_id', $id)
+            ->get();
+        
+        // Calculate effective status (overdue if final, unpaid, and past due date)
+        if ($invoice->status === 'final' && 
+            $invoice->due_date && 
+            now()->startOfDay()->gt($invoice->due_date)) {
+            $invoice->effective_status = 'overdue';
+        } else {
+            $invoice->effective_status = $invoice->status;
+        }
+        
+        // Return invoice with lines
+        $invoiceData = (array) $invoice;
+        $invoiceData['lines'] = $lines;
+        
+        return response()->json($invoiceData);
     }
 
     /**
@@ -354,25 +454,90 @@ class InvoiceController extends Controller
      * @param int $id Invoice ID
      * @return JsonResponse Updated invoice confirmation
      */
-    public function update(Request $request, int $id): JsonResponse
+    public function update(Request $request, int $id, InvoiceCalcService $calc): JsonResponse
     {
         $orgId = $request->attributes->get('org_id');
+        $orgSettings = $request->attributes->get('org_settings');
         
-        // Basic update validation
-        $data = $request->validate([
-            'status' => 'sometimes|in:draft,final,cancelled',
-        ]);
-        
-        $updated = DB::table('invoices')
+        // Get the existing invoice
+        $invoice = DB::table('invoices')
             ->where('id', $id)
             ->where('org_id', $orgId)
-            ->update(array_merge($data, ['updated_at' => now()]));
+            ->first();
         
-        if ($updated === 0) {
+        if (!$invoice) {
             return response()->json(['error' => 'Invoice not found'], 404);
         }
         
-        return response()->json(['id' => $id, 'updated' => true]);
+        // Only draft invoices can be edited
+        if ($invoice->status !== 'draft') {
+            return response()->json(['error' => 'Only draft invoices can be edited'], 422);
+        }
+        
+        // Validate input - support both simple status updates and full line item updates
+        $data = $request->validate([
+            'status' => 'sometimes|in:draft,final,cancelled',
+            'lines' => 'sometimes|array|min:1',
+            'lines.*.product_id' => 'required_with:lines|integer|exists:inventory,id',
+            'lines.*.qty' => 'required_with:lines|integer|min:1',
+            'lines.*.catalog_price' => 'required_with:lines|numeric|min:0',
+            'lines.*.final_price' => 'required_with:lines|numeric|min:0',
+            'lines.*.line_discount_type' => 'nullable|in:amount,percent',
+            'lines.*.line_discount_value' => 'nullable|numeric|min:0',
+            'lines.*.tax_rate' => 'nullable|numeric|min:0|max:100',
+        ]);
+        
+        // If lines are provided, update them and recalculate totals
+        if (isset($data['lines'])) {
+            // Calculate new totals
+            $totals = $calc->compute($data['lines'], [
+                'mode' => $orgSettings->default_pricing_mode ?? 'flex',
+                'invoice_discount' => ['type' => 'amount', 'value' => 0],
+            ]);
+            
+            // Delete existing lines
+            DB::table('invoice_lines')
+                ->where('invoice_id', $id)
+                ->delete();
+            
+            // Insert new lines
+            foreach ($data['lines'] as $line) {
+                DB::table('invoice_lines')->insert([
+                    'invoice_id' => $id,
+                    'product_id' => $line['product_id'],
+                    'qty' => $line['qty'],
+                    'catalog_price' => $line['catalog_price'],
+                    'final_price' => $line['final_price'],
+                    'line_discount_type' => $line['line_discount_type'] ?? 'amount',
+                    'line_discount_value' => $line['line_discount_value'] ?? 0,
+                    'tax_rate' => $line['tax_rate'] ?? 0,
+                    'created_at' => now(),
+                    'updated_at' => now()
+                ]);
+            }
+            
+            // Update invoice totals
+            DB::table('invoices')
+                ->where('id', $id)
+                ->update([
+                    'subtotal' => $totals['subtotal'],
+                    'discount_total' => $totals['discount_total'],
+                    'tax_total' => $totals['tax_total'],
+                    'grand_total' => $totals['grand_total'],
+                    'has_manual_pricing' => $totals['has_manual_pricing'],
+                    'updated_at' => now()
+                ]);
+        }
+        
+        // If status update only
+        if (isset($data['status']) && !isset($data['lines'])) {
+            DB::table('invoices')
+                ->where('id', $id)
+                ->update(['status' => $data['status'], 'updated_at' => now()]);
+        }
+        
+        // Return updated invoice with lines
+        return $this->show($id);
     }
 
     /**

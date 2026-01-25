@@ -435,37 +435,49 @@ class CsvImportService
                     // Get prices
                     $qty = max(1, (int)($lineData['qty'] ?? 1));
                     $catalogPrice = (float)$product->catalog_price;
+                    
+                    // unit_price from CSV is the selling price (before line discounts)
+                    // This may be different from catalog_price if manual pricing is used
                     $unitPrice = $lineData['unit_price'] ?? $catalogPrice;
                     $finalPrice = (float)$unitPrice;
                     
-                    // Check for manual pricing
+                    // Check for manual pricing (if final_price differs from catalog)
                     if (abs($finalPrice - $catalogPrice) > 0.01) {
                         $hasManualPricing = true;
                     }
                     
-                    // Calculate discount
+                    // Get discount percentage (stored in line_discount_value)
+                    // The discount will be applied during calculation, NOT to final_price
                     $discountPercent = (float)($lineData['discount_percent'] ?? 0);
-                    $discountType = $discountPercent > 0 ? 'percent' : 'amount'; // Default to 'amount' (DB doesn't allow null)
+                    $discountType = $discountPercent > 0 ? 'percent' : 'amount';
                     $discountValue = $discountPercent > 0 ? $discountPercent : 0;
                     
-                    // Apply discount to final price
-                    if ($discountPercent > 0) {
-                        $finalPrice = $finalPrice * (1 - $discountPercent / 100);
-                    }
-                    
-                    // Calculate tax
+                    // Calculate tax rate
                     $taxRate = (float)($lineData['tax_rate'] ?? 0);
-                    $lineSubtotal = $qty * $finalPrice;
-                    $lineTax = $lineSubtotal * ($taxRate / 100);
-                    $lineDiscount = $qty * ($unitPrice - $finalPrice);
+                    
+                    // Calculate line totals for invoice summary
+                    // Line subtotal is qty * final_price (before discount)
+                    $lineSubtotalBeforeDiscount = $qty * $finalPrice;
+                    
+                    // Apply line discount to get discounted subtotal
+                    $lineDiscountAmount = 0;
+                    if ($discountPercent > 0) {
+                        $lineDiscountAmount = $lineSubtotalBeforeDiscount * ($discountPercent / 100);
+                    }
+                    $lineSubtotalAfterDiscount = $lineSubtotalBeforeDiscount - $lineDiscountAmount;
+                    
+                    // Calculate tax on the discounted amount
+                    $lineTax = $lineSubtotalAfterDiscount * ($taxRate / 100);
                     
                     // Insert line item
+                    // IMPORTANT: Store final_price as the unit price BEFORE line discount
+                    // The line_discount_value is stored separately and will be applied during display/calculation
                     DB::table('invoice_lines')->insert([
                         'invoice_id' => $invoiceId,
                         'product_id' => $product->id,
                         'qty' => $qty,
                         'catalog_price' => $catalogPrice,
-                        'final_price' => $finalPrice,
+                        'final_price' => $finalPrice, // Unit price before line discount
                         'line_discount_type' => $discountType,
                         'line_discount_value' => $discountValue,
                         'tax_rate' => $taxRate,
@@ -473,14 +485,16 @@ class CsvImportService
                         'updated_at' => now(),
                     ]);
                     
-                    $subtotal += $lineSubtotal;
+                    // Accumulate totals
+                    $subtotal += $lineSubtotalBeforeDiscount;
                     $taxTotal += $lineTax;
-                    $discountTotal += $lineDiscount;
+                    $discountTotal += $lineDiscountAmount;
                     $linesImported++;
                 }
                 
                 // 7. Update invoice totals
-                $grandTotal = $subtotal + $taxTotal;
+                // grand_total = subtotal - discount_total + tax_total
+                $grandTotal = $subtotal - $discountTotal + $taxTotal;
                 
                 DB::table('invoices')
                     ->where('id', $invoiceId)

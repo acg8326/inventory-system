@@ -6,8 +6,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use App\Models\User;
+use App\Mail\PasswordResetMail;
+use Carbon\Carbon;
 
 class AuthController extends Controller
 {
@@ -150,44 +154,136 @@ class AuthController extends Controller
         ]);
     }
 
-    // Forgot password (for now, just return success - in production you'd send email)
+    // Forgot password - sends reset email
     public function forgotPassword(Request $request)
     {
         $request->validate([
-            'email' => 'required|email|exists:users,email',
+            'email' => 'required|email',
         ]);
 
-        // In production, you would:
-        // 1. Generate a password reset token
-        // 2. Store it in password_resets table
-        // 3. Send email with reset link
+        // Check if user exists
+        $user = User::where('email', $request->email)->first();
         
-        // For now, just return success
+        if (!$user) {
+            // Return success even if user doesn't exist (security best practice)
+            // This prevents email enumeration attacks
+            return response()->json([
+                'success' => true,
+                'message' => 'If an account with that email exists, we have sent a password reset link.'
+            ]);
+        }
+
+        // Delete any existing password reset tokens for this email
+        DB::table('password_resets')->where('email', $request->email)->delete();
+
+        // Generate a new token
+        $token = Str::random(64);
+
+        // Store the token in password_resets table
+        DB::table('password_resets')->insert([
+            'email' => $request->email,
+            'token' => Hash::make($token),
+            'created_at' => Carbon::now()
+        ]);
+
+        // Build the reset URL (frontend URL)
+        $frontendUrl = env('FRONTEND_URL', 'http://localhost:5173');
+        $resetUrl = $frontendUrl . '/reset-password?token=' . $token . '&email=' . urlencode($request->email);
+
+        // Send the reset email
+        try {
+            Mail::to($request->email)->send(new PasswordResetMail(
+                $resetUrl,
+                $user->name,
+                60 // Token expires in 60 minutes
+            ));
+
+            \Log::info('Password reset email sent', ['email' => $request->email]);
+        } catch (\Exception $e) {
+            \Log::error('Failed to send password reset email', [
+                'email' => $request->email,
+                'error' => $e->getMessage()
+            ]);
+            
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to send reset email. Please try again later.'
+            ], 500);
+        }
+
         return response()->json([
             'success' => true,
-            'message' => 'Password reset email sent successfully'
+            'message' => 'If an account with that email exists, we have sent a password reset link.'
         ]);
     }
 
-    // Reset password (for now, just return success - in production you'd validate token)
+    // Reset password - validates token and updates password
     public function resetPassword(Request $request)
     {
         $request->validate([
-            'email' => 'required|email|exists:users,email',
+            'email' => 'required|email',
             'password' => 'required|string|min:8|confirmed',
             'token' => 'required|string',
         ]);
 
-        // In production, you would:
-        // 1. Validate the reset token
-        // 2. Check if it's not expired
-        // 3. Update the user's password
-        // 4. Delete the reset token
-        
-        // For now, just return success
+        // Find the password reset record
+        $passwordReset = DB::table('password_resets')
+            ->where('email', $request->email)
+            ->first();
+
+        if (!$passwordReset) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid or expired password reset link.'
+            ], 400);
+        }
+
+        // Check if token matches
+        if (!Hash::check($request->token, $passwordReset->token)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid or expired password reset link.'
+            ], 400);
+        }
+
+        // Check if token is expired (60 minutes)
+        $tokenCreatedAt = Carbon::parse($passwordReset->created_at);
+        if ($tokenCreatedAt->addMinutes(60)->isPast()) {
+            // Delete expired token
+            DB::table('password_resets')->where('email', $request->email)->delete();
+            
+            return response()->json([
+                'success' => false,
+                'message' => 'Password reset link has expired. Please request a new one.'
+            ], 400);
+        }
+
+        // Find the user
+        $user = User::where('email', $request->email)->first();
+
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'User not found.'
+            ], 404);
+        }
+
+        // Update the password
+        $user->update([
+            'password' => Hash::make($request->password)
+        ]);
+
+        // Delete the used token
+        DB::table('password_resets')->where('email', $request->email)->delete();
+
+        // Revoke all existing tokens for security
+        $user->tokens()->delete();
+
+        \Log::info('Password reset successful', ['email' => $request->email]);
+
         return response()->json([
             'success' => true,
-            'message' => 'Password reset successfully'
+            'message' => 'Password has been reset successfully. You can now log in with your new password.'
         ]);
     }
 

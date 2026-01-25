@@ -63,36 +63,79 @@
           <div class="chart-container">
             <h3>Sales Overview</h3>
             <div class="chart-placeholder" ref="salesChart">
-              <svg viewBox="0 0 600 220" class="sales-chart">
-                <rect x="0" y="0" width="600" height="220" fill="#fff" stroke="#eef2f7"/>
+              <svg viewBox="0 0 600 260" class="sales-chart">
+                <!-- Background -->
+                <rect x="0" y="0" width="600" height="260" fill="#fafbfc" rx="8"/>
+                
+                <!-- Grid Lines (Horizontal) -->
+                <line v-for="i in 5" :key="'hgrid-'+i" 
+                  x1="50" :y1="40 + (i-1) * 40" 
+                  x2="560" :y2="40 + (i-1) * 40" 
+                  stroke="#e5e7eb" stroke-dasharray="4,4"/>
+                
+                <!-- Y-Axis Labels -->
+                <text v-for="(label, i) in salesYAxisLabels" :key="'ylabel-'+i"
+                  x="45" :y="44 + i * 40"
+                  text-anchor="end" font-size="11" fill="#6b7280"
+                >{{ label }}</text>
+                
+                <!-- X-Axis Labels -->
+                <text v-for="(label, i) in salesXAxisLabels" :key="'xlabel-'+i"
+                  :x="label.x" y="235"
+                  text-anchor="middle" font-size="10" fill="#6b7280"
+                >{{ label.text }}</text>
+                
+                <!-- Gradient Fill for Daily Sales Area -->
+                <defs>
+                  <linearGradient id="salesGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#1e3a8a" stop-opacity="0.3"/>
+                    <stop offset="100%" stop-color="#1e3a8a" stop-opacity="0.05"/>
+                  </linearGradient>
+                </defs>
+                
+                <!-- Area Fill -->
+                <polygon 
+                  v-if="salesAreaPoints"
+                  :points="salesAreaPoints"
+                  fill="url(#salesGradient)"
+                />
+                
                 <!-- Daily Sales Line -->
                 <polyline 
                   fill="none" 
                   stroke="#1e3a8a" 
                   stroke-width="3"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
                   :points="salesChartPoints.daily"
                 />
-                <!-- Monthly Sales Line -->
-                <polyline 
-                  fill="none" 
-                  stroke="#ef4444" 
-                  stroke-width="3"
-                  :points="salesChartPoints.monthly"
-                />
-                <!-- Data Points -->
-                <circle 
-                  v-for="(point, index) in salesDataPoints" 
-                  :key="index"
-                  :cx="point.x" 
-                  :cy="point.y" 
-                  r="4" 
-                  fill="#1e3a8a"
-                />
+                
+                <!-- Data Points with Hover -->
+                <g v-for="(point, index) in salesDataPoints" :key="'point-'+index">
+                  <circle 
+                    :cx="point.x" 
+                    :cy="point.y" 
+                    r="6" 
+                    fill="#1e3a8a"
+                    stroke="#fff"
+                    stroke-width="2"
+                    class="data-point"
+                  />
+                  <!-- Tooltip on hover -->
+                  <title>{{ point.date }}: {{ formatCurrency(point.value) }}</title>
+                </g>
+                
+                <!-- Chart Title -->
+                <text x="300" y="20" text-anchor="middle" font-size="12" font-weight="600" fill="#374151">
+                  Daily Sales Trend ({{ dateRange }} days)
+                </text>
               </svg>
             </div>
             <div class="chart-legend">
-              <span class="legend-item daily">Daily Sales</span>
-              <span class="legend-item monthly">Monthly Sales</span>
+              <span class="legend-item daily"><span class="legend-dot daily-dot"></span> Daily Sales</span>
+              <span class="chart-summary" v-if="salesDataPoints.length > 0">
+                Peak: {{ formatCurrency(Math.max(...salesDataPoints.map(p => p.value))) }}
+              </span>
             </div>
           </div>
         </div>
@@ -141,35 +184,76 @@
           <div class="chart-container">
             <h3>Stock Levels</h3>
             <div class="bar-chart-container">
-              <svg viewBox="0 0 600 200" class="inventory-chart">
-                <rect x="0" y="0" width="600" height="200" fill="#fff" stroke="#eef2f7"/>
-                <!-- Inventory Bars -->
-                <rect 
-                  v-for="(bar, index) in inventoryBars" 
-                  :key="index"
-                  :x="bar.x" 
-                  :y="bar.y" 
-                  :width="bar.width" 
-                  :height="bar.height" 
-                  :fill="bar.fill"
-                />
-                <!-- Labels -->
+              <svg viewBox="0 0 600 240" class="inventory-chart">
+                <!-- Background -->
+                <rect x="0" y="0" width="600" height="240" fill="#fafbfc" rx="8"/>
+                
+                <!-- Grid Lines (Horizontal) -->
+                <line v-for="i in 4" :key="'invgrid-'+i" 
+                  x1="60" :y1="30 + (i-1) * 45" 
+                  x2="580" :y2="30 + (i-1) * 45" 
+                  stroke="#e5e7eb" stroke-dasharray="4,4"/>
+                
+                <!-- Y-Axis Labels -->
+                <text v-for="(label, i) in inventoryYAxisLabels" :key="'invylabel-'+i"
+                  x="55" :y="34 + i * 45"
+                  text-anchor="end" font-size="11" fill="#6b7280"
+                >{{ label }}</text>
+                
+                <!-- Inventory Bars with rounded tops -->
+                <g v-for="(bar, index) in inventoryBars" :key="'bar-'+index">
+                  <rect 
+                    :x="bar.x" 
+                    :y="bar.y" 
+                    :width="bar.width" 
+                    :height="bar.height" 
+                    :fill="bar.fill"
+                    rx="4"
+                    class="inventory-bar"
+                  />
+                  <!-- Value label on top of bar -->
+                  <text 
+                    :x="bar.x + bar.width/2"
+                    :y="bar.y - 8"
+                    text-anchor="middle"
+                    font-size="11"
+                    font-weight="600"
+                    :fill="bar.fill"
+                  >{{ bar.qty }}</text>
+                  <!-- Reorder level indicator -->
+                  <line 
+                    v-if="bar.reorderY"
+                    :x1="bar.x" :y1="bar.reorderY" 
+                    :x2="bar.x + bar.width" :y2="bar.reorderY"
+                    stroke="#f59e0b" stroke-width="2" stroke-dasharray="3,3"
+                  />
+                  <title>{{ bar.name }}: {{ bar.qty }} units (Reorder at {{ bar.reorderLevel }})</title>
+                </g>
+                
+                <!-- Product Labels -->
                 <text 
                   v-for="(label, index) in inventoryLabels"
-                  :key="index"
+                  :key="'invlabel-'+index"
                   :x="label.x"
                   :y="label.y"
                   text-anchor="middle"
-                  font-size="12"
-                  fill="#666"
+                  font-size="10"
+                  fill="#374151"
+                  font-weight="500"
                 >
                   {{ label.text }}
+                </text>
+                
+                <!-- Chart Title -->
+                <text x="300" y="18" text-anchor="middle" font-size="12" font-weight="600" fill="#374151">
+                  Current Stock Levels
                 </text>
               </svg>
             </div>
             <div class="chart-legend">
-              <span class="legend-item low-stock">Low Stock</span>
-              <span class="legend-item normal-stock">Normal Stock</span>
+              <span class="legend-item low-stock"><span class="legend-dot low-dot"></span> Low Stock (Below Reorder)</span>
+              <span class="legend-item normal-stock"><span class="legend-dot normal-dot"></span> Normal Stock</span>
+              <span class="legend-item reorder-line"><span class="legend-line"></span> Reorder Level</span>
             </div>
           </div>
         </div>
@@ -232,7 +316,7 @@
                       <span class="rank-badge" :class="getRankClass(index)">{{ index + 1 }}</span>
                     </td>
                     <td>{{ product.product_name }}</td>
-                    <td>{{ product.total_qty_sold }}</td>
+                    <td>{{ product.total_sold }}</td>
                     <td>{{ formatCurrency(product.total_revenue) }}</td>
                   </tr>
                 </tbody>
@@ -279,8 +363,8 @@
                       <small class="text-muted">{{ customer.email }}</small>
                     </td>
                     <td>
-                      <span class="segment-badge" :class="'segment-' + customer.segment">
-                        {{ formatSegment(customer.segment) }}
+                      <span class="segment-badge" :class="'segment-' + (customer.segment || customer.customer_segment)">
+                        {{ formatSegment(customer.segment || customer.customer_segment) }}
                       </span>
                     </td>
                     <td>{{ customer.total_orders }}</td>
@@ -400,8 +484,12 @@ export default {
     // Chart data
     const salesChartPoints = ref({ daily: '', monthly: '' })
     const salesDataPoints = ref([])
+    const salesAreaPoints = ref('')
+    const salesYAxisLabels = ref([])
+    const salesXAxisLabels = ref([])
     const inventoryBars = ref([])
     const inventoryLabels = ref([])
+    const inventoryYAxisLabels = ref([])
     
     // Plan-based access
     const reportsWithAccess = computed(() => {
@@ -453,7 +541,7 @@ export default {
       }
       
       const growth = ((current - previous) / previous) * 100
-      const result = growth >= 0 ? `+{growth.toFixed(1)}` : growth.toFixed(1)
+      const result = growth >= 0 ? `+${growth.toFixed(1)}` : growth.toFixed(1)
       
       console.log('Calculated growth:', result)
       return result
@@ -773,44 +861,79 @@ export default {
     
     function generateSalesChartData() {
       const chartWidth = 600
-      const chartHeight = 220
+      const chartHeight = 260
       const padding = 50
+      const chartAreaHeight = chartHeight - 80 // Leave room for title and x-axis
       
       if (salesSummary.value.length === 0) {
         salesChartPoints.value = { daily: '', monthly: '' }
         salesDataPoints.value = []
+        salesAreaPoints.value = ''
+        salesYAxisLabels.value = []
+        salesXAxisLabels.value = []
         return
       }
       
       const maxValue = Math.max(...salesSummary.value.map(d => d.total))
       const stepX = (chartWidth - (padding * 2)) / Math.max(salesSummary.value.length - 1, 1)
       
+      // Generate Y-axis labels (5 labels)
+      salesYAxisLabels.value = []
+      for (let i = 0; i < 5; i++) {
+        const value = maxValue - (maxValue / 4) * i
+        salesYAxisLabels.value.push(formatShortCurrency(value))
+      }
+      
+      // Generate X-axis labels (show every nth date)
+      const labelInterval = Math.max(1, Math.floor(salesSummary.value.length / 6))
+      salesXAxisLabels.value = salesSummary.value
+        .filter((_, i) => i % labelInterval === 0 || i === salesSummary.value.length - 1)
+        .map((day, idx, arr) => {
+          const originalIndex = salesSummary.value.indexOf(day)
+          return {
+            x: padding + (originalIndex * stepX),
+            text: formatShortDate(day.date)
+          }
+        })
+      
       // Generate daily sales line points
       const dailyPoints = salesSummary.value.map((day, index) => {
         const x = padding + (index * stepX)
-        const y = chartHeight - padding - ((day.total / maxValue) * (chartHeight - (padding * 2)))
-        return `${x},${y}`
-      }).join(' ')
-      
-      // Generate monthly aggregation for second line (simplified)
-      const monthlyPoints = salesSummary.value.map((day, index) => {
-        const x = padding + (index * stepX)
-        const y = chartHeight - padding - ((day.total * 0.8 / maxValue) * (chartHeight - (padding * 2))) // Slightly lower
+        const y = 40 + ((1 - day.total / maxValue) * (chartAreaHeight - 20))
         return `${x},${y}`
       }).join(' ')
       
       salesChartPoints.value = {
         daily: dailyPoints,
-        monthly: monthlyPoints
+        monthly: ''
       }
+      
+      // Generate area fill points (line + bottom edge)
+      const firstX = padding
+      const lastX = padding + ((salesSummary.value.length - 1) * stepX)
+      const bottomY = 40 + chartAreaHeight - 20
+      salesAreaPoints.value = `${firstX},${bottomY} ${dailyPoints} ${lastX},${bottomY}`
       
       // Generate data points for interaction
       salesDataPoints.value = salesSummary.value.map((day, index) => ({
         x: padding + (index * stepX),
-        y: chartHeight - padding - ((day.total / maxValue) * (chartHeight - (padding * 2))),
+        y: 40 + ((1 - day.total / maxValue) * (chartAreaHeight - 20)),
         value: day.total,
         date: day.date
       }))
+    }
+    
+    // Helper to format currency in short form (e.g., ₱10K, ₱1.2M)
+    function formatShortCurrency(value) {
+      if (value >= 1000000) return `₱${(value / 1000000).toFixed(1)}M`
+      if (value >= 1000) return `₱${(value / 1000).toFixed(0)}K`
+      return `₱${value.toFixed(0)}`
+    }
+    
+    // Helper to format date in short form
+    function formatShortDate(dateStr) {
+      const date = new Date(dateStr)
+      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
     }
     
     function generateInventoryChartData() {
@@ -822,38 +945,61 @@ export default {
         console.log('No inventory data, setting empty bars')
         inventoryBars.value = []
         inventoryLabels.value = []
+        inventoryYAxisLabels.value = []
         return
       }
       
       const chartWidth = 600
-      const chartHeight = 200
-      const padding = 60
-      const barWidth = 40
-      const maxItems = 6 // Limit to 6 items for visibility
+      const chartHeight = 240
+      const paddingLeft = 60
+      const paddingRight = 20
+      const paddingTop = 30
+      const paddingBottom = 50
+      const barWidth = 45
+      const maxItems = 8 // Show up to 8 items
       
       const items = inventoryStatus.value.slice(0, maxItems)
-      const maxQty = Math.max(...items.map(item => item.qty_on_hand))
-      const stepX = (chartWidth - (padding * 2)) / maxItems
+      const maxQty = Math.max(...items.map(item => item.qty_on_hand), 1)
+      const chartAreaHeight = chartHeight - paddingTop - paddingBottom
+      const stepX = (chartWidth - paddingLeft - paddingRight) / maxItems
+      
+      // Generate Y-axis labels (4 labels)
+      inventoryYAxisLabels.value = []
+      for (let i = 0; i < 4; i++) {
+        const value = Math.round(maxQty - (maxQty / 3) * i)
+        inventoryYAxisLabels.value.push(value.toString())
+      }
       
       inventoryBars.value = items.map((item, index) => {
-        const x = padding + (index * stepX) + (stepX - barWidth) / 2
-        const height = (item.qty_on_hand / maxQty) * (chartHeight - (padding * 2))
-        const y = chartHeight - padding - height
-        const fill = item.qty_on_hand <= (item.reorder_level || 10) ? '#ef6a5c' : '#1f2a44'
+        const x = paddingLeft + (index * stepX) + (stepX - barWidth) / 2
+        const height = Math.max(5, (item.qty_on_hand / maxQty) * chartAreaHeight)
+        const y = paddingTop + chartAreaHeight - height
+        const isLowStock = item.qty_on_hand <= (item.reorder_level || 10)
+        const fill = isLowStock ? '#ef4444' : '#1e3a8a'
+        
+        // Calculate reorder level line position
+        const reorderLevel = item.reorder_level || 10
+        const reorderY = reorderLevel <= maxQty 
+          ? paddingTop + chartAreaHeight - (reorderLevel / maxQty * chartAreaHeight)
+          : null
         
         return {
           x,
           y,
           width: barWidth,
           height,
-          fill
+          fill,
+          qty: item.qty_on_hand,
+          name: item.name,
+          reorderLevel,
+          reorderY
         }
       })
       
       inventoryLabels.value = items.map((item, index) => ({
-        x: padding + (index * stepX) + stepX / 2,
+        x: paddingLeft + (index * stepX) + stepX / 2,
         y: chartHeight - 15,
-        text: item.name.length > 8 ? `${item.name.substring(0, 8)}...` : item.name
+        text: item.name.length > 7 ? `${item.name.substring(0, 7)}...` : item.name
       }))
     }
     
@@ -927,8 +1073,12 @@ export default {
       customerInsights,
       salesChartPoints,
       salesDataPoints,
+      salesAreaPoints,
+      salesYAxisLabels,
+      salesXAxisLabels,
       inventoryBars,
       inventoryLabels,
+      inventoryYAxisLabels,
       revenueGrowth,
       inventoryTurnover,
       loadReportsData,
@@ -936,6 +1086,8 @@ export default {
       exportSalesData,
       formatCurrency,
       formatDate,
+      formatShortCurrency,
+      formatShortDate,
       // Plan-based access
       canExportCsv,
       canAccessEnhancedReports,
@@ -1114,52 +1266,84 @@ export default {
 .chart-legend {
   display: flex;
   gap: 16px;
-  margin-top: 8px;
+  margin-top: 12px;
   justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
 }
 
 .legend-item {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  font-size: 14px;
+  gap: 6px;
+  font-size: 13px;
   font-weight: 500;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: var(--border-light, #f3f4f6);
   color: var(--gosevia-dark, #374151);
 }
 
-.legend-item.daily::before {
-  content: '';
-  width: 12px;
-  height: 3px;
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.legend-dot.daily-dot {
   background: #1e3a8a;
-  border-radius: 2px;
 }
 
-.legend-item.monthly::before {
-  content: '';
-  width: 12px;
-  height: 3px;
+.legend-dot.low-dot {
   background: #ef4444;
-  border-radius: 2px;
 }
 
-.legend-item.low-stock::before {
-  content: '';
-  width: 12px;
-  height: 12px;
-  background: #ef6a5c;
-  border-radius: 2px;
+.legend-dot.normal-dot {
+  background: #1e3a8a;
 }
 
+.legend-line {
+  width: 16px;
+  height: 2px;
+  background: #f59e0b;
+  border-radius: 1px;
+}
+
+.legend-item.reorder-line {
+  font-size: 12px;
+  color: #f59e0b;
+}
+
+.chart-summary {
+  font-size: 12px;
+  color: #6b7280;
+  padding-left: 16px;
+  border-left: 1px solid #e5e7eb;
+  margin-left: 8px;
+}
+
+.legend-item.daily::before,
+.legend-item.monthly::before,
+.legend-item.low-stock::before,
 .legend-item.normal-stock::before {
-  content: '';
-  width: 12px;
-  height: 12px;
-  background: #1f2a44;
-  border-radius: 2px;
+  content: none;
+}
+
+/* Data point hover effect */
+.data-point {
+  cursor: pointer;
+  transition: r 0.2s ease;
+}
+
+.data-point:hover {
+  r: 8;
+}
+
+/* Inventory bar hover effect */
+.inventory-bar {
+  cursor: pointer;
+  transition: opacity 0.2s ease;
+}
+
+.inventory-bar:hover {
+  opacity: 0.85;
 }
 
 /* Section Spacing */

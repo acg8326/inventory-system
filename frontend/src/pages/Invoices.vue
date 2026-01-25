@@ -795,10 +795,11 @@ const loadInvoiceLines = async (invoiceId) => {
   try {
     invoiceLines.value = []
     
-    const response = await ApiService.get(`/invoices/${invoiceId}`)
+    const response = await ApiService.getInvoice(invoiceId)
     
-    if (response.data.success && response.data.data.lines) {
-      invoiceLines.value = response.data.data.lines
+    // API returns the invoice object directly with lines array
+    if (response && response.lines) {
+      invoiceLines.value = response.lines
     }
   } catch (err) {
     console.error('Error loading invoice lines:', err)
