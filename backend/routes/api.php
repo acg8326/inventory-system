@@ -306,8 +306,8 @@ Route::middleware(['auth:sanctum', 'load.org.settings'])->group(function () {
         Route::get('/{id}/email/preview', [InvoiceController::class, 'previewEmail']);
     });
     
-    // CSV Import routes (protected - require auth)
-    Route::prefix('import')->group(function () {
+    // CSV Import routes (protected - require auth + plan gate for Growth+ only)
+    Route::prefix('import')->middleware(['plan.gate'])->group(function () {
         Route::post('/inventory', [ImportController::class, 'importInventory']);
         Route::post('/clients', [ImportController::class, 'importClients']);
         Route::post('/invoices', [ImportController::class, 'importInvoices']);

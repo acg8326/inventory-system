@@ -169,10 +169,19 @@
             </div>
           </div>
           
-          <button class="btn secondary import-btn" @click="showImportModal = true">
+          <button 
+            v-if="canBulkImport" 
+            class="btn secondary import-btn" 
+            @click="showImportModal = true"
+          >
             <i class="bi bi-upload"></i>
             Import CSV
           </button>
+          <div v-else class="upgrade-hint-badge" title="Upgrade to Growth plan for CSV import">
+            <i class="bi bi-lock"></i>
+            Import CSV
+            <span class="badge-text">Growth</span>
+          </div>
         </div>
       </div>
     </div>
@@ -486,10 +495,15 @@
 <script>
 import { ref, computed, onMounted, watch } from 'vue'
 import ApiService from '../services/api.js'
+import { useOrganizationStore } from '../stores/organization.js'
 
 export default {
   name: 'Clients',
   setup() {
+    // Organization store for plan gating
+    const orgStore = useOrganizationStore()
+    const canBulkImport = computed(() => orgStore.canBulkImport)
+    
     // Reactive state
     const clients = ref([])
     const isLoading = ref(false)
@@ -891,6 +905,7 @@ export default {
       // Computed
       filteredClients,
       activeClientsThisMonth,
+      canBulkImport,
       
       // Methods
       loadClients,
@@ -1611,6 +1626,34 @@ export default {
 .import-btn {
   width: 100%;
   margin-top: 1rem;
+}
+
+/* Upgrade hint badge for locked features */
+.upgrade-hint-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 1rem;
+  padding: 10px 16px;
+  background: #f9fafb;
+  color: #9ca3af;
+  border: 1px dashed #d1d5db;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: not-allowed;
+}
+
+.upgrade-hint-badge .badge-text {
+  background: #dbeafe;
+  color: #1e40af;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
 }
 
 /* Import Modal Styles */

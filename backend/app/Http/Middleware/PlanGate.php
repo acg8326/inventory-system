@@ -48,7 +48,7 @@ class PlanGate
         }
 
         // Check bulk import access
-        if ($request->is('api/*/import') || $request->is('api/*/bulk-import')) {
+        if ($request->is('api/import/*') || $request->is('api/*/import') || $request->is('api/*/bulk-import')) {
             if (!$this->planService->planHasFeature($planSlug, 'bulk_import')) {
                 return response()->json([
                     'error' => 'feature_locked',

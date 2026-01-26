@@ -794,6 +794,109 @@
               </div>
             </div>
             
+            <!-- Change Password Section -->
+            <div v-else-if="activeSection === 'password'">
+              <div class="settings-card">
+                <h2>Change Password</h2>
+                <p class="section-description">Update your account password. Choose a strong password to keep your account secure.</p>
+                
+                <!-- Success Message -->
+                <div v-if="passwordSuccess" class="alert alert-success mb-4">
+                  <i class="bi bi-check-circle me-2"></i>
+                  {{ passwordSuccess }}
+                </div>
+                
+                <!-- Error Message -->
+                <div v-if="passwordError" class="alert alert-danger mb-4">
+                  <i class="bi bi-exclamation-triangle me-2"></i>
+                  {{ passwordError }}
+                </div>
+                
+                <div class="form-group">
+                  <label class="form-label">Current Password</label>
+                  <div class="password-input-wrapper">
+                    <input 
+                      :type="showCurrentPassword ? 'text' : 'password'" 
+                      v-model="passwordForm.current_password" 
+                      class="form-control"
+                      placeholder="Enter your current password"
+                      autocomplete="current-password"
+                    >
+                    <button 
+                      type="button" 
+                      class="password-toggle"
+                      @click="showCurrentPassword = !showCurrentPassword"
+                    >
+                      <i :class="showCurrentPassword ? 'bi bi-eye-slash' : 'bi bi-eye'"></i>
+                    </button>
+                  </div>
+                </div>
+                
+                <div class="form-group">
+                  <label class="form-label">New Password</label>
+                  <div class="password-input-wrapper">
+                    <input 
+                      :type="showNewPassword ? 'text' : 'password'" 
+                      v-model="passwordForm.password" 
+                      class="form-control"
+                      placeholder="Enter new password (min 8 characters)"
+                      autocomplete="new-password"
+                    >
+                    <button 
+                      type="button" 
+                      class="password-toggle"
+                      @click="showNewPassword = !showNewPassword"
+                    >
+                      <i :class="showNewPassword ? 'bi bi-eye-slash' : 'bi bi-eye'"></i>
+                    </button>
+                  </div>
+                  
+                  <!-- Password Strength Indicator -->
+                  <div class="password-strength mt-2" v-if="passwordForm.password">
+                    <div class="strength-bar">
+                      <div 
+                        class="strength-fill" 
+                        :class="passwordStrengthClass"
+                        :style="{ width: passwordStrengthPercent + '%' }"
+                      ></div>
+                    </div>
+                    <small :class="'text-' + passwordStrengthColor">
+                      {{ passwordStrengthText }}
+                    </small>
+                  </div>
+                </div>
+                
+                <div class="form-group">
+                  <label class="form-label">Confirm New Password</label>
+                  <div class="password-input-wrapper">
+                    <input 
+                      :type="showNewPassword ? 'text' : 'password'" 
+                      v-model="passwordForm.password_confirmation" 
+                      class="form-control"
+                      :class="{ 'is-invalid': passwordForm.password_confirmation && passwordForm.password !== passwordForm.password_confirmation }"
+                      placeholder="Confirm your new password"
+                      autocomplete="new-password"
+                    >
+                  </div>
+                  <div v-if="passwordForm.password_confirmation && passwordForm.password !== passwordForm.password_confirmation" class="text-danger small mt-1">
+                    Passwords do not match
+                  </div>
+                  <div v-else-if="passwordForm.password_confirmation && passwordForm.password === passwordForm.password_confirmation" class="text-success small mt-1">
+                    Passwords match ✓
+                  </div>
+                </div>
+                
+                <button 
+                  class="btn btn-primary" 
+                  @click="handleChangePassword"
+                  :disabled="!isPasswordFormValid || passwordLoading"
+                >
+                  <span v-if="passwordLoading" class="spinner-border spinner-border-sm me-2"></span>
+                  {{ passwordLoading ? 'Updating...' : 'Update Password' }}
+                </button>
+              </div>
+            </div>
+            
             <!-- User Management Section -->
             <div v-else-if="activeSection === 'users'">
               <div class="settings-card">
@@ -1638,6 +1741,18 @@ export default {
       email: ''
     })
     
+    // Password change form
+    const passwordForm = ref({
+      current_password: '',
+      password: '',
+      password_confirmation: ''
+    })
+    const passwordLoading = ref(false)
+    const passwordError = ref('')
+    const passwordSuccess = ref('')
+    const showCurrentPassword = ref(false)
+    const showNewPassword = ref(false)
+    
     // Plan data
     const currentPlan = ref({
       slug: 'basic',
@@ -1812,17 +1927,98 @@ export default {
     
     async function updateProfile() {
       try {
-        const response = await ApiService.updateProfile(userProfile.value)
-        console.log('Profile updated:', response)
+        // Use authStore like Profile.vue does
+        const result = await authStore.updateProfile({
+          name: userProfile.value.name
+        })
         
-        // Update auth store with new user data
-        authStore.setUser(userProfile.value)
-        
-        showSuccessMessage('Profile updated successfully')
-        
+        if (result.success) {
+          showSuccessMessage('Profile updated successfully')
+        } else {
+          error.value = result.error || 'Failed to update profile'
+        }
       } catch (err) {
         console.error('Profile update error:', err)
         error.value = err.response?.data?.message || err.message || 'Failed to update profile'
+      }
+    }
+    
+    // Password strength computed properties
+    const passwordStrength = computed(() => {
+      const password = passwordForm.value.password
+      if (!password) return 0
+      
+      let strength = 0
+      if (password.length >= 8) strength += 25
+      if (password.length >= 12) strength += 10
+      if (/[a-z]/.test(password)) strength += 15
+      if (/[A-Z]/.test(password)) strength += 15
+      if (/[0-9]/.test(password)) strength += 15
+      if (/[^a-zA-Z0-9]/.test(password)) strength += 20
+      
+      return Math.min(strength, 100)
+    })
+    
+    const passwordStrengthPercent = computed(() => passwordStrength.value)
+    
+    const passwordStrengthClass = computed(() => {
+      const strength = passwordStrength.value
+      if (strength < 30) return 'weak'
+      if (strength < 60) return 'fair'
+      if (strength < 80) return 'good'
+      return 'strong'
+    })
+    
+    const passwordStrengthColor = computed(() => {
+      const strength = passwordStrength.value
+      if (strength < 30) return 'danger'
+      if (strength < 60) return 'warning'
+      if (strength < 80) return 'info'
+      return 'success'
+    })
+    
+    const passwordStrengthText = computed(() => {
+      const strength = passwordStrength.value
+      if (strength < 30) return 'Weak - Add more characters'
+      if (strength < 60) return 'Fair - Add uppercase or symbols'
+      if (strength < 80) return 'Good - Almost there!'
+      return 'Strong password!'
+    })
+    
+    const isPasswordFormValid = computed(() => {
+      return passwordForm.value.current_password.length > 0 &&
+             passwordForm.value.password.length >= 8 &&
+             passwordForm.value.password === passwordForm.value.password_confirmation
+    })
+    
+    async function handleChangePassword() {
+      passwordError.value = ''
+      passwordSuccess.value = ''
+      passwordLoading.value = true
+      
+      try {
+        const response = await ApiService.changePassword({
+          current_password: passwordForm.value.current_password,
+          password: passwordForm.value.password,
+          password_confirmation: passwordForm.value.password_confirmation
+        })
+        
+        if (response.success) {
+          passwordSuccess.value = 'Password changed successfully!'
+          // Clear the form
+          passwordForm.value = {
+            current_password: '',
+            password: '',
+            password_confirmation: ''
+          }
+        } else {
+          passwordError.value = response.message || 'Failed to change password'
+        }
+      } catch (err) {
+        console.error('Change password error:', err)
+        passwordError.value = err.response?.data?.message || err.message || 'Failed to change password'
+      } finally {
+        passwordLoading.value = false
       }
     }
     
@@ -2079,23 +2275,23 @@ export default {
     }
 
     function upgradePlan() {
-      console.log('Upgrade plan clicked')
-      showSuccessMessage('Plan upgrade will be available soon')
+      // Navigate to Plan & Billing section
+      activeSection.value = 'billing'
     }
     
     function viewAllPlans() {
-      console.log('View all plans clicked')
-      showSuccessMessage('Plan comparison will be available soon')
+      // Navigate to Plan & Billing section
+      activeSection.value = 'billing'
     }
     
     function manageUsers() {
-      console.log('Manage users clicked')
-      showSuccessMessage('User management will be available soon')
+      // Navigate to User Management section
+      activeSection.value = 'users'
     }
     
     function contactSupport() {
-      console.log('Contact support clicked')
-      showSuccessMessage('Support contact form will be available soon')
+      // Navigate to Contact Support section
+      activeSection.value = 'support'
     }
     
     // Plan-related methods
@@ -2417,6 +2613,20 @@ export default {
       settings,
       organizationInfo,
       userProfile,
+      // Password change
+      passwordForm,
+      passwordLoading,
+      passwordError,
+      passwordSuccess,
+      showCurrentPassword,
+      showNewPassword,
+      passwordStrengthPercent,
+      passwordStrengthClass,
+      passwordStrengthColor,
+      passwordStrengthText,
+      isPasswordFormValid,
+      handleChangePassword,
+      // Plan data
       currentPlan,
       planUsage,
       upgradeAvailable,
@@ -2935,6 +3145,73 @@ h1 {
 .form-control:read-only {
   background-color: #f8f9fa;
   color: var(--muted, #6b7280);
+}
+
+.form-control.is-invalid {
+  border-color: #dc3545;
+}
+
+/* Password Input Wrapper */
+.password-input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.password-input-wrapper .form-control {
+  padding-right: 45px;
+}
+
+.password-toggle {
+  position: absolute;
+  right: 12px;
+  background: none;
+  border: none;
+  color: var(--muted, #6b7280);
+  cursor: pointer;
+  padding: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.password-toggle:hover {
+  color: var(--gosevia-dark, #1f2a44);
+}
+
+/* Password Strength Indicator */
+.password-strength {
+  margin-top: 8px;
+}
+
+.strength-bar {
+  height: 4px;
+  background-color: #e9ecef;
+  border-radius: 2px;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.strength-fill {
+  height: 100%;
+  transition: all 0.3s ease;
+  border-radius: 2px;
+}
+
+.strength-fill.weak {
+  background-color: #dc3545;
+}
+
+.strength-fill.fair {
+  background-color: #ffc107;
+}
+
+.strength-fill.good {
+  background-color: #17a2b8;
+}
+
+.strength-fill.strong {
+  background-color: #28a745;
 }
 
 .help-text {

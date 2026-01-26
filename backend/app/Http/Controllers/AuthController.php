@@ -287,18 +287,16 @@ class AuthController extends Controller
         ]);
     }
 
-    // Update user profile
+    // Update user profile (name only - email changes require admin/support)
     public function updateProfile(Request $request)
     {
         $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|string|email|max:255|unique:users,email,' . $request->user()->id,
         ]);
 
         $user = $request->user();
         $user->update([
             'name' => $request->name,
-            'email' => $request->email,
         ]);
 
         return response()->json([
