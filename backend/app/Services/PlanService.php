@@ -95,6 +95,58 @@ class PlanService
     }
 
     /**
+     * Get invoice limit per month for a plan
+     *
+     * @param string $planSlug
+     * @return int|null Returns null for unlimited
+     */
+    public function getInvoiceLimit(string $planSlug): ?int
+    {
+        $plan = $this->getPlan($planSlug);
+        return $plan['limits']['invoices_per_month'] ?? null;
+    }
+
+    /**
+     * Check if organization can create more invoices this month
+     *
+     * @param \App\Models\Org $org
+     * @param int $currentMonthCount Current invoice count for the month
+     * @return bool
+     */
+    public function canCreateInvoice($org, int $currentMonthCount): bool
+    {
+        $planSlug = $org->plan ?? Config::get('plans.default', 'basic');
+        $limit = $this->getInvoiceLimit($planSlug);
+        
+        // null = unlimited
+        if ($limit === null) {
+            return true;
+        }
+        
+        return $currentMonthCount < $limit;
+    }
+
+    /**
+     * Get remaining invoice slots for the current month
+     *
+     * @param \App\Models\Org $org
+     * @param int $currentMonthCount
+     * @return int|null Returns null for unlimited
+     */
+    public function getRemainingInvoices($org, int $currentMonthCount): ?int
+    {
+        $planSlug = $org->plan ?? Config::get('plans.default', 'basic');
+        $limit = $this->getInvoiceLimit($planSlug);
+        
+        // null = unlimited
+        if ($limit === null) {
+            return null;
+        }
+        
+        return max(0, $limit - $currentMonthCount);
+    }
+
+    /**
      * Get user limit for a plan
      *
      * @param string $planSlug

@@ -275,6 +275,23 @@
                       </div>
                       <span class="usage-count">{{ planUsage.users.current }} / {{ planUsage.users.limit }}</span>
                     </div>
+                    
+                    <!-- Invoice Usage (only show for plans with limits) -->
+                    <div class="usage-item" v-if="planUsage.invoices.limit !== null">
+                      <span class="usage-label">Invoices (this month)</span>
+                      <div class="usage-bar-container">
+                        <div 
+                          class="usage-bar" 
+                          :style="{ width: `${(planUsage.invoices.current / planUsage.invoices.limit) * 100}%` }"
+                          :class="{ 'usage-warning': planUsage.invoices.remaining !== null && planUsage.invoices.remaining <= 5 }"
+                        ></div>
+                      </div>
+                      <span class="usage-count">{{ planUsage.invoices.current }} / {{ planUsage.invoices.limit }}</span>
+                    </div>
+                    <div class="usage-item" v-else>
+                      <span class="usage-label">Invoices (this month)</span>
+                      <span class="usage-count unlimited-badge">Unlimited</span>
+                    </div>
                   </div>
                 </div>
                 
@@ -1773,6 +1790,11 @@ export default {
         current: 1,
         limit: 1,
         remaining: 0
+      },
+      invoices: {
+        current: 0,
+        limit: null, // null = unlimited
+        remaining: null
       }
     })
     
@@ -2380,6 +2402,13 @@ export default {
           // Update usage limits
           planUsage.value.users.limit = PLANS[planSlug].limits.users
           planUsage.value.users.remaining = PLANS[planSlug].limits.users - planUsage.value.users.current
+          
+          // Update invoice limits
+          const invoiceLimit = PLANS[planSlug].limits.invoicesPerMonth
+          planUsage.value.invoices.limit = invoiceLimit
+          planUsage.value.invoices.remaining = invoiceLimit !== null 
+            ? invoiceLimit - planUsage.value.invoices.current 
+            : null
           
           showSuccessMessage(`Switched to ${PLANS[planSlug].name} plan! Refresh the page to see all changes.`)
           
@@ -3412,6 +3441,14 @@ h1 {
   color: #374151;
   min-width: 50px;
   text-align: right;
+}
+
+.usage-count.unlimited-badge {
+  background: linear-gradient(135deg, #059669, #10b981);
+  color: white;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 12px;
 }
 
 .plan-features-list h3 {

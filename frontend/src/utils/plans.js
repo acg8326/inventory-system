@@ -18,7 +18,7 @@ export const PLANS = {
     limits: {
       users: 1,
       locations: 1,
-      invoicesPerMonth: null, // unlimited basic
+      invoicesPerMonth: 50, // 50 invoices per month
     },
 
     // Core Features
@@ -70,6 +70,7 @@ export const PLANS = {
       featureSummary: [
         'Inventory (single location)',
         'Custom low-stock thresholds',
+        'Up to 50 invoices per month',
         'Create, send, edit, finalize & print invoices',
         'Client management',
         'Dashboard overview',

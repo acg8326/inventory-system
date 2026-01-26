@@ -651,7 +651,13 @@ const saveAsDraft = async () => {
   } catch (err) {
     console.error('Error saving invoice:', err)
     console.error('Full error details:', err.response)
-    errorMessage.value = err.response?.data?.message || err.message || 'Failed to save invoice'
+    
+    // Handle invoice limit error specially
+    if (err.response?.data?.upgrade_required) {
+      errorMessage.value = err.response.data.message + ' Go to Settings > Plan & Billing to upgrade.'
+    } else {
+      errorMessage.value = err.response?.data?.message || err.message || 'Failed to save invoice'
+    }
   } finally {
     isSubmitting.value = false
     submitAction.value = ''
@@ -693,7 +699,13 @@ const finalizeInvoice = async () => {
   } catch (err) {
     console.error('Error finalizing invoice:', err)
     console.error('Full error details:', err.response)
-    errorMessage.value = err.response?.data?.message || err.message || 'Failed to finalize invoice'
+    
+    // Handle invoice limit error specially
+    if (err.response?.data?.upgrade_required) {
+      errorMessage.value = err.response.data.message + ' Go to Settings > Plan & Billing to upgrade.'
+    } else {
+      errorMessage.value = err.response?.data?.message || err.message || 'Failed to finalize invoice'
+    }
   } finally {
     isSubmitting.value = false
     submitAction.value = ''

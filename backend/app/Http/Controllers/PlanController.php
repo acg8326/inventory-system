@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\PlanService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class PlanController extends Controller
 {
@@ -76,6 +77,14 @@ class PlanController extends Controller
         // Get current usage stats
         $userCount = $org->users()->count();
         $userLimit = $plan['limits']['users'];
+        
+        // Get invoice usage for current month
+        $invoiceCount = DB::table('invoices')
+            ->where('org_id', $org->id)
+            ->whereYear('created_at', now()->year)
+            ->whereMonth('created_at', now()->month)
+            ->count();
+        $invoiceLimit = $plan['limits']['invoices_per_month']; // null = unlimited
 
         return response()->json([
             'success' => true,
@@ -98,6 +107,11 @@ class PlanController extends Controller
                         'current' => $userCount,
                         'limit' => $userLimit,
                         'remaining' => max(0, $userLimit - $userCount),
+                    ],
+                    'invoices' => [
+                        'current' => $invoiceCount,
+                        'limit' => $invoiceLimit,
+                        'remaining' => $invoiceLimit !== null ? max(0, $invoiceLimit - $invoiceCount) : null,
                     ],
                 ],
                 'upgrade_available' => $this->planService->getUpgradeSuggestion($planSlug),

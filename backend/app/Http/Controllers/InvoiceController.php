@@ -9,6 +9,8 @@ use Illuminate\Validation\ValidationException;
 use App\Services\InvoiceCalcService;
 use App\Services\InvoicePdfService;
 use App\Services\InvoiceEmailService;
+use App\Services\PlanService;
+use App\Models\Org;
 
 /**
  * Invoice Controller
@@ -126,8 +128,31 @@ class InvoiceController extends Controller
      *   }
      * }
      */
-    public function store(Request $request, InvoiceCalcService $calc): JsonResponse
+    public function store(Request $request, InvoiceCalcService $calc, PlanService $planService): JsonResponse
     {
+        // Get organization and check invoice limit
+        $orgId = $request->attributes->get('org_id');
+        $org = Org::find($orgId);
+        
+        // Count invoices created this month
+        $currentMonthCount = DB::table('invoices')
+            ->where('org_id', $orgId)
+            ->whereYear('created_at', now()->year)
+            ->whereMonth('created_at', now()->month)
+            ->count();
+        
+        // Check if org can create more invoices this month
+        if (!$planService->canCreateInvoice($org, $currentMonthCount)) {
+            $limit = $planService->getInvoiceLimit($org->plan ?? 'basic');
+            return response()->json([
+                'error' => 'Invoice limit reached',
+                'message' => "Your plan allows a maximum of {$limit} invoices per month. Please upgrade to Growth for unlimited invoices.",
+                'upgrade_required' => true,
+                'current_count' => $currentMonthCount,
+                'limit' => $limit,
+            ], 403);
+        }
+        
         // Validate input data with comprehensive rules
         $data = $request->validate([
             // Basic invoice information

@@ -33,7 +33,7 @@ return [
             'limits' => [
                 'users' => 1,
                 'locations' => 1,
-                'invoices_per_month' => null, // null = unlimited basic invoices
+                'invoices_per_month' => 50, // 50 invoices per month for Basic
             ],
 
             // Core Features (Available to All)
@@ -89,6 +89,7 @@ return [
                 'feature_summary' => [
                     'Inventory (single location)',
                     'Custom low-stock thresholds',
+                    'Up to 50 invoices per month',
                     'Create, send, edit, finalize & print invoices',
                     'Client management',
                     'Dashboard overview',
