@@ -13,21 +13,28 @@ return new class extends Migration
      */
     public function up()
     {
-        Schema::table('invoices', function (Blueprint $table) {
-            if (!Schema::hasColumn('invoices', 'invoice_date')) {
-                $table->date('invoice_date')->nullable()->after('has_manual_pricing');
+        // Check columns before the Schema::table closure
+        $hasInvoiceDate = Schema::hasColumn('invoices', 'invoice_date');
+        $hasDueDate = Schema::hasColumn('invoices', 'due_date');
+        $hasTerms = Schema::hasColumn('invoices', 'terms');
+        $hasNotes = Schema::hasColumn('invoices', 'notes');
+        $hasInvoiceNumber = Schema::hasColumn('invoices', 'invoice_number');
+
+        Schema::table('invoices', function (Blueprint $table) use ($hasInvoiceDate, $hasDueDate, $hasTerms, $hasNotes, $hasInvoiceNumber) {
+            if (!$hasInvoiceDate) {
+                $table->date('invoice_date')->nullable();
             }
-            if (!Schema::hasColumn('invoices', 'due_date')) {
-                $table->date('due_date')->nullable()->after('invoice_date');
+            if (!$hasDueDate) {
+                $table->date('due_date')->nullable();
             }
-            if (!Schema::hasColumn('invoices', 'terms')) {
-                $table->string('terms', 50)->nullable()->after('due_date')->comment('Payment terms: net_7, net_15, net_30, net_60, due_on_receipt, custom');
+            if (!$hasTerms) {
+                $table->string('terms', 50)->nullable()->comment('Payment terms: net_7, net_15, net_30, net_60, due_on_receipt, custom');
             }
-            if (!Schema::hasColumn('invoices', 'notes')) {
-                $table->text('notes')->nullable()->after('terms');
+            if (!$hasNotes) {
+                $table->text('notes')->nullable();
             }
-            if (!Schema::hasColumn('invoices', 'invoice_number')) {
-                $table->string('invoice_number')->nullable()->after('id');
+            if (!$hasInvoiceNumber) {
+                $table->string('invoice_number')->nullable();
             }
         });
     }
@@ -39,13 +46,17 @@ return new class extends Migration
      */
     public function down()
     {
-        Schema::table('invoices', function (Blueprint $table) {
-            $columns = ['invoice_date', 'due_date', 'terms', 'notes', 'invoice_number'];
-            foreach ($columns as $column) {
-                if (Schema::hasColumn('invoices', $column)) {
-                    $table->dropColumn($column);
-                }
-            }
-        });
+        $columns = [];
+        if (Schema::hasColumn('invoices', 'invoice_date')) $columns[] = 'invoice_date';
+        if (Schema::hasColumn('invoices', 'due_date')) $columns[] = 'due_date';
+        if (Schema::hasColumn('invoices', 'terms')) $columns[] = 'terms';
+        if (Schema::hasColumn('invoices', 'notes')) $columns[] = 'notes';
+        if (Schema::hasColumn('invoices', 'invoice_number')) $columns[] = 'invoice_number';
+
+        if (!empty($columns)) {
+            Schema::table('invoices', function (Blueprint $table) use ($columns) {
+                $table->dropColumn($columns);
+            });
+        }
     }
 };

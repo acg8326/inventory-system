@@ -14,16 +14,19 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('invoice_templates', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('org_id')->constrained('orgs')->onDelete('cascade');
-            $table->string('template_id', 50); // 'classic', 'modern', etc.
-            $table->json('config'); // Template customization settings
-            $table->timestamps();
-            
-            // Unique constraint: one customization per template per org
-            $table->unique(['org_id', 'template_id']);
-        });
+        // Only create table if it doesn't exist
+        if (!Schema::hasTable('invoice_templates')) {
+            Schema::create('invoice_templates', function (Blueprint $table) {
+                $table->id();
+                $table->foreignId('org_id')->constrained('orgs')->onDelete('cascade');
+                $table->string('template_id', 50); // 'classic', 'modern', etc.
+                $table->json('config'); // Template customization settings
+                $table->timestamps();
+                
+                // Unique constraint: one customization per template per org
+                $table->unique(['org_id', 'template_id']);
+            });
+        }
 
         // Add invoice_template column to org_settings if not exists
         if (!Schema::hasColumn('org_settings', 'invoice_template')) {
