@@ -12,20 +12,8 @@
           Powerful inventory management, client tracking, and invoicing - all in one platform designed for modern businesses.
         </p>
         
-        <div class="sample card">
-          <div class="sample-title">Revenue Growth</div>
-          <div class="mini-chart">
-            <svg viewBox="0 0 400 120">
-              <rect x="20" y="80" width="15" height="30" rx="2"></rect>
-              <rect x="45" y="60" width="15" height="50" rx="2"></rect>
-              <rect x="70" y="40" width="15" height="70" rx="2"></rect>
-              <rect x="95" y="30" width="15" height="80" rx="2"></rect>
-              <rect x="120" y="20" width="15" height="90" rx="2"></rect>
-              <rect x="145" y="25" width="15" height="85" rx="2"></rect>
-              <rect x="170" y="15" width="15" height="95" rx="2"></rect>
-              <rect x="195" y="10" width="15" height="100" rx="2"></rect>
-            </svg>
-          </div>
+        <div class="banner">
+          <img src="@/assets/banner.png" alt="GoSevia Features" class="banner-image">
         </div>
       </div>
     </div>
@@ -280,6 +268,19 @@ export default {
   height: 0.875rem;
 }
 
+.banner {
+  margin-top: 2rem;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+}
+
+.banner-image {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
 /* Responsive adjustments */
 @media (max-width: 980px) {
   .marketing {
@@ -292,6 +293,10 @@ export default {
   
   .auth-card {
     padding: clamp(16px, 2vw, 24px);
+  }
+  
+  .banner {
+    margin-top: 1.5rem;
   }
 }
 </style>

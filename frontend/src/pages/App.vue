@@ -33,25 +33,25 @@
             <li class="nav-item">
               <router-link 
                 class="nav-link" 
-                :class="{ 'disabled-module': !orgStore.settings?.customer_reports_enabled }" 
+                :class="{ 'disabled-module': authStore.isAuthenticated && orgStore.settings?.customer_reports_enabled === false }" 
                 to="/clients" 
                 active-class="active"
               >
                 <i class="bi bi-people me-1"></i>
                 Clients
-                <i v-if="!orgStore.settings?.customer_reports_enabled" class="bi bi-lock-fill ms-1 lock-icon"></i>
+                <i v-if="authStore.isAuthenticated && orgStore.settings?.customer_reports_enabled === false" class="bi bi-lock-fill ms-1 lock-icon"></i>
               </router-link>
             </li>
             <li class="nav-item">
               <router-link 
                 class="nav-link" 
-                :class="{ 'disabled-module': !orgStore.settings?.invoices_enabled }" 
+                :class="{ 'disabled-module': authStore.isAuthenticated && orgStore.settings?.invoices_enabled === false }" 
                 to="/invoices" 
                 active-class="active"
               >
                 <i class="bi bi-receipt-cutoff me-1"></i>
                 Invoices
-                <i v-if="!orgStore.settings?.invoices_enabled" class="bi bi-lock-fill ms-1 lock-icon"></i>
+                <i v-if="authStore.isAuthenticated && orgStore.settings?.invoices_enabled === false" class="bi bi-lock-fill ms-1 lock-icon"></i>
               </router-link>
             </li>
             <li v-if="authStore.userRole !== 'staff'" class="nav-item">

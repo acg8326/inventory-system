@@ -12,7 +12,7 @@
           Join thousands of businesses using GoSevia to streamline their operations, track inventory, and grow their revenue.
         </p>
         
-        <div class="sample card">
+        <!-- <div class="sample card">
           <div class="sample-title">Customer Growth</div>
           <div class="mini-chart">
             <svg viewBox="0 0 400 120">
@@ -26,6 +26,9 @@
               <rect x="195" y="5" width="15" height="105" rx="2"></rect>
             </svg>
           </div>
+        </div> -->
+        <div class="banner">
+          <img src="@/assets/banner.png" alt="GoSevia Features" class="banner-image">
         </div>
       </div>
     </div>
@@ -1159,9 +1162,24 @@ export default {
   margin-right: 8px;
 }
 
+.banner {
+  margin-top: 2rem;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+}
+
+.banner-image {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
 @keyframes spin {
   to { transform: rotate(360deg); }
 }
+
+
 
 /* Responsive adjustments */
 @media (max-width: 980px) {
@@ -1199,6 +1217,10 @@ export default {
   
   .confirmation-actions {
     flex-direction: column;
+  }
+
+  .banner {
+    margin-top: 1.5rem;
   }
 }
 </style>
