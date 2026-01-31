@@ -805,15 +805,23 @@ export default {
           new Date(item.created_at) > oneMonthAgo
         )
       } else if (activeFilter.value === 'low_stock') {
-        filtered = filtered.filter(item => 
-          item.qty_on_hand > 0 && item.qty_on_hand <= item.reorder_level
-        )
+        // Low stock: has some stock but below reorder level (excludes out of stock)
+        filtered = filtered.filter(item => {
+          const qty = parseInt(item.qty_on_hand) || 0
+          const reorderLevel = parseInt(item.reorder_level) || 0
+          return qty > 0 && qty <= reorderLevel
+        })
       } else if (activeFilter.value === 'out_of_stock') {
-        filtered = filtered.filter(item => item.qty_on_hand === 0)
+        // Out of stock: quantity is zero or less
+        filtered = filtered.filter(item => {
+          const qty = parseInt(item.qty_on_hand) || 0
+          return qty <= 0
+        })
       } else if (activeFilter.value === 'services') {
+        // Filter for services only - NOT by qty_on_hand === 0
         filtered = filtered.filter(item => 
           item.unit === 'Service' || item.unit === 'Hour' ||
-          item.category === 'Services' || item.qty_on_hand === 0
+          item.category === 'Services' || item.category === 'Service'
         )
       }
       
@@ -821,15 +829,20 @@ export default {
     })
     
     const lowStockItems = computed(() => {
-      return inventory.value.filter(item => 
-        item.qty_on_hand > 0 && item.qty_on_hand <= item.reorder_level
-      )
+      return inventory.value.filter(item => {
+        const qty = parseInt(item.qty_on_hand) || 0
+        const reorderLevel = parseInt(item.reorder_level) || 0
+        return qty > 0 && qty <= reorderLevel
+      })
     })
     
     const lowStockCount = computed(() => lowStockItems.value.length)
     
     const outOfStockCount = computed(() => {
-      return inventory.value.filter(item => item.qty_on_hand === 0).length
+      return inventory.value.filter(item => {
+        const qty = parseInt(item.qty_on_hand) || 0
+        return qty <= 0
+      }).length
     })
     
     const totalInventoryValue = computed(() => {
@@ -857,13 +870,21 @@ export default {
     
     const loadTopProduct = async () => {
       try {
-        // For now, just pick the first product or a random one
-        // In a real app, this would be an API call for top selling product
-        if (inventory.value.length > 0) {
-          topProduct.value = inventory.value[0]
+        // Call API to get actual top selling product
+        const response = await ApiService.getTopProducts({ limit: 1, days: 30 })
+        if (response && response.length > 0) {
+          topProduct.value = {
+            name: response[0].product_name,
+            total_sold: response[0].total_sold,
+            total_revenue: response[0].total_revenue
+          }
+        } else {
+          // Fallback if no sales data
+          topProduct.value = null
         }
       } catch (err) {
         console.error('Error loading top product:', err)
+        topProduct.value = null
       }
     }
     

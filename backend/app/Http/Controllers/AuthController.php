@@ -341,14 +341,42 @@ class AuthController extends Controller
     // Dashboard stats
     public function dashboardStats(Request $request)
     {
-        // For now, return basic stats (will expand as we implement more features)
+        $orgId = $request->attributes->get('org_id');
+        
+        // Calculate low stock count (items at or below reorder level, including out of stock)
+        $lowStock = DB::table('inventory')
+            ->where('org_id', $orgId)
+            ->whereColumn('qty_on_hand', '<=', 'reorder_level')
+            ->count();
+        
+        // Calculate overdue invoices (finalized invoices past due date)
+        $overdueInvoices = DB::table('invoices')
+            ->where('org_id', $orgId)
+            ->where('status', 'final')
+            ->whereNotNull('due_date')
+            ->where('due_date', '<', now()->toDateString())
+            ->count();
+        
+        // Calculate total clients
+        $totalClients = DB::table('clients')
+            ->where('org_id', $orgId)
+            ->count();
+        
+        // Calculate monthly revenue (from finalized invoices this month)
+        $monthlyRevenue = DB::table('invoices')
+            ->where('org_id', $orgId)
+            ->where('status', 'final')
+            ->whereMonth('created_at', now()->month)
+            ->whereYear('created_at', now()->year)
+            ->sum('grand_total');
+        
         return response()->json([
             'success' => true,
             'data' => [
-                'totalClients' => 0, // Will be updated when clients are implemented
-                'overdueInvoices' => 0, // Will be updated when invoices are implemented
-                'monthlyRevenue' => 0.00, // Will be updated when invoices are implemented
-                'lowStock' => 0 // Will be updated when inventory is implemented
+                'totalClients' => $totalClients,
+                'overdueInvoices' => $overdueInvoices,
+                'monthlyRevenue' => round((float) $monthlyRevenue, 2),
+                'lowStock' => $lowStock
             ]
         ]);
     }

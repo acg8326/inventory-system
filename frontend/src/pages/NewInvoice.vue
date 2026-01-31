@@ -115,11 +115,13 @@
               >
                 <option value="">Choose product...</option>
                 <option 
-                  v-for="product in products" 
+                  v-for="product in availableProducts" 
                   :key="product.id" 
                   :value="product.id"
+                  :disabled="isOutOfStock(product)"
+                  :class="{ 'out-of-stock-option': isOutOfStock(product) }"
                 >
-                  {{ product.name }}
+                  {{ product.name }}{{ isOutOfStock(product) ? ' (Out of Stock)' : '' }}
                 </option>
               </select>
 
@@ -500,6 +502,27 @@ const loadProducts = async () => {
   }
 }
 
+// Check if product is out of stock
+const isOutOfStock = (product) => {
+  const qty = parseInt(product.qty_on_hand) || 0
+  // Services (unit = 'Service' or 'Hour') are never out of stock
+  if (product.unit === 'Service' || product.unit === 'Hour') {
+    return false
+  }
+  return qty <= 0
+}
+
+// Available products sorted with in-stock first, then out of stock
+const availableProducts = computed(() => {
+  return [...products.value].sort((a, b) => {
+    const aOutOfStock = isOutOfStock(a)
+    const bOutOfStock = isOutOfStock(b)
+    if (aOutOfStock && !bOutOfStock) return 1
+    if (!aOutOfStock && bOutOfStock) return -1
+    return a.name.localeCompare(b.name)
+  })
+})
+
 const validateClient = () => {
   clientFormErrors.value = {}
   if (!invoiceForm.value.client_id) {
@@ -512,6 +535,14 @@ const updateLineFromProduct = (index) => {
   const product = products.value.find(p => p.id === line.product_id)
   
   if (product) {
+    // Check if product is out of stock (unless it's a service)
+    if (isOutOfStock(product)) {
+      errorMessage.value = `"${product.name}" is out of stock and cannot be added to the invoice.`
+      line.product_id = '' // Reset selection
+      setTimeout(() => { errorMessage.value = '' }, 4000)
+      return
+    }
+    
     line.catalog_price = parseFloat(product.catalog_price)
     line.final_price = parseFloat(product.catalog_price)
     calculateLineTotal(index)
@@ -799,6 +830,17 @@ watch(() => errorMessage.value, (newValue) => {
 </script>
 
 <style scoped>
+/* Out of stock option styling */
+.out-of-stock-option {
+  color: #9ca3af;
+  font-style: italic;
+}
+
+select option:disabled {
+  color: #9ca3af;
+  background-color: #f3f4f6;
+}
+
 .page {
   width: 100%;
   padding: 0;

@@ -146,12 +146,12 @@
               <div v-else class="client-list">
                 <div 
                   v-for="(client, index) in topClients" 
-                  :key="client.id" 
+                  :key="client.client_id" 
                   class="top-client"
                 >
                   <span class="rank">{{ index + 1 }}.</span>
-                  <strong>{{ client.name }}</strong>
-                  <div class="client-meta">{{ client.invoice_count || 0 }} invoices</div>
+                  <strong>{{ client.client_name }}</strong>
+                  <div class="client-meta">₱{{ formatCurrency(client.total_revenue) }}</div>
                 </div>
               </div>
             </div>
@@ -321,7 +321,7 @@
                   <div class="activity-content">
                     <strong>Invoice #{{ invoice.id }}</strong>
                     <div class="activity-meta">
-                      {{ formatDate(invoice.created_at) }} • ${{ invoice.grand_total }}
+                      {{ formatDate(invoice.created_at) }} • ₱{{ formatCurrency(invoice.grand_total) }}
                     </div>
                   </div>
                   <span class="badge" :class="invoice.status">
@@ -594,14 +594,14 @@ export default {
     
     const loadTopClients = async () => {
       try {
-        // For now, just show first 3 clients
-        // In a real app, this would be an API call for top clients by invoice value
-        topClients.value = clients.value.slice(0, 3).map(client => ({
-          ...client,
-          invoice_count: Math.floor(Math.random() * 10) // Mock data
-        }))
+        // Get top 3 clients by sales from API (use 365 days for broader results)
+        const response = await ApiService.getTopClients({ limit: 3, days: 365 })
+        // API returns array directly with client_name field
+        topClients.value = Array.isArray(response) ? response : []
       } catch (err) {
         console.error('Error loading top clients:', err)
+        // Fallback to empty array if API fails
+        topClients.value = []
       }
     }
     
@@ -846,6 +846,11 @@ export default {
       })
     }
     
+    const formatCurrency = (value) => {
+      const num = parseFloat(value) || 0
+      return num.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    }
+    
     // Debounced search
     let searchTimeout = null
     const debouncedSearch = () => {
@@ -921,6 +926,7 @@ export default {
       executeImport,
       finishImport,
       formatDate,
+      formatCurrency,
       debouncedSearch
     }
   }

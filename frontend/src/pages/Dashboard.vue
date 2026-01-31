@@ -101,7 +101,7 @@
                     {{ formatInvoiceStatus(invoice.status) }}
                   </span>
                 </td>
-                <td>₱{{ formatCurrency(invoice.grand_total) }}</td>
+                <td>{{ formatCurrency(invoice.grand_total) }}</td>
                 <td>{{ formatDate(invoice.created_at) }}</td>
                 <td>
                   <router-link 
@@ -145,19 +145,15 @@ export default {
     const inventoryItems = ref([])
     const recentInvoices = ref([])
     const clients = ref([])
+    const topClients = ref([])
     
     // Computed properties
     const topClientName = computed(() => {
-      if (clients.value.length === 0) return 'N/A'
-      
-      // Find client with highest total business (based on invoices)
-      const clientInvoiceCounts = clients.value.map(client => ({
-        name: client.name,
-        invoiceCount: recentInvoices.value.filter(inv => inv.client_id === client.id).length
-      }))
-      
-      const topClient = clientInvoiceCounts.sort((a, b) => b.invoiceCount - a.invoiceCount)[0]
-      return topClient?.name || clients.value[0]?.name || 'N/A'
+      // Use top client from API response
+      if (topClients.value.length > 0) {
+        return topClients.value[0].client_name
+      }
+      return 'N/A'
     })
     
     // Methods
@@ -170,20 +166,22 @@ export default {
           ApiService.getDashboardStats(),
           ApiService.getInventory(),
           ApiService.getInvoices(),
-          ApiService.getClients()
+          ApiService.getClients(),
+          ApiService.getTopClients({ limit: 1, days: 365 })
         ])
         
-        const [statsResult, inventoryResult, invoicesResult, clientsResult] = results
+        const [statsResult, inventoryResult, invoicesResult, clientsResult, topClientsResult] = results
         
         // Extract successful responses or empty defaults
         const statsResponse = statsResult.status === 'fulfilled' ? statsResult.value : { data: {} }
         const inventoryResponse = inventoryResult.status === 'fulfilled' ? inventoryResult.value : []
         const invoicesResponse = invoicesResult.status === 'fulfilled' ? invoicesResult.value : []
         const clientsResponse = clientsResult.status === 'fulfilled' ? clientsResult.value : []
+        const topClientsResponse = topClientsResult.status === 'fulfilled' ? topClientsResult.value : []
         
         // Log any failed requests
         results.forEach((result, index) => {
-          const names = ['stats', 'inventory', 'invoices', 'clients']
+          const names = ['stats', 'inventory', 'invoices', 'clients', 'topClients']
           if (result.status === 'rejected') {
             console.error(`Failed to load ${names[index]}:`, result.reason)
           }
@@ -215,7 +213,10 @@ export default {
         }
         
         // Set clients data
-        clients.value = clientsResponse.data || []
+        clients.value = Array.isArray(clientsResponse) ? clientsResponse : (clientsResponse.data || [])
+        
+        // Set top clients from API (returns array directly)
+        topClients.value = Array.isArray(topClientsResponse) ? topClientsResponse : []
         
         console.log('Dashboard data loaded successfully:', {
           stats: stats.value,
