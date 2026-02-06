@@ -73,7 +73,7 @@ class ReportsController extends Controller
         $salesData = DB::table('invoices')
             ->selectRaw('DATE(created_at) as d, SUM(grand_total) as total, COUNT(*) as invoice_count')
             ->where('org_id', $orgId)
-            ->where('status', 'final') // Only include finalized invoices in sales reports
+            ->whereIn('status', ['final', 'paid']) // Include finalized and paid invoices in sales reports
             ->where('created_at', '>=', $startDate)
             ->groupBy('d')
             ->orderBy('d', 'desc')
@@ -88,13 +88,13 @@ class ReportsController extends Controller
             'sample_data' => $salesData->take(3)
         ]);
         
-        // Also check if we have any finalized invoices at all
+        // Also check if we have any finalized/paid invoices at all
         $totalFinalInvoices = DB::table('invoices')
             ->where('org_id', $orgId)
-            ->where('status', 'final')
+            ->whereIn('status', ['final', 'paid'])
             ->count();
             
-        \Log::info('Total finalized invoices for org', [
+        \Log::info('Total finalized/paid invoices for org', [
             'org_id' => $orgId,
             'count' => $totalFinalInvoices
         ]);
@@ -186,7 +186,7 @@ class ReportsController extends Controller
                 DB::raw('COUNT(DISTINCT invoices.id) as order_count')
             )
             ->where('invoices.org_id', $orgId)
-            ->where('invoices.status', 'final')
+            ->whereIn('invoices.status', ['final', 'paid'])
             ->where('invoices.created_at', '>=', $startDate)
             ->groupBy('inventory.id', 'inventory.name', 'inventory.sku', 'inventory.category')
             ->orderBy('total_revenue', 'desc')
@@ -232,7 +232,7 @@ class ReportsController extends Controller
             ->leftJoin('invoices', function ($join) use ($orgId, $startDate) {
                 $join->on('clients.id', '=', 'invoices.client_id')
                     ->where('invoices.org_id', '=', $orgId)
-                    ->where('invoices.status', '=', 'final')
+                    ->whereIn('invoices.status', ['final', 'paid'])
                     ->where('invoices.created_at', '>=', $startDate);
             })
             ->select(
@@ -334,7 +334,7 @@ class ReportsController extends Controller
                 DB::raw('(SELECT COUNT(*) FROM invoice_lines WHERE invoice_id = invoices.id) as line_count')
             )
             ->where('invoices.org_id', $orgId)
-            ->where('invoices.status', 'final')
+            ->whereIn('invoices.status', ['final', 'paid'])
             ->where('invoices.created_at', '>=', $startDate)
             ->orderBy('invoices.grand_total', 'desc')
             ->limit($limit)
@@ -378,7 +378,7 @@ class ReportsController extends Controller
             ->leftJoin('invoices', function ($join) use ($orgId, $startDate) {
                 $join->on('clients.id', '=', 'invoices.client_id')
                     ->where('invoices.org_id', '=', $orgId)
-                    ->where('invoices.status', '=', 'final')
+                    ->whereIn('invoices.status', ['final', 'paid'])
                     ->where('invoices.created_at', '>=', $startDate);
             })
             ->select(
@@ -492,7 +492,7 @@ class ReportsController extends Controller
                 AVG(grand_total) as avg_invoice_value
             ')
             ->where('org_id', $orgId)
-            ->where('status', 'final')
+            ->whereIn('status', ['final', 'paid'])
             ->where('created_at', '>=', $startDate)
             ->groupBy('month')
             ->orderBy('month', 'desc')

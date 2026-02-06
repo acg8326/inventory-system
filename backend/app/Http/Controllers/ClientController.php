@@ -37,11 +37,36 @@ class ClientController extends Controller
         // Get organization ID from middleware (LoadOrgSettings)
         $orgId = $request->attributes->get('org_id');
         
-        // Fetch clients for this organization only
+        // Fetch clients for this organization with invoice information
+        // has_invoices is true if the client has any finalized or paid invoices
         $clients = DB::table('clients')
-            ->where('org_id', $orgId)
-            ->orderBy('name')
-            ->get();
+            ->leftJoin('invoices', function ($join) use ($orgId) {
+                $join->on('clients.id', '=', 'invoices.client_id')
+                    ->where('invoices.org_id', '=', $orgId)
+                    ->whereIn('invoices.status', ['final', 'paid']);
+            })
+            ->select(
+                'clients.id',
+                'clients.org_id',
+                'clients.name',
+                'clients.email',
+                'clients.phone',
+                'clients.notes',
+                'clients.created_at',
+                'clients.updated_at',
+                DB::raw('COUNT(DISTINCT invoices.id) > 0 as has_invoices'),
+                DB::raw('COUNT(DISTINCT invoices.id) as invoice_count')
+            )
+            ->where('clients.org_id', $orgId)
+            ->groupBy('clients.id', 'clients.org_id', 'clients.name', 'clients.email', 'clients.phone', 'clients.notes', 'clients.created_at', 'clients.updated_at')
+            ->orderBy('clients.name')
+            ->get()
+            ->map(function ($client) {
+                // Convert has_invoices to boolean
+                $client->has_invoices = (bool) $client->has_invoices;
+                $client->invoice_count = (int) $client->invoice_count;
+                return $client;
+            });
         
         return response()->json($clients);
     }
