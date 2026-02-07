@@ -82,14 +82,24 @@ class AuthController extends Controller
                 'role' => 'admin', // First user is always admin
             ]);
 
-            // Step 3: Create default organization settings
+            // Step 3: Create default organization settings with plan-specific features
+            $isGrowth = $selectedPlan === 'growth';
             DB::table('org_settings')->insert([
                 'org_id' => $orgId,
                 'business_type' => $request->business_type ?? 'mixed',
                 'invoices_enabled' => true,
                 'customer_reports_enabled' => true,
-                'invoice_customization_enabled' => $selectedPlan === 'growth',
+                'invoice_customization_enabled' => $isGrowth,
                 'default_pricing_mode' => 'flex',
+                // Plan-gated features (synced with config/plans.php)
+                'editable_invoice_templates' => $isGrowth,
+                'active_invoice_template' => 'default',
+                'bulk_import_enabled' => $isGrowth,
+                'csv_export_enabled' => $isGrowth,
+                'low_stock_alerts_enabled' => true,
+                'invoice_status_alerts_enabled' => true,
+                'due_date_reminders_enabled' => $isGrowth,
+                'enhanced_reports_enabled' => $isGrowth,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
