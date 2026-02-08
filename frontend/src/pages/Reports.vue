@@ -182,21 +182,20 @@
         <div class="report-card">
           <h2>Inventory Reports</h2>
           <div class="chart-container">
-            <h3>Stock Levels</h3>
             <div class="bar-chart-container">
-              <svg viewBox="0 0 600 240" class="inventory-chart">
+              <svg viewBox="0 0 600 260" class="inventory-chart">
                 <!-- Background -->
-                <rect x="0" y="0" width="600" height="240" fill="#fafbfc" rx="8"/>
+                <rect x="0" y="0" width="600" height="260" fill="#fafbfc" rx="8"/>
                 
                 <!-- Grid Lines (Horizontal) -->
                 <line v-for="i in 4" :key="'invgrid-'+i" 
-                  x1="60" :y1="30 + (i-1) * 45" 
-                  x2="580" :y2="30 + (i-1) * 45" 
+                  x1="60" :y1="50 + (i-1) * 45" 
+                  x2="580" :y2="50 + (i-1) * 45" 
                   stroke="#e5e7eb" stroke-dasharray="4,4"/>
                 
                 <!-- Y-Axis Labels -->
                 <text v-for="(label, i) in inventoryYAxisLabels" :key="'invylabel-'+i"
-                  x="55" :y="34 + i * 45"
+                  x="55" :y="54 + i * 45"
                   text-anchor="end" font-size="11" fill="#6b7280"
                 >{{ label }}</text>
                 
@@ -245,7 +244,7 @@
                 </text>
                 
                 <!-- Chart Title -->
-                <text x="300" y="18" text-anchor="middle" font-size="12" font-weight="600" fill="#374151">
+                <text x="300" y="28" text-anchor="middle" font-size="12" font-weight="600" fill="#374151">
                   Current Stock Levels
                 </text>
               </svg>
@@ -950,10 +949,10 @@ export default {
       }
       
       const chartWidth = 600
-      const chartHeight = 240
+      const chartHeight = 260
       const paddingLeft = 60
       const paddingRight = 20
-      const paddingTop = 30
+      const paddingTop = 50
       const paddingBottom = 50
       const barWidth = 45
       const maxItems = 8 // Show up to 8 items
