@@ -39,7 +39,7 @@
           <span class="banner-icon">📊</span>
           <div class="banner-text">
             <strong>Unlock Enhanced Reports</strong>
-            <p>Your Basic plan includes Low Stock, Top Sales, and Top Clients reports. Upgrade to Growth for Revenue Analytics, Sales Summary, Top Products, Customer Insights, and CSV export.</p>
+            <p>Your Basic plan includes Low Stock and Sales Overview reports. Upgrade to Growth for Revenue Analytics, Sales Summary, Top Products, Customer Reports, Customer Insights, and CSV export.</p>
           </div>
           <router-link to="/settings" class="btn btn-primary btn-sm">
             Upgrade Plan
@@ -257,32 +257,45 @@
           </div>
         </div>
 
-        <!-- Customer Reports -->
-        <div class="report-card">
-          <h2>Customer Reports</h2>
-          <div class="customer-table" v-if="topCustomers.length > 0">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Top customers</th>
-                  <th>Revenue</th>
-                  <th>Trend</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="customer in topCustomers" :key="customer.id">
-                  <td>{{ customer.name }}</td>
-                  <td>{{ formatCurrency(customer.revenue) }}</td>
-                  <td>
-                    <div class="mini-spark" :class="customer.trendClass"></div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+        <!-- Customer Reports (Growth Only) -->
+        <div class="report-card" :class="{ 'locked-report': !canAccessEnhancedReports }">
+          <div class="report-header">
+            <h2>
+              <i class="bi bi-people me-2"></i>Customer Reports
+              <span v-if="!canAccessEnhancedReports" class="lock-badge">🔒 Growth</span>
+            </h2>
           </div>
-          <div v-else class="empty-state">
-            <i class="bi bi-people text-muted"></i>
-            <p class="text-muted">No customer data available</p>
+          <div v-if="canAccessEnhancedReports">
+            <p class="report-subtitle">Top customers by paid invoices</p>
+            <div class="customer-table" v-if="topCustomers.length > 0">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Customer</th>
+                    <th>Paid Revenue</th>
+                    <th>Invoices</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="customer in topCustomers" :key="customer.client_id">
+                    <td>{{ customer.client_name }}</td>
+                    <td>{{ formatCurrency(customer.total_revenue) }}</td>
+                    <td>{{ customer.invoice_count }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div v-else class="empty-state">
+              <i class="bi bi-people text-muted"></i>
+              <p class="text-muted">No paid invoice data available</p>
+            </div>
+          </div>
+          <div v-else class="locked-overlay">
+            <div class="locked-content">
+              <i class="bi bi-lock-fill"></i>
+              <p>Upgrade to Growth to see top customer insights</p>
+              <router-link to="/settings" class="btn btn-primary btn-sm">Upgrade Plan</router-link>
+            </div>
           </div>
         </div>
       </div>
@@ -643,14 +656,6 @@ export default {
           ApiService.getLowStockAlert().catch(err => {
             console.error('Low Stock API Error:', err)
             return { data: [], error: err.message }
-          }),
-          ApiService.getClients().catch(err => {
-            console.error('Clients API Error:', err)
-            return { data: [], error: err.message }
-          }),
-          ApiService.getInvoices().catch(err => {
-            console.error('Invoices API Error:', err)
-            return { data: [], error: err.message }
           })
         ]
         
@@ -663,18 +668,21 @@ export default {
           ApiService.getCustomerInsights({ days: 365, limit: 15 }).catch(err => {
             console.error('Customer Insights API Error:', err)
             return { data: [], error: err.message }
+          }),
+          ApiService.getTopClients({ days: dateRange.value, limit: 5 }).catch(err => {
+            console.error('Top Clients API Error:', err)
+            return { data: [], error: err.message }
           })
-        ] : [Promise.resolve([]), Promise.resolve([])]
+        ] : [Promise.resolve([]), Promise.resolve([]), Promise.resolve([])]
         
         const [
           salesResponse,
           inventoryResponse,
           revenueResponse,
           lowStockResponse,
-          clientsResponse,
-          invoicesResponse,
           topProductsResponse,
-          customerInsightsResponse
+          customerInsightsResponse,
+          topClientsResponse
         ] = await Promise.all([...basePromises, ...enhancedPromises])
         
         console.log('API calls completed')
@@ -684,8 +692,6 @@ export default {
           salesResponse: salesResponse,
           inventoryResponse: inventoryResponse,
           revenueResponse: revenueResponse,
-          invoicesResponse: invoicesResponse,
-          clientsResponse: clientsResponse,
           lowStockResponse: lowStockResponse
         })
         
@@ -694,8 +700,6 @@ export default {
         if (salesResponse.error) apiErrors.push(`Sales: ${salesResponse.error}`)
         if (inventoryResponse.error) apiErrors.push(`Inventory: ${inventoryResponse.error}`)
         if (revenueResponse.error) apiErrors.push(`Revenue: ${revenueResponse.error}`)
-        if (invoicesResponse.error) apiErrors.push(`Invoices: ${invoicesResponse.error}`)
-        if (clientsResponse.error) apiErrors.push(`Clients: ${clientsResponse.error}`)
         if (lowStockResponse.error) apiErrors.push(`Low Stock: ${lowStockResponse.error}`)
         
         if (apiErrors.length > 0) {
@@ -757,20 +761,17 @@ export default {
         // Process low stock alerts
         lowStockAlert.value = lowStockResponse.data || []
         
-        // Calculate top customers based on invoices
-        const clients = clientsResponse.data || []
-        const invoices = invoicesResponse.data || []
-        console.log('Invoice data for customer calculation:', invoices)
-        console.log('Finalized invoices:', invoices.filter(inv => inv.status === 'final'))
-        topCustomers.value = calculateTopCustomers(clients, invoices)
-        
         // Process enhanced reports data (Growth tier)
         if (canAccessEnhancedReports.value) {
           topProducts.value = topProductsResponse.data || topProductsResponse || []
           customerInsights.value = customerInsightsResponse.data || customerInsightsResponse || []
+          topCustomers.value = Array.isArray(topClientsResponse) 
+            ? topClientsResponse 
+            : (topClientsResponse.data || [])
           console.log('Enhanced reports loaded:', {
             topProductsCount: topProducts.value.length,
-            customerInsightsCount: customerInsights.value.length
+            customerInsightsCount: customerInsights.value.length,
+            topCustomersCount: topCustomers.value.length
           })
         }
         
@@ -781,10 +782,7 @@ export default {
         console.log('Reports data loaded successfully:', {
           salesCount: salesSummary.value.length,
           inventoryCount: inventoryStatus.value.length,
-          revenueCount: revenueData.value.length,
-          topCustomersCount: topCustomers.value.length,
-          finalInvoiceCount: invoices.filter(inv => inv.status === 'final').length,
-          totalInvoiceCount: invoices.length
+          revenueCount: revenueData.value.length
         })
         
       } catch (err) {
@@ -832,30 +830,6 @@ export default {
       
       console.log('processSalesData final output:', processed)
       return processed
-    }
-    
-    function calculateTopCustomers(clients, invoices) {
-      const customerRevenue = new Map()
-      
-      // Calculate revenue per customer
-      invoices.forEach(invoice => {
-        if (invoice.status === 'final' || invoice.status === 'paid') {
-          const clientId = invoice.client_id
-          const revenue = customerRevenue.get(clientId) || 0
-          customerRevenue.set(clientId, revenue + (invoice.grand_total || 0))
-        }
-      })
-      
-      // Map to customer objects and sort
-      return clients
-        .map(client => ({
-          ...client,
-          revenue: customerRevenue.get(client.id) || 0,
-          trendClass: Math.random() > 0.5 ? 'positive' : 'neutral' // Mock trend
-        }))
-        .filter(client => client.revenue > 0)
-        .sort((a, b) => b.revenue - a.revenue)
-        .slice(0, 5) // Top 5 customers
     }
     
     function generateSalesChartData() {
@@ -1197,6 +1171,12 @@ export default {
   font-size: 20px;
   font-weight: 700;
   color: var(--gosevia-dark, #0f172a);
+}
+
+.report-subtitle {
+  margin: -12px 0 16px;
+  font-size: 13px;
+  color: var(--muted, #6b7280);
 }
 
 .kpi-card {

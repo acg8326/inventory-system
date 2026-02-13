@@ -605,6 +605,24 @@
                 
                 <div class="settings-form">
                   <div class="form-group">
+                    <label class="form-label">Default Tax Rate (%)</label>
+                    <div class="tax-input-group">
+                      <input 
+                        type="number" 
+                        v-model.number="settings.default_tax_rate" 
+                        class="form-control tax-input"
+                        min="0"
+                        max="100"
+                        step="0.01"
+                      />
+                      <span class="tax-suffix">%</span>
+                    </div>
+                    <p class="help-text">Default tax rate applied to new invoice line items. Philippine VAT standard is 12%.</p>
+                  </div>
+                  
+                  <div class="divider"></div>
+                  
+                  <div class="form-group">
                     <label class="form-label">Active Invoice Template</label>
                     <select v-model="settings.active_invoice_template" @change="updateSettings" class="form-control">
                       <option value="default">Default</option>
@@ -647,6 +665,14 @@
                       />
                       <span class="toggle-slider"></span>
                     </label>
+                  </div>
+                  
+                  <div class="divider"></div>
+                  
+                  <div class="form-actions">
+                    <button class="btn btn-primary" @click="updateSettings">
+                      Save Invoice Settings
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1711,6 +1737,7 @@ export default {
       customer_reports_enabled: true,
       invoice_customization_enabled: true,
       default_pricing_mode: 'flex',
+      default_tax_rate: 12, // Philippine VAT default
       // Inventory mode settings (from add_inventory_settings migration)
       inventory_mode: 'invoice',
       allow_stock_restoration: true,
@@ -1918,6 +1945,7 @@ export default {
           customer_reports_enabled: settings.value.customer_reports_enabled,
           invoice_customization_enabled: settings.value.invoice_customization_enabled,
           default_pricing_mode: settings.value.default_pricing_mode,
+          default_tax_rate: settings.value.default_tax_rate,
           inventory_mode: settings.value.inventory_mode,
           allow_stock_restoration: settings.value.allow_stock_restoration,
           require_void_approval: settings.value.require_void_approval,
@@ -3180,6 +3208,26 @@ h1 {
   border-color: #dc3545;
 }
 
+/* Tax Input Group */
+.tax-input-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 180px;
+}
+
+.tax-input {
+  flex: 1;
+  text-align: right;
+  font-weight: 600;
+}
+
+.tax-suffix {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--muted, #6b7280);
+}
+
 /* Password Input Wrapper */
 .password-input-wrapper {
   position: relative;
@@ -3290,6 +3338,15 @@ h1 {
 .btn.btn-secondary:hover {
   background: #f8f9fa;
   color: #111827;
+}
+
+/* Form Actions */
+.form-actions {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border, #e5e7eb);
+  display: flex;
+  justify-content: flex-end;
 }
 
 /* Section Spacing */

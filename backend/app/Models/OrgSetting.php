@@ -19,6 +19,7 @@ class OrgSetting extends Model
         'customer_reports_enabled', 
         'invoice_customization_enabled',
         'default_pricing_mode',
+        'default_tax_rate',
         'inventory_mode',
         'allow_stock_restoration',
         'require_void_approval',
@@ -32,7 +33,8 @@ class OrgSetting extends Model
         'invoice_customization_enabled' => 'boolean',
         'allow_stock_restoration' => 'boolean',
         'require_void_approval' => 'boolean',
-        'void_time_limit_hours' => 'integer'
+        'void_time_limit_hours' => 'integer',
+        'default_tax_rate' => 'decimal:2'
     ];
     
     // Relationship: OrgSetting belongs to an organization

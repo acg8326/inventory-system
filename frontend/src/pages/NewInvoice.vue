@@ -352,8 +352,15 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ApiService from '../services/api.js'
+import { useOrganizationStore } from '../stores/organization.js'
 
 const router = useRouter()
+const orgStore = useOrganizationStore()
+
+// Default tax rate from org settings (Philippine VAT = 12%)
+const defaultTaxRate = computed(() => {
+  return orgStore.settings?.default_tax_rate ?? 12
+})
 
 // State Management
 const clients = ref([])
@@ -446,6 +453,14 @@ const isFormValid = computed(() => {
 
 // Lifecycle
 onMounted(async () => {
+  // Load org settings first to get default tax rate
+  await orgStore.loadSettings()
+  
+  // Set default tax rate on initial line
+  if (invoiceForm.value.lines.length > 0) {
+    invoiceForm.value.lines[0].tax_rate = defaultTaxRate.value
+  }
+  
   await Promise.all([
     loadClients(),
     loadProducts()
@@ -646,7 +661,7 @@ const addLine = () => {
     final_price: 0,
     line_discount_type: 'percent',
     line_discount_value: 0,
-    tax_rate: 0
+    tax_rate: defaultTaxRate.value
   })
 }
 

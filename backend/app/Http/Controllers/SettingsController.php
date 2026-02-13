@@ -180,6 +180,7 @@ class SettingsController extends Controller
             
             // Pricing and calculation settings
             'default_pricing_mode' => 'sometimes|in:fixed,flex',
+            'default_tax_rate' => 'sometimes|numeric|min:0|max:100',
             
             // Inventory settings
             'inventory_mode' => 'sometimes|in:invoice,manual,auto',
@@ -249,6 +250,7 @@ class SettingsController extends Controller
             'invoice_status_alerts_enabled' => true,
             'due_date_reminders_enabled' => false,
             'enhanced_reports_enabled' => false,
+            'default_tax_rate' => 12.00,
             'updated_at' => now(),
             'created_at' => now()
         ];

@@ -13,133 +13,163 @@
         <button class="alert-close" @click="clearSuccess">&times;</button>
       </div>
 
-      <!-- Split Layout -->
-      <div class="split">
-        <!-- Hero Card -->
-        <div class="hero-card">
-          <div class="brand brand-hero">
-            <span class="logo logo-hero"></span>
-            <span>GoSevia</span>
-          </div>
-          <h1 class="hero-title">Insightful.<br/>Effortless. Focused.</h1>
-          <div class="hero-chart"></div>
+      <!-- Profile Header -->
+      <div class="profile-header">
+        <div class="profile-avatar">
+          <span class="avatar-initials">{{ profileForm.name ? profileForm.name.charAt(0).toUpperCase() : 'U' }}</span>
         </div>
+        <div class="profile-header-info">
+          <h1 class="profile-title">{{ profileForm.name || 'Your Profile' }}</h1>
+          <p class="profile-email">{{ profileForm.email }}</p>
+        </div>
+      </div>
 
-        <!-- Profile Content -->
-        <div class="profile-content">
-          <h1 class="profile-title">Profile</h1>
-          
-          <!-- Profile Card -->
-          <div class="card profile-card">
-            <!-- User Info Section -->
-            <h2>User Info</h2>
-            <form @submit.prevent="updateProfile" class="form-grid user-info-form">
+      <!-- Profile Cards Grid -->
+      <div class="profile-grid">
+        <!-- User Info Card -->
+        <div class="card profile-card">
+          <div class="card-header">
+            <i class="bi bi-person"></i>
+            <h2>Personal Information</h2>
+          </div>
+          <form @submit.prevent="updateProfile" class="form-stack">
+            <div class="form-group">
+              <label class="form-label">Full Name</label>
               <input
                 v-model="profileForm.name"
                 class="input"
                 :class="{ 'error': profileErrors.name }"
-                :placeholder="profileForm.name || 'Full Name'"
+                placeholder="Enter your name"
                 :disabled="profileLoading"
                 @blur="validateProfileField('name')"
                 @input="clearProfileFieldError('name')"
               />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Email Address</label>
               <input
                 v-model="profileForm.email"
                 class="input"
                 :class="{ 'error': profileErrors.email }"
-                :placeholder="profileForm.email || 'Email Address'"
+                placeholder="Enter your email"
                 type="email"
                 :disabled="profileLoading"
                 @blur="validateProfileField('email')"
                 @input="clearProfileFieldError('email')"
               />
-            </form>
-            <div class="form-actions">
-              <button
-                class="btn btn-save"
-                @click="updateProfile"
-                :disabled="profileLoading || !hasProfileChanges"
-              >
-                {{ profileLoading ? 'Saving...' : 'Save Changes' }}
-              </button>
             </div>
+          </form>
+          <div class="form-actions">
+            <button
+              class="btn btn-save"
+              @click="updateProfile"
+              :disabled="profileLoading || !hasProfileChanges"
+            >
+              {{ profileLoading ? 'Saving...' : 'Save Changes' }}
+            </button>
+          </div>
+        </div>
 
-            <div class="divider"></div>
-
-            <!-- Change Password Section -->
+        <!-- Change Password Card -->
+        <div class="card profile-card">
+          <div class="card-header">
+            <i class="bi bi-shield-lock"></i>
             <h2>Change Password</h2>
-            <form @submit.prevent="changePassword" class="form-grid password-form">
+          </div>
+          <form @submit.prevent="changePassword" class="form-stack">
+            <div class="form-group">
+              <label class="form-label">Current Password</label>
               <input
                 v-model="passwordForm.current_password"
                 class="input"
                 :class="{ 'error': passwordErrors.current_password }"
-                placeholder="Current Password"
+                placeholder="Enter current password"
                 type="password"
                 :disabled="passwordLoading"
                 @blur="validatePasswordField('current_password')"
                 @input="clearPasswordFieldError('current_password')"
               />
+            </div>
+            <div class="form-group">
+              <label class="form-label">New Password</label>
               <input
                 v-model="passwordForm.password"
                 class="input"
                 :class="{ 'error': passwordErrors.password }"
-                placeholder="New Password"
+                placeholder="Enter new password"
                 :type="showNewPassword ? 'text' : 'password'"
                 :disabled="passwordLoading"
                 @blur="validatePasswordField('password')"
                 @input="clearPasswordFieldError('password')"
               />
+            </div>
+            <div class="form-group">
+              <label class="form-label">Confirm Password</label>
               <input
                 v-model="passwordForm.password_confirmation"
                 class="input"
                 :class="{ 'error': passwordErrors.password_confirmation }"
-                placeholder="Confirm Password"
+                placeholder="Confirm new password"
                 type="password"
                 :disabled="passwordLoading"
                 @blur="validatePasswordField('password_confirmation')"
                 @input="clearPasswordFieldError('password_confirmation')"
               />
-            </form>
-            <div class="form-actions">
-              <button
-                class="btn btn-save"
-                @click="changePassword"
-                :disabled="passwordLoading || !hasPasswordChanges"
-              >
-                {{ passwordLoading ? 'Changing Password...' : 'Change Password' }}
-              </button>
             </div>
+          </form>
+          <div class="form-actions">
+            <button
+              class="btn btn-save"
+              @click="changePassword"
+              :disabled="passwordLoading || !hasPasswordChanges"
+            >
+              {{ passwordLoading ? 'Changing...' : 'Update Password' }}
+            </button>
+          </div>
+        </div>
 
-            <div class="divider"></div>
-
-            <!-- Organization Section -->
+        <!-- Organization Card -->
+        <div class="card profile-card">
+          <div class="card-header">
+            <i class="bi bi-building"></i>
             <h2>Organization</h2>
-            
-            <form @submit.prevent="updateOrganization" class="org-form">
+          </div>
+          <form @submit.prevent="updateOrganization" class="form-stack">
+            <div class="form-group">
+              <label class="form-label">Organization Name</label>
               <input
                 v-model="orgForm.name"
-                class="input org-input"
+                class="input"
                 :class="{ 'error': orgErrors.name }"
-                placeholder="Organization Name"
+                placeholder="Enter organization name"
                 :disabled="orgLoading"
                 @blur="validateOrgField('name')"
                 @input="clearOrgFieldError('name')"
               />
-            </form>
-            <div class="form-actions">
-              <button
-                class="btn btn-save"
-                @click="updateOrganization"
-                :disabled="orgLoading || !hasOrgChanges"
-              >
-                {{ orgLoading ? 'Saving...' : 'Save Organization' }}
-              </button>
             </div>
-            
-            <!-- Logout Section -->
-            <div class="logout-section">
-              <button class="logout-btn" @click="handleLogout">Log out</button>
-            </div>
+          </form>
+          <div class="form-actions">
+            <button
+              class="btn btn-save"
+              @click="updateOrganization"
+              :disabled="orgLoading || !hasOrgChanges"
+            >
+              {{ orgLoading ? 'Saving...' : 'Save Organization' }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Account Actions Card -->
+        <div class="card profile-card account-card">
+          <div class="card-header">
+            <i class="bi bi-gear"></i>
+            <h2>Account</h2>
+          </div>
+          <div class="account-actions">
+            <button class="logout-btn" @click="handleLogout">
+              <i class="bi bi-box-arrow-right"></i>
+              Log out
+            </button>
           </div>
         </div>
       </div>
@@ -612,17 +642,11 @@ export default {
   --muted: #5b6b83;
   --border: #e5e7eb;
   --border-2: #eef2f7;
-  --sidebar: #0f1a25;
-  --sidebar-ink: #e5e7eb;
   --accent: #ff6b5f;
-  --accent-600: #ff6b5f;
   --accent-700: #ff5b4d;
   --success: #cde7df;
   --warn: #ffe3df;
-  --info: #d7e7ff;
   --radius: 14px;
-  --r-sm: 10px;
-  --shadow: 0 10px 30px rgba(17,24,39,.08);
   --shadow-soft: 0 2px 8px rgba(17,24,39,.06);
 }
 
@@ -635,103 +659,129 @@ export default {
   background: var(--bg);
 }
 
-.brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: 800;
-  color: var(--ink);
-  margin-bottom: 22px;
-}
-
-.logo {
-  display: inline-flex;
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  align-items: center;
-  justify-content: center;
-  background: #ff6b5f20;
-}
-
 .main-content {
   padding: 32px;
-  display: block;
+  max-width: 900px;
+  margin: 0 auto;
   background: var(--bg);
 }
 
-.split {
-  display: grid;
-  grid-template-columns: 1fr 480px;
-  gap: 22px;
-  align-items: start;
-}
-
-.hero-card {
+/* Profile Header */
+.profile-header {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 32px;
+  padding: 24px;
   background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 18px;
-  padding: 24px;
+  border-radius: var(--radius);
   box-shadow: var(--shadow-soft);
 }
 
-.hero-title {
-  margin: 4px 0 10px;
-  font-size: 28px;
-  letter-spacing: -0.01em;
-  color: var(--ink);
-  font-weight: 700;
+.profile-avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ff6b5f 0%, #ff8a7a 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
-.hero-chart {
-  background: linear-gradient(135deg, #fff7f6 0%, #ffeae7 100%);
-  border: 1px solid #ffccc7;
-  border-radius: 16px;
-  height: 180px;
-  margin-top: 16px;
-  position: relative;
+.avatar-initials {
+  font-size: 28px;
+  font-weight: 700;
+  color: #fff;
+  text-transform: uppercase;
+}
+
+.profile-header-info {
+  flex: 1;
 }
 
 .profile-title {
-  margin: 6px 0 16px;
-  font-size: 28px;
-  letter-spacing: -0.01em;
+  margin: 0 0 4px;
+  font-size: 24px;
+  font-weight: 700;
   color: var(--ink);
-  background: var(--bg);
 }
 
+.profile-email {
+  margin: 0;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* Profile Grid */
+.profile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
+}
+
+/* Card Styles */
 .card {
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 18px;
+  padding: 24px;
+  box-shadow: var(--shadow-soft);
 }
 
-.profile-card h2 {
-  margin: 0 0 12px;
-  font-size: 20px;
+.profile-card {
+  display: flex;
+  flex-direction: column;
 }
 
-.form-grid {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
+.card-header {
+  display: flex;
+  align-items: center;
   gap: 12px;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-2);
 }
 
-.user-info-form {
-  grid-template-columns: 1fr 1fr;
+.card-header i {
+  font-size: 20px;
+  color: var(--accent);
 }
 
-.password-form {
-  grid-template-columns: 1fr 1fr;
+.card-header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Form Styles */
+.form-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.form-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
 }
 
 .input {
   border: 1px solid var(--border);
   background: var(--panel);
-  padding: 12px 12px;
+  padding: 12px 14px;
   border-radius: 10px;
   width: 100%;
+  font-size: 14px;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
   transition: all 0.15s ease;
 }
@@ -746,13 +796,8 @@ export default {
   border-color: #ef4444;
 }
 
-.org-input {
-  grid-column: span 6;
-  margin-top: 10px;
-}
-
 .form-actions {
-  margin-top: 10px;
+  margin-top: 16px;
   display: flex;
   justify-content: flex-end;
 }
@@ -761,58 +806,69 @@ export default {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   background: var(--accent);
   color: #fff;
-  font-weight: 700;
+  font-weight: 600;
+  font-size: 14px;
   border: 0;
-  border-radius: 12px;
-  padding: 12px 16px;
+  border-radius: 10px;
+  padding: 10px 18px;
   cursor: pointer;
-  box-shadow: 0 8px 18px rgba(255,110,97,.35);
+  box-shadow: 0 4px 12px rgba(255,110,97,.25);
   transition: all 0.15s ease;
 }
 
 .btn-save:hover {
   background: var(--accent-700);
   transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(255,110,97,.35);
 }
 
 .btn-save:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: not-allowed;
   transform: none;
+  box-shadow: none;
 }
 
-.divider {
-  height: 1px;
-  background: var(--border-2);
-  margin: 18px 0;
+/* Account Card */
+.account-card {
+  grid-column: span 2;
 }
 
-.logout-section {
-  margin-top: 22px;
+.account-actions {
   display: flex;
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
 .logout-btn {
-  padding: 10px 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
   border-radius: 10px;
   font-weight: 600;
-  color: #1f2937;
+  font-size: 14px;
+  color: #6b7280;
   text-decoration: none;
-  background: transparent;
-  border: none;
+  background: #f3f4f6;
+  border: 1px solid var(--border);
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
-.logout-btn:hover {
-  background: #11182710;
-  color: #ef4444;
+.logout-btn i {
+  font-size: 16px;
 }
 
+.logout-btn:hover {
+  background: #fef2f2;
+  color: #ef4444;
+  border-color: #fecaca;
+}
+
+/* Alerts */
 .alert {
   padding: 16px 20px;
   border-radius: 12px;
@@ -850,30 +906,23 @@ export default {
   opacity: 1;
 }
 
-@media (max-width: 1100px) {
-  .layout {
-    grid-template-columns: 72px 1fr;
+/* Responsive */
+@media (max-width: 768px) {
+  .main-content {
+    padding: 20px;
   }
-  .sidebar {
-    padding: 18px 12px;
-  }
-  .brand span:last-child {
-    display: none;
-  }
-  .nav-link span {
-    display: none;
-  }
-}
-
-@media (max-width: 880px) {
-  .split {
+  
+  .profile-grid {
     grid-template-columns: 1fr;
   }
-  .user-info-form {
-    grid-template-columns: 1fr;
+  
+  .account-card {
+    grid-column: span 1;
   }
-  .password-form {
-    grid-template-columns: 1fr;
+  
+  .profile-header {
+    flex-direction: column;
+    text-align: center;
   }
 }
 </style>
