@@ -132,6 +132,11 @@ router.beforeEach(async (to, from, next) => {
     return
   }
   
+  // Initialize organization data for authenticated users (includes subscription)
+  if (authStore.isAuthenticated && !orgStore.organization?.id) {
+    await orgStore.initializeOrganization()
+  }
+  
   // Check if route requires admin role (staff users cannot access)
   if (to.meta.requiresAdmin && authStore.userRole === 'staff') {
     // Redirect staff users to dashboard

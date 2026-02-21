@@ -394,6 +394,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
+import { useOrganizationStore } from '../stores/organization.js'
 import AlertMessage from '../components/common/AlertMessage.vue'
 import { registerSchema } from '../utils/validators.js'
 import ApiService from '../services/api.js'
@@ -406,6 +407,7 @@ export default {
   setup() {
     const router = useRouter()
     const authStore = useAuthStore()
+    const orgStore = useOrganizationStore()
     
     // Form state
     const currentStep = ref(1)
@@ -670,6 +672,9 @@ export default {
         
         if (result.success) {
           success.value = 'Account created successfully! Redirecting to dashboard...'
+          
+          // Load organization data including subscription status
+          await orgStore.initializeOrganization()
           
           setTimeout(() => {
             router.push('/')
