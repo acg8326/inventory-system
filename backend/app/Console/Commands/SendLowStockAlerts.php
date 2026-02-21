@@ -50,8 +50,8 @@ class SendLowStockAlerts extends Command
         // Get organizations with email alerts enabled (Growth tier only)
         $query = DB::table('orgs')
             ->join('org_settings', 'orgs.id', '=', 'org_settings.org_id')
-            ->select('orgs.id', 'orgs.name', 'orgs.plan', 'org_settings.low_stock_alert_enabled')
-            ->where('org_settings.low_stock_alert_enabled', true)
+            ->select('orgs.id', 'orgs.name', 'orgs.plan', 'org_settings.low_stock_alerts_enabled')
+            ->where('org_settings.low_stock_alerts_enabled', true)
             ->where('orgs.plan', 'growth'); // Only Growth tier has email alerts
 
         if ($specificOrg) {
@@ -76,10 +76,10 @@ class SendLowStockAlerts extends Command
 
             // Get low stock items for this organization
             $lowStockItems = DB::table('inventory')
-                ->select('id', 'name', 'sku', 'qty_on_hand', 'reorder_point', 'category')
+                ->select('id', 'name', 'sku', 'qty_on_hand', 'reorder_level', 'category')
                 ->where('org_id', $org->id)
-                ->whereRaw('qty_on_hand <= reorder_point')
-                ->where('reorder_point', '>', 0)
+                ->whereRaw('qty_on_hand <= reorder_level')
+                ->where('reorder_level', '>', 0)
                 ->orderBy('qty_on_hand', 'asc')
                 ->get()
                 ->map(fn($item) => (array) $item)

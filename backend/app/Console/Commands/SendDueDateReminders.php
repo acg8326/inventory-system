@@ -54,8 +54,8 @@ class SendDueDateReminders extends Command
         // Get organizations with due date reminders enabled (Growth tier only)
         $query = DB::table('orgs')
             ->join('org_settings', 'orgs.id', '=', 'org_settings.org_id')
-            ->select('orgs.id', 'orgs.name', 'orgs.plan', 'org_settings.due_date_reminder_enabled')
-            ->where('org_settings.due_date_reminder_enabled', true)
+            ->select('orgs.id', 'orgs.name', 'orgs.plan', 'org_settings.due_date_reminders_enabled')
+            ->where('org_settings.due_date_reminders_enabled', true)
             ->where('orgs.plan', 'growth');
 
         if ($specificOrg) {
