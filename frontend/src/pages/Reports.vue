@@ -564,10 +564,18 @@ export default {
       console.log('inventoryStatus.value:', inventoryStatus.value)
       console.log('revenueData.value:', revenueData.value)
       
-      // Calculate monthly revenue first
-      const monthlyRevenue = revenueData.value.reduce((sum, month) => sum + (month.revenue || 0), 0)
+      // Calculate total revenue from all available months
+      const totalRevenue = revenueData.value.reduce((sum, month) => sum + (month.revenue || 0), 0)
+      const monthsOfData = revenueData.value.length || 1
       
-      // Simple calculation based on sales vs inventory
+      // Annualize the revenue (12 months / actual months of data)
+      const annualizedRevenue = (totalRevenue / monthsOfData) * 12
+      
+      console.log('Total revenue:', totalRevenue)
+      console.log('Months of data:', monthsOfData)
+      console.log('Annualized revenue:', annualizedRevenue)
+      
+      // Calculate current inventory value
       let totalInventoryValue = 0
       let hasValidPricing = false
       
@@ -584,13 +592,12 @@ export default {
       }, 0)
       
       console.log('Total inventory value:', totalInventoryValue)
-      console.log('Monthly revenue:', monthlyRevenue)
       
       // If no pricing data, use a simple turnover based on quantity vs revenue
       if (!hasValidPricing && inventoryStatus.value.length > 0) {
         const totalQty = inventoryStatus.value.reduce((sum, item) => sum + (item.qty_on_hand || 0), 0)
-        if (totalQty > 0 && monthlyRevenue > 0) {
-          const turnoverByQty = (monthlyRevenue / totalQty / 1000) // Simple approximation
+        if (totalQty > 0 && annualizedRevenue > 0) {
+          const turnoverByQty = annualizedRevenue / (totalQty * 100) // Simple approximation assuming avg price of 100
           console.log('Using quantity-based turnover approximation:', turnoverByQty)
           return turnoverByQty.toFixed(1)
         }
@@ -605,11 +612,12 @@ export default {
           return 'N/A'
         } else {
           console.log('No inventory items found')
-          return monthlyRevenue > 0 ? 'Service' : '0.0'
+          return annualizedRevenue > 0 ? 'Service' : '0.0'
         }
       }
       
-      const turnover = monthlyRevenue / totalInventoryValue
+      // Inventory Turnover = Annualized Revenue / Current Inventory Value
+      const turnover = annualizedRevenue / totalInventoryValue
       console.log('Calculated turnover:', turnover)
       return turnover.toFixed(1)
     })
