@@ -25,6 +25,19 @@ export const useOrganizationStore = defineStore('organization', () => {
   })
   const upgradeAvailable = ref(null)
 
+  // Subscription State
+  const subscription = ref({
+    status: 'active',
+    days_remaining: null,
+    is_expired: false,
+    is_trial: false,
+    trial_ends_at: null,
+    paid_until: null,
+    urgency: 'none',
+    show_trial_banner: false,
+    show_expired_overlay: false,
+  })
+
   // Getters
   const businessType = computed(() => settings.value?.business_type || 'mixed')
   const isInvoiceBasedInventory = computed(() => inventoryMode.value?.is_invoice_based ?? true)
@@ -51,6 +64,15 @@ export const useOrganizationStore = defineStore('organization', () => {
   const canUseEnhancedReports = computed(() => planHasFeature(planSlug.value, 'enhancedReports'))
   const hasDueDateReminders = computed(() => planHasFeature(planSlug.value, 'dueDateReminders'))
   const hasManualPriceEditing = computed(() => planHasFeature(planSlug.value, 'manualPriceEditing'))
+
+  // Subscription Getters
+  const subscriptionStatus = computed(() => subscription.value.status)
+  const subscriptionDaysRemaining = computed(() => subscription.value.days_remaining)
+  const isTrial = computed(() => subscription.value.is_trial)
+  const isSubscriptionExpired = computed(() => subscription.value.is_expired)
+  const subscriptionUrgency = computed(() => subscription.value.urgency)
+  const showTrialBanner = computed(() => subscription.value.show_trial_banner)
+  const showExpiredOverlay = computed(() => subscription.value.show_expired_overlay)
 
   // Actions
   async function loadSettings() {
@@ -142,7 +164,8 @@ export const useOrganizationStore = defineStore('organization', () => {
       loadSettings(),
       loadFeatures(),
       loadInventoryMode(),
-      loadPlanData()
+      loadPlanData(),
+      loadSubscriptionStatus()
     ]
     
     try {
@@ -151,6 +174,31 @@ export const useOrganizationStore = defineStore('organization', () => {
     } catch (err) {
       console.error('Failed to initialize organization data:', err)
       return { success: false, error: 'Failed to load organization data' }
+    }
+  }
+
+  async function loadSubscriptionStatus() {
+    try {
+      const response = await ApiService.getSubscriptionStatus()
+      console.log('loadSubscriptionStatus response:', response)
+      
+      if (response.success && response.data) {
+        subscription.value = {
+          status: response.data.status,
+          days_remaining: response.data.days_remaining,
+          is_expired: response.data.is_expired,
+          is_trial: response.data.is_trial,
+          trial_ends_at: response.data.trial_ends_at,
+          paid_until: response.data.paid_until,
+          urgency: response.data.urgency,
+          show_trial_banner: response.data.show_trial_banner,
+          show_expired_overlay: response.data.show_expired_overlay,
+        }
+      }
+      return { success: true, data: response.data }
+    } catch (err) {
+      console.log('Subscription status not available, using defaults:', err.message)
+      return { success: false, error: 'Failed to load subscription status' }
     }
   }
   
@@ -244,6 +292,7 @@ export const useOrganizationStore = defineStore('organization', () => {
     currentPlan,
     planUsage,
     upgradeAvailable,
+    subscription,
     
     // Getters
     businessType,
@@ -261,6 +310,14 @@ export const useOrganizationStore = defineStore('organization', () => {
     canUseEnhancedReports,
     hasDueDateReminders,
     hasManualPriceEditing,
+    // Subscription Getters
+    subscriptionStatus,
+    subscriptionDaysRemaining,
+    isTrial,
+    isSubscriptionExpired,
+    subscriptionUrgency,
+    showTrialBanner,
+    showExpiredOverlay,
     
     // Actions
     fetchOrganization,
@@ -272,6 +329,7 @@ export const useOrganizationStore = defineStore('organization', () => {
     updateInventoryMode,
     initializeOrganization,
     loadPlanData,
+    loadSubscriptionStatus,
     checkFeatureAccess,
     checkReportAccess,
     clearError

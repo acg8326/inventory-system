@@ -11,7 +11,16 @@ class Org extends Model
     
     protected $fillable = [
         'name',
-        'plan'
+        'plan',
+        'subscription_status',
+        'trial_ends_at',
+        'paid_until',
+        'payment_customer_id',
+    ];
+
+    protected $casts = [
+        'trial_ends_at' => 'date',
+        'paid_until' => 'date',
     ];
     
     // Relationship: Org has many users

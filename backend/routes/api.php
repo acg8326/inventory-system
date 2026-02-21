@@ -17,6 +17,7 @@ use App\Http\Controllers\ImportController;
 use App\Http\Controllers\PlanController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\InvoiceTemplateController;
+use App\Http\Controllers\SubscriptionController;
 
 /*
 |--------------------------------------------------------------------------
@@ -170,7 +171,7 @@ Route::get('/seed-data', function () {
 });
 
 // Protected routes (require Sanctum authentication + multi-tenant middleware)
-Route::middleware(['auth:sanctum', 'load.org.settings'])->group(function () {
+Route::middleware(['auth:sanctum', 'load.org.settings', 'check.subscription'])->group(function () {
     
     // Auth routes
     Route::post('/logout', [AuthController::class, 'logout']);
@@ -191,6 +192,16 @@ Route::middleware(['auth:sanctum', 'load.org.settings'])->group(function () {
         Route::post('/upgrade', [PlanController::class, 'requestUpgrade']);
         // DEV ONLY: Remove before production!
         Route::post('/switch-dev', [PlanController::class, 'switchDev']);
+    });
+    
+    // Subscription routes
+    Route::prefix('subscription')->group(function () {
+        Route::get('/status', [SubscriptionController::class, 'status']);
+        Route::post('/checkout', [SubscriptionController::class, 'checkout']);
+        Route::post('/cancel', [SubscriptionController::class, 'cancel']);
+        // DEV ONLY: Remove before production!
+        Route::post('/simulate-payment', [SubscriptionController::class, 'simulatePayment']);
+        Route::post('/simulate-status', [SubscriptionController::class, 'simulateStatus']);
     });
     
     // User Management routes (requires admin role)

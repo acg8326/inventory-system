@@ -153,6 +153,33 @@ class ApiService {
     return response.data
   }
 
+  // Subscription endpoints
+  async getSubscriptionStatus() {
+    const response = await apiClient.get('/subscription/status')
+    return response.data
+  }
+
+  async checkoutSubscription(plan) {
+    const response = await apiClient.post('/subscription/checkout', { plan })
+    return response.data
+  }
+
+  async cancelSubscription() {
+    const response = await apiClient.post('/subscription/cancel')
+    return response.data
+  }
+
+  // DEV ONLY: Simulate subscription states
+  async simulatePayment(plan, months = 1) {
+    const response = await apiClient.post('/subscription/simulate-payment', { plan, months })
+    return response.data
+  }
+
+  async simulateSubscriptionStatus(status, days_remaining = null) {
+    const response = await apiClient.post('/subscription/simulate-status', { status, days_remaining })
+    return response.data
+  }
+
   // Organization endpoints
   async getOrganizations() {
     const response = await apiClient.get('/orgs')

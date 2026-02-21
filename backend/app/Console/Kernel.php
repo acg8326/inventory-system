@@ -36,6 +36,13 @@ class Kernel extends ConsoleKernel
             ->withoutOverlapping()
             ->runInBackground()
             ->appendOutputTo(storage_path('logs/due-date-reminders.log'));
+
+        // Check for expired trials - Run daily at midnight
+        $schedule->command('subscription:check-expired')
+            ->daily()
+            ->withoutOverlapping()
+            ->runInBackground()
+            ->appendOutputTo(storage_path('logs/subscription-checks.log'));
     }
 
     /**

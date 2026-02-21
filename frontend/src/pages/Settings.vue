@@ -458,6 +458,50 @@
                   </div>
                 </div>
                 
+                <div class="divider"></div>
+                
+                <!-- Subscription Status Testing -->
+                <h3 class="subsection-title">Subscription Status Testing</h3>
+                <p class="section-description">Test trial banner and expiration flows</p>
+                
+                <div class="subscription-test-grid">
+                  <div class="form-group">
+                    <label class="form-label">Subscription Status</label>
+                    <select v-model="testSubscriptionStatus" class="form-control">
+                      <option value="trial">Trial</option>
+                      <option value="active">Active (Paid)</option>
+                      <option value="expired">Expired</option>
+                      <option value="past_due">Past Due</option>
+                      <option value="cancelled">Cancelled</option>
+                    </select>
+                  </div>
+                  
+                  <div class="form-group" v-if="testSubscriptionStatus === 'trial'">
+                    <label class="form-label">Trial Days Remaining</label>
+                    <input 
+                      type="number" 
+                      v-model.number="testTrialDays" 
+                      class="form-control"
+                      min="0"
+                      max="14"
+                      placeholder="14"
+                    >
+                  </div>
+                </div>
+                
+                <button 
+                  class="btn btn-warning btn-sm"
+                  @click="applyTestSubscriptionStatus"
+                  :disabled="applyingSubscriptionStatus"
+                >
+                  {{ applyingSubscriptionStatus ? 'Applying...' : 'Apply Test Status' }}
+                </button>
+                
+                <div class="dev-note mt-3">
+                  <strong>Current Status:</strong> {{ orgStore.subscriptionStatus }} 
+                  <span v-if="orgStore.isTrial">({{ orgStore.subscriptionDaysRemaining }} days remaining)</span>
+                </div>
+                
                 <div class="dev-note">
                   <strong>Note:</strong> This will update your organization's plan in the database. 
                   This feature will be removed when payment integration is complete.
@@ -1677,6 +1721,11 @@ export default {
     const showOrgEditModal = ref(false)
     const savingOrg = ref(false)
     
+    // Subscription testing state
+    const testSubscriptionStatus = ref('trial')
+    const testTrialDays = ref(14)
+    const applyingSubscriptionStatus = ref(false)
+    
     // User management state
     const users = ref([])
     const usersLoading = ref(false)
@@ -2455,6 +2504,37 @@ export default {
       }
     }
     
+    // Apply test subscription status for development
+    async function applyTestSubscriptionStatus() {
+      try {
+        applyingSubscriptionStatus.value = true
+        
+        const response = await ApiService.simulateSubscriptionStatus(
+          testSubscriptionStatus.value,
+          testSubscriptionStatus.value === 'trial' ? testTrialDays.value : null
+        )
+        
+        if (response.success) {
+          showSuccessMessage(`Subscription status set to '${testSubscriptionStatus.value}'`)
+          
+          // Reload subscription status in store
+          await orgStore.loadSubscriptionStatus()
+          
+          // Reload page to show trial banner / expired overlay changes
+          setTimeout(() => {
+            window.location.reload()
+          }, 1500)
+        } else {
+          error.value = response.error || 'Failed to update subscription status'
+        }
+      } catch (err) {
+        console.error('Subscription status error:', err)
+        error.value = 'Failed to update subscription status. Check console for details.'
+      } finally {
+        applyingSubscriptionStatus.value = false
+      }
+    }
+    
     // User Management Functions
     async function loadUsers() {
       try {
@@ -2670,6 +2750,7 @@ export default {
       settings,
       organizationInfo,
       userProfile,
+      orgStore,
       // Password change
       passwordForm,
       passwordLoading,
@@ -2756,7 +2837,12 @@ export default {
       isPlanHigher,
       getFeaturesByCategory,
       requestUpgrade,
-      switchTierTemporarily
+      switchTierTemporarily,
+      // Subscription testing
+      testSubscriptionStatus,
+      testTrialDays,
+      applyingSubscriptionStatus,
+      applyTestSubscriptionStatus
     }
   }
 }
@@ -5493,6 +5579,14 @@ textarea.form-control {
   font-weight: 600;
   color: #374151;
   margin: 0;
+}
+
+/* Subscription Test Grid */
+.subscription-test-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
 }
 
 /* Toggle Setting Row */

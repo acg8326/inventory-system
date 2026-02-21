@@ -1,5 +1,11 @@
 <template>
   <div id="app">
+    <!-- Trial Banner (shows for trial users) -->
+    <TrialBanner v-if="authStore.isAuthenticated" />
+    
+    <!-- Expired Trial Overlay (blocks app when trial expired) -->
+    <ExpiredTrialOverlay v-if="authStore.isAuthenticated" />
+    
     <!-- Navigation Bar -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
       <div class="container">
@@ -154,12 +160,16 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
 import { useOrganizationStore } from '../stores/organization.js'
 import LoadingSpinner from '../components/common/LoadingSpinner.vue'
+import TrialBanner from '../components/common/TrialBanner.vue'
+import ExpiredTrialOverlay from '../components/common/ExpiredTrialOverlay.vue'
 import { getInitials, getAvatarColor } from '../utils/formatters.js'
 
 export default {
   name: 'App',
   components: {
-    LoadingSpinner
+    LoadingSpinner,
+    TrialBanner,
+    ExpiredTrialOverlay
   },
   setup() {
     const router = useRouter()

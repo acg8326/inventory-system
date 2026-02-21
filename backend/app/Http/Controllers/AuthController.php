@@ -65,10 +65,14 @@ class AuthController extends Controller
         DB::beginTransaction();
         
         try {
-            // Step 1: Create the organization
+            // Step 1: Create the organization with 14-day trial
+            $trialEndsAt = now()->addDays(14);
             $orgId = DB::table('orgs')->insertGetId([
                 'name' => $request->org_name,
                 'plan' => $selectedPlan,
+                'subscription_status' => 'trial',
+                'trial_ends_at' => $trialEndsAt,
+                'paid_until' => null,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -124,6 +128,12 @@ class AuthController extends Controller
                     'id' => $orgId,
                     'name' => $request->org_name,
                     'plan' => $selectedPlan,
+                ],
+                'subscription' => [
+                    'status' => 'trial',
+                    'trial_ends_at' => $trialEndsAt->toDateString(),
+                    'days_remaining' => 14,
+                    'is_trial' => true,
                 ]
             ], 201);
 

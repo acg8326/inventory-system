@@ -69,5 +69,6 @@ class Kernel extends HttpKernel
         'module.guards' => \App\Http\Middleware\ModuleGuards::class,
         'plan.gate' => \App\Http\Middleware\PlanGate::class,
         'pricing.guards' => \App\Http\Middleware\PricingGuards::class,
+        'check.subscription' => \App\Http\Middleware\CheckSubscription::class,
     ];
 }
