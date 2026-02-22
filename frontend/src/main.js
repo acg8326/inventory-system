@@ -8,6 +8,7 @@ import App from './pages/App.vue'
 import 'bootstrap/dist/css/bootstrap.css'
 import 'bootstrap-icons/font/bootstrap-icons.css'
 import './assets/styles.css'
+import './assets/dark-theme.css'
 
 // Bootstrap JavaScript
 import 'bootstrap/dist/js/bootstrap.bundle.min.js'
