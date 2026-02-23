@@ -18,10 +18,13 @@ class Org extends Model
         'payment_customer_id',
     ];
 
-    protected $casts = [
-        'trial_ends_at' => 'date',
-        'paid_until' => 'date',
-    ];
+    protected function casts(): array
+    {
+        return [
+            'trial_ends_at' => 'date',
+            'paid_until' => 'date',
+        ];
+    }
     
     // Relationship: Org has many users
     public function users()

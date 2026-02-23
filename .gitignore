@@ -10,5 +10,11 @@ bootstrap/cache/
 PROJECT_CLASSIFICATION.md
 docs/
 
+# Dev tooling (Laravel Boost / MCP)
+.vscode/mcp.json
+CLAUDE.md
+boost.json
+.mcp.json
+
 # Build output
 frontend/dist/

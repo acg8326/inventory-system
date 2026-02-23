@@ -115,7 +115,7 @@ class UserController extends Controller
             'org_id' => $orgId,
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'password' => Hash::make($password),
+            'password' => $password,
             'role' => $validated['role'],
         ]);
 
@@ -239,7 +239,7 @@ class UserController extends Controller
         }
 
         if (!empty($validated['password'])) {
-            $user->password = Hash::make($validated['password']);
+            $user->password = $validated['password'];
         }
 
         if (isset($validated['role']) && $user->role !== 'owner') {
@@ -352,7 +352,7 @@ class UserController extends Controller
 
         // Generate a new temporary password
         $tempPassword = Str::random(12);
-        $user->password = Hash::make($tempPassword);
+        $user->password = $tempPassword;
         $user->save();
 
         // In a real implementation, you'd send an email here

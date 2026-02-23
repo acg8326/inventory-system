@@ -24,13 +24,16 @@ class Inventory extends Model
         'low_stock_threshold'
     ];
     
-    protected $casts = [
-        'catalog_price' => 'decimal:2',
-        'qty_on_hand' => 'integer',
-        'reorder_level' => 'integer',
-        'version' => 'integer',
-        'low_stock_threshold' => 'integer'
-    ];
+    protected function casts(): array
+    {
+        return [
+            'catalog_price' => 'decimal:2',
+            'qty_on_hand' => 'integer',
+            'reorder_level' => 'integer',
+            'version' => 'integer',
+            'low_stock_threshold' => 'integer',
+        ];
+    }
     
     // Relationship: Inventory belongs to an organization
     public function org()

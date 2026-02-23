@@ -38,15 +38,18 @@ class Invoice extends Model
         'has_manual_pricing'
     ];
     
-    protected $casts = [
-        'invoice_date' => 'date',
-        'due_date' => 'date',
-        'subtotal' => 'decimal:2',
-        'discount_total' => 'decimal:2',
-        'tax_total' => 'decimal:2',
-        'grand_total' => 'decimal:2',
-        'has_manual_pricing' => 'boolean'
-    ];
+    protected function casts(): array
+    {
+        return [
+            'invoice_date' => 'date',
+            'due_date' => 'date',
+            'subtotal' => 'decimal:2',
+            'discount_total' => 'decimal:2',
+            'tax_total' => 'decimal:2',
+            'grand_total' => 'decimal:2',
+            'has_manual_pricing' => 'boolean',
+        ];
+    }
     
     /**
      * Calculate due date based on terms

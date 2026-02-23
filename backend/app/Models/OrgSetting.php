@@ -27,15 +27,18 @@ class OrgSetting extends Model
         'stock_deduction_timing'
     ];
     
-    protected $casts = [
-        'invoices_enabled' => 'boolean',
-        'customer_reports_enabled' => 'boolean',
-        'invoice_customization_enabled' => 'boolean',
-        'allow_stock_restoration' => 'boolean',
-        'require_void_approval' => 'boolean',
-        'void_time_limit_hours' => 'integer',
-        'default_tax_rate' => 'decimal:2'
-    ];
+    protected function casts(): array
+    {
+        return [
+            'invoices_enabled' => 'boolean',
+            'customer_reports_enabled' => 'boolean',
+            'invoice_customization_enabled' => 'boolean',
+            'allow_stock_restoration' => 'boolean',
+            'require_void_approval' => 'boolean',
+            'void_time_limit_hours' => 'integer',
+            'default_tax_rate' => 'decimal:2',
+        ];
+    }
     
     // Relationship: OrgSetting belongs to an organization
     public function org()
