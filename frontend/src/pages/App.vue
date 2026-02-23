@@ -8,7 +8,7 @@
     
     <!-- Navigation Bar -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-      <div class="container">
+      <div class="container-fluid px-3 px-lg-4">
         <router-link class="navbar-brand d-flex align-items-center" to="/">
           <img src="@/assets/logo.png" alt="GoSevia" height="50" class="me-2">
         </router-link>
@@ -74,6 +74,15 @@
             </li>
           </ul>
           
+          <!-- Theme Toggle -->
+          <button
+            class="btn btn-link nav-link theme-toggle-btn me-2"
+            @click="toggleTheme"
+            :title="isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'"
+          >
+            <i class="bi" :class="isDark ? 'bi-sun-fill' : 'bi-moon-fill'"></i>
+          </button>
+
           <!-- User Menu -->
           <div v-if="authStore.isAuthenticated" class="dropdown">
             <button 
@@ -163,6 +172,7 @@ import LoadingSpinner from '../components/common/LoadingSpinner.vue'
 import TrialBanner from '../components/common/TrialBanner.vue'
 import ExpiredTrialOverlay from '../components/common/ExpiredTrialOverlay.vue'
 import { getInitials, getAvatarColor } from '../utils/formatters.js'
+import { useTheme } from '../composables/useTheme.js'
 
 export default {
   name: 'App',
@@ -178,6 +188,7 @@ export default {
     
     const isInitializing = ref(true)
     const globalError = ref('')
+    const { isDark, initTheme, toggleTheme } = useTheme()
     
     // Computed properties
     const userInitials = computed(() => getInitials(authStore.userName))
@@ -224,13 +235,8 @@ export default {
     
     // Lifecycle
     onMounted(() => {
+      initTheme()
       initializeApp()
-      // Debug authentication state
-      console.log('Auth state:', {
-        isAuthenticated: authStore.isAuthenticated,
-        user: authStore.user,
-        token: authStore.token
-      })
     })
     
     return {
@@ -242,7 +248,9 @@ export default {
       avatarColor,
       handleProfile,
       handleLogout,
-      clearGlobalError
+      clearGlobalError,
+      isDark,
+      toggleTheme
     }
   }
 }
@@ -334,6 +342,26 @@ export default {
   font-size: 0.7rem;
   opacity: 0.8;
   color: #ffc107;
+}
+
+.theme-toggle-btn {
+  color: rgba(255, 255, 255, 0.8) !important;
+  font-size: 1.15rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: var(--r-sm);
+  transition: all 0.2s ease;
+  text-decoration: none;
+  line-height: 1;
+}
+
+.theme-toggle-btn:hover {
+  color: #ffffff !important;
+  background-color: rgba(255, 255, 255, 0.1);
+  transform: translateY(-1px);
+}
+
+.theme-toggle-btn .bi-sun-fill {
+  color: #fbbf24;
 }
 
 .toast-container .toast {

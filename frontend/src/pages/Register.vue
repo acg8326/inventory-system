@@ -110,16 +110,21 @@
             <!-- Password -->
             <div class="field">
               <label for="password">Password</label>
-              <input
-                id="password"
-                v-model="form.password"
-                type="password"
-                placeholder="Create a secure password"
-                autocomplete="new-password"
-                :disabled="isLoading"
-                @blur="validateField('password')"
-                @input="clearFieldError('password'); if (form.password_confirmation) validateField('password_confirmation')"
-              />
+              <div class="password-wrapper">
+                <input
+                  id="password"
+                  v-model="form.password"
+                  :type="showPassword ? 'text' : 'password'"
+                  placeholder="Create a secure password"
+                  autocomplete="new-password"
+                  :disabled="isLoading"
+                  @blur="validateField('password')"
+                  @input="clearFieldError('password'); if (form.password_confirmation) validateField('password_confirmation')"
+                />
+                <button type="button" class="password-eye" @click="showPassword = !showPassword" tabindex="-1">
+                  <i class="bi" :class="showPassword ? 'bi-eye-slash' : 'bi-eye'"></i>
+                </button>
+              </div>
               <div v-if="errors.password" class="error-message">
                 {{ errors.password }}
               </div>
@@ -132,16 +137,21 @@
             <!-- Confirm Password -->
             <div class="field">
               <label for="password_confirmation">Confirm Password</label>
-              <input
-                id="password_confirmation"
-                v-model="form.password_confirmation"
-                type="password"
-                placeholder="Confirm your password"
-                autocomplete="new-password"
-                :disabled="isLoading"
-                @blur="validateField('password_confirmation')"
-                @input="clearFieldError('password_confirmation')"
-              />
+              <div class="password-wrapper">
+                <input
+                  id="password_confirmation"
+                  v-model="form.password_confirmation"
+                  :type="showConfirmPassword ? 'text' : 'password'"
+                  placeholder="Confirm your password"
+                  autocomplete="new-password"
+                  :disabled="isLoading"
+                  @blur="validateField('password_confirmation')"
+                  @input="clearFieldError('password_confirmation')"
+                />
+                <button type="button" class="password-eye" @click="showConfirmPassword = !showConfirmPassword" tabindex="-1">
+                  <i class="bi" :class="showConfirmPassword ? 'bi-eye-slash' : 'bi-eye'"></i>
+                </button>
+              </div>
               <div v-if="errors.password_confirmation" class="error-message">
                 {{ errors.password_confirmation }}
               </div>
@@ -427,6 +437,7 @@ export default {
     const success = ref('')
     const isLoading = ref(false)
     const showPassword = ref(false)
+    const showConfirmPassword = ref(false)
     const checkingOrgName = ref(false)
     const selectedPlanDetails = ref(null)
     
@@ -727,6 +738,7 @@ export default {
       success,
       isLoading,
       showPassword,
+      showConfirmPassword,
       checkingOrgName,
       currentYear,
       progressWidth,

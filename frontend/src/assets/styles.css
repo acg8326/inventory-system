@@ -91,8 +91,12 @@ h1{
   margin:0 0 14px;
   font-size: clamp(34px, 5vw, 56px);
   line-height:1.04;
-  color:#fff;
+  color: var(--ink);
   letter-spacing:-0.02em;
+}
+.marketing h1,
+.auth h1 {
+  color:#fff;
 }
 .subtitle{
   margin:0 0 var(--space-xl);
@@ -106,10 +110,11 @@ h1{
   align-items:center;
   justify-content:center;
   padding: clamp(24px,4vw,48px);
+  background: var(--bg);
 }
 .auth-card{
-  width: min(520px, 100%);
-  padding: clamp(22px,2.6vw,30px);
+  width: min(480px, 100%);
+  padding: clamp(28px,3vw,40px);
 }
 .auth-title{
   margin: 4px 0 var(--space);
@@ -152,6 +157,36 @@ input[type="text"]{
 input::placeholder{ color:#9aa4b2; }
 input:focus{ border-color:#94b4ff; box-shadow: var(--focus); }
 input:active{ transform: translateY(0.5px); }
+
+/* Password visibility toggle */
+.password-wrapper{
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.password-wrapper input{
+  padding-right: 44px;
+}
+.password-eye{
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  padding: 4px;
+  cursor: pointer;
+  color: var(--muted, #5b6b83);
+  font-size: 18px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: color 0.15s ease;
+}
+.password-eye:hover{
+  color: var(--ink, #0f172a);
+}
 
 .row{ display:flex; gap:10px; }
 .between{ justify-content:space-between }
@@ -529,15 +564,9 @@ input:active{ transform: translateY(0.5px); }
   }
 }
 
-/* Dark mode support (for future implementation) */
-@media (prefers-color-scheme: dark) {
-  :root {
-    --gosevia-bg: #121212;
-    --gosevia-surface: #1e1e1e;
-    --gosevia-text: #ffffff;
-    --gosevia-text-secondary: #b3b3b3;
-  }
-}
+/* Dark mode support — fully implemented via [data-theme="dark"] attribute.
+   See dark-theme.css for all dark mode overrides.
+   Toggle managed by composables/useTheme.js */
 
 /* Focus management for accessibility */
 .focus-visible {

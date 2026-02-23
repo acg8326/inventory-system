@@ -62,16 +62,21 @@
                 Forgot password?
               </router-link>
             </div>
-            <input
-              id="password"
-              v-model="form.password"
-              type="password"
-              placeholder="Enter your password"
-              autocomplete="current-password"
-              :disabled="isLoading"
-              @blur="validateField('password')"
-              @input="clearFieldError('password')"
-            />
+            <div class="password-wrapper">
+              <input
+                id="password"
+                v-model="form.password"
+                :type="showPassword ? 'text' : 'password'"
+                placeholder="Enter your password"
+                autocomplete="current-password"
+                :disabled="isLoading"
+                @blur="validateField('password')"
+                @input="clearFieldError('password')"
+              />
+              <button type="button" class="password-eye" @click="showPassword = !showPassword" tabindex="-1">
+                <i class="bi" :class="showPassword ? 'bi-eye-slash' : 'bi-eye'"></i>
+              </button>
+            </div>
             <div v-if="errors.password" class="error-message">
               {{ errors.password }}
             </div>
