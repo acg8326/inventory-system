@@ -28,12 +28,23 @@ apiClient.interceptors.request.use(
   }
 )
 
-// Response interceptor for error handling
+// Response interceptor for error handling + retry on 429
 apiClient.interceptors.response.use(
   (response) => {
     return response
   },
-  (error) => {
+  async (error) => {
+    const config = error.config
+
+    // Retry once on 429 (Too Many Requests) after a short delay
+    if (error.response?.status === 429 && !config._retried) {
+      config._retried = true
+      const retryAfter = error.response.headers['retry-after']
+      const delay = retryAfter ? parseInt(retryAfter, 10) * 1000 : 1500
+      await new Promise(resolve => setTimeout(resolve, delay))
+      return apiClient(config)
+    }
+
     if (error.response?.status === 401) {
       // Clear token and redirect to login
       localStorage.removeItem('auth_token')
@@ -507,6 +518,27 @@ class ApiService {
 
   async getTopClients(params = {}) {
     const response = await apiClient.get('/reports/top-clients', { params })
+    return response.data
+  }
+
+  // ─── Notification endpoints ───────────────────────────────────
+  async getNotifications(page = 1, perPage = 20) {
+    const response = await apiClient.get('/notifications', { params: { page, per_page: perPage } })
+    return response.data
+  }
+
+  async getUnreadNotificationCount() {
+    const response = await apiClient.get('/notifications/unread-count')
+    return response.data
+  }
+
+  async markNotificationAsRead(id) {
+    const response = await apiClient.post(`/notifications/${id}/read`)
+    return response.data
+  }
+
+  async markAllNotificationsAsRead() {
+    const response = await apiClient.post('/notifications/read-all')
     return response.data
   }
 

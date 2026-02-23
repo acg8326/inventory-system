@@ -83,6 +83,9 @@
             <i class="bi" :class="isDark ? 'bi-sun-fill' : 'bi-moon-fill'"></i>
           </button>
 
+          <!-- Notification Bell -->
+          <NotificationBell v-if="authStore.isAuthenticated" class="me-2" />
+
           <!-- User Menu -->
           <div v-if="authStore.isAuthenticated" class="dropdown">
             <button 
@@ -171,6 +174,7 @@ import { useOrganizationStore } from '../stores/organization.js'
 import LoadingSpinner from '../components/common/LoadingSpinner.vue'
 import TrialBanner from '../components/common/TrialBanner.vue'
 import ExpiredTrialOverlay from '../components/common/ExpiredTrialOverlay.vue'
+import NotificationBell from '../components/common/NotificationBell.vue'
 import { getInitials, getAvatarColor } from '../utils/formatters.js'
 import { useTheme } from '../composables/useTheme.js'
 
@@ -179,7 +183,8 @@ export default {
   components: {
     LoadingSpinner,
     TrialBanner,
-    ExpiredTrialOverlay
+    ExpiredTrialOverlay,
+    NotificationBell
   },
   setup() {
     const router = useRouter()
