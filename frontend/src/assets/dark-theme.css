@@ -1370,11 +1370,13 @@ html[data-theme="dark"] .help-text {
 }
 
 /* ── Settings: Password Toggle ─────────────────────────────────────────── */
-html[data-theme="dark"] .password-toggle {
+html[data-theme="dark"] .password-toggle,
+html[data-theme="dark"] .password-eye {
   color: #8a8d91;
 }
 
-html[data-theme="dark"] .password-toggle:hover {
+html[data-theme="dark"] .password-toggle:hover,
+html[data-theme="dark"] .password-eye:hover {
   color: #e4e6eb;
 }
 
