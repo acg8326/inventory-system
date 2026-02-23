@@ -8,3 +8,7 @@ bootstrap/cache/
 
 # Local development documentation
 PROJECT_CLASSIFICATION.md
+docs/
+
+# Build output
+frontend/dist/
