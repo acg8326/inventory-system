@@ -20,13 +20,16 @@ class InvoiceLine extends Model
         'tax_rate'
     ];
     
-    protected $casts = [
-        'qty' => 'integer',
-        'catalog_price' => 'decimal:2',
-        'final_price' => 'decimal:2',
-        'line_discount_value' => 'decimal:2',
-        'tax_rate' => 'decimal:2'
-    ];
+    protected function casts(): array
+    {
+        return [
+            'qty' => 'integer',
+            'catalog_price' => 'decimal:2',
+            'final_price' => 'decimal:2',
+            'line_discount_value' => 'decimal:2',
+            'tax_rate' => 'decimal:2',
+        ];
+    }
     
     // Relationship: InvoiceLine belongs to an invoice
     public function invoice()

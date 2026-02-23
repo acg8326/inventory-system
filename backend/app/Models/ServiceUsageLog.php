@@ -22,10 +22,13 @@ class ServiceUsageLog extends Model
         'reason'
     ];
     
-    protected $casts = [
-        'date' => 'date',
-        'quantity_used' => 'decimal:2'
-    ];
+    protected function casts(): array
+    {
+        return [
+            'date' => 'date',
+            'quantity_used' => 'decimal:2',
+        ];
+    }
     
     // Relationship: ServiceUsageLog belongs to an organization
     public function org()
