@@ -2,27 +2,37 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
     /**
      * Register any application services.
-     *
-     * @return void
      */
-    public function register()
+    public function register(): void
     {
         //
     }
 
     /**
      * Bootstrap any application services.
-     *
-     * @return void
      */
-    public function boot()
+    public function boot(): void
     {
-        //
+        // Event mappings (migrated from EventServiceProvider)
+        Event::listen(
+            \App\Events\LowStockDetected::class,
+            \App\Listeners\SendLowStockNotification::class,
+        );
+
+        // Rate limiting (migrated from RouteServiceProvider)
+        RateLimiter::for('api', function (Request $request) {
+            $limit = $request->user() ? 120 : 60;
+            return Limit::perMinute($limit)->by($request->user()?->id ?: $request->ip());
+        });
     }
 }
