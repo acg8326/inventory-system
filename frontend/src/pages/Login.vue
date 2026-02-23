@@ -7,7 +7,7 @@
       </div>
       
       <div class="hero-copy">
-        <h1>Streamline Your Business Operation</h1>
+        <h1>Streamline Your Business Operations</h1>
         <p class="subtitle">
           Powerful inventory management, client tracking, and invoicing - all in one platform designed for modern businesses.
         </p>
