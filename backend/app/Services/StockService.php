@@ -196,22 +196,27 @@ class StockService
     }
     
     /**
-     * Trigger low stock alert for inventory item
-     * 
+     * Trigger low stock alert for inventory item.
+     *
+     * Dispatches a LowStockDetected event which the listener will
+     * convert into database notifications (+ optional email) for
+     * org admins.  The listener handles dedup (1-hour cooldown).
+     *
      * @param Inventory $inventory
      * @param int $currentQuantity
      */
     protected function triggerLowStockAlert($inventory, $currentQuantity)
     {
-        // TODO: Implement actual alert mechanism (email, notification, etc.)
-        // For now, we'll log it
-        \Log::warning("Low stock alert for inventory item", [
+        \Log::info("Low stock detected for {$inventory->name} (qty: {$currentQuantity})", [
             'inventory_id' => $inventory->id,
-            'name' => $inventory->name,
-            'current_quantity' => $currentQuantity,
+            'org_id' => $inventory->org_id,
             'threshold' => $inventory->low_stock_threshold ?? $inventory->reorder_level,
-            'org_id' => $inventory->org_id
         ]);
+
+        \App\Events\LowStockDetected::dispatch(
+            $inventory->fresh(), // fresh() ensures we have the latest model state
+            $currentQuantity
+        );
     }
     
     /**

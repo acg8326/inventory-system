@@ -69,17 +69,18 @@ class SendLowStockAlerts extends Command
 
         foreach ($orgs as $org) {
             // Verify the organization has the feature
-            if (!$planService->orgCanAccessFeature($org->id, 'email_alerts')) {
+            if (!$planService->orgCanAccessFeature($org, 'email_alerts')) {
                 $this->warn("Org {$org->name} (ID: {$org->id}) - Email alerts not available on current plan.");
                 continue;
             }
 
             // Get low stock items for this organization
+            // Uses COALESCE to match the same logic as Inventory::scopeLowStock()
             $lowStockItems = DB::table('inventory')
-                ->select('id', 'name', 'sku', 'qty_on_hand', 'reorder_level', 'category')
+                ->select('id', 'name', 'sku', 'qty_on_hand', 'reorder_level', 'low_stock_threshold', 'category')
                 ->where('org_id', $org->id)
-                ->whereRaw('qty_on_hand <= reorder_level')
-                ->where('reorder_level', '>', 0)
+                ->whereRaw('qty_on_hand <= COALESCE(low_stock_threshold, reorder_level)')
+                ->whereRaw('COALESCE(low_stock_threshold, reorder_level) > 0')
                 ->orderBy('qty_on_hand', 'asc')
                 ->get()
                 ->map(fn($item) => (array) $item)

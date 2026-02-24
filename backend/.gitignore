@@ -16,3 +16,8 @@ yarn-error.log
 /.fleet
 /.idea
 /.vscode
+
+# Dev tooling (Laravel Boost / MCP)
+CLAUDE.md
+boost.json
+.mcp.json

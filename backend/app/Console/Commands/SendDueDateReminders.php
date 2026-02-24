@@ -75,7 +75,7 @@ class SendDueDateReminders extends Command
 
         foreach ($orgs as $org) {
             // Verify the organization has the feature
-            if (!$planService->orgCanAccessFeature($org->id, 'email_alerts')) {
+            if (!$planService->orgCanAccessFeature($org, 'email_alerts')) {
                 $this->warn("Org {$org->name} (ID: {$org->id}) - Email alerts not available on current plan.");
                 continue;
             }

@@ -22,12 +22,15 @@ class InventoryMovement extends Model
         'metadata'
     ];
     
-    protected $casts = [
-        'quantity_before' => 'integer',
-        'quantity_changed' => 'integer',
-        'quantity_after' => 'integer',
-        'metadata' => 'array'
-    ];
+    protected function casts(): array
+    {
+        return [
+            'quantity_before' => 'integer',
+            'quantity_changed' => 'integer',
+            'quantity_after' => 'integer',
+            'metadata' => 'array',
+        ];
+    }
     
     // Relationship: Movement belongs to an organization
     public function org()

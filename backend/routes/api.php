@@ -18,6 +18,7 @@ use App\Http\Controllers\PlanController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\InvoiceTemplateController;
 use App\Http\Controllers\SubscriptionController;
+use App\Http\Controllers\NotificationController;
 
 /*
 |--------------------------------------------------------------------------
@@ -334,6 +335,14 @@ Route::middleware(['auth:sanctum', 'load.org.settings', 'check.subscription'])->
         Route::get('/statistics', [UsageController::class, 'statistics']);
         Route::get('/client-summary', [UsageController::class, 'clientSummary']);
         Route::post('/validate', [UsageController::class, 'validateUsage']);
+    });
+
+    // Notification routes (in-app notification bell)
+    Route::prefix('notifications')->group(function () {
+        Route::get('/', [NotificationController::class, 'index']);
+        Route::get('/unread-count', [NotificationController::class, 'unreadCount']);
+        Route::post('/{id}/read', [NotificationController::class, 'markAsRead']);
+        Route::post('/read-all', [NotificationController::class, 'markAllAsRead']);
     });
 
     // Test routes for middleware verification

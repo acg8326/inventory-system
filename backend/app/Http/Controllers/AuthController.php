@@ -81,7 +81,7 @@ class AuthController extends Controller
             $user = User::create([
                 'name' => $request->name,
                 'email' => $request->email,
-                'password' => Hash::make($request->password),
+                'password' => $request->password,
                 'org_id' => $orgId,
                 'role' => 'admin', // First user is always admin
             ]);
@@ -207,7 +207,7 @@ class AuthController extends Controller
         ]);
 
         // Build the reset URL (frontend URL)
-        $frontendUrl = env('FRONTEND_URL', 'http://localhost:5173');
+        $frontendUrl = config('app.frontend_url', 'http://localhost:5173');
         $resetUrl = $frontendUrl . '/reset-password?token=' . $token . '&email=' . urlencode($request->email);
 
         // Send the reset email
@@ -290,7 +290,7 @@ class AuthController extends Controller
 
         // Update the password
         $user->update([
-            'password' => Hash::make($request->password)
+            'password' => $request->password,
         ]);
 
         // Delete the used token
@@ -349,7 +349,7 @@ class AuthController extends Controller
         }
 
         $user->update([
-            'password' => Hash::make($request->password),
+            'password' => $request->password,
         ]);
 
         return response()->json([
