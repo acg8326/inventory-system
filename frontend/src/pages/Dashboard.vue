@@ -18,8 +18,12 @@
           <div class="stat-label">Low Stock</div>
           <h2 class="stat-value">{{ stats.lowStock || 0 }}</h2>
         </div>
+        <div class="stat-card danger">
+          <div class="stat-label">Out of Stock</div>
+          <h2 class="stat-value">{{ stats.outOfStock || 0 }}</h2>
+        </div>
         <div class="stat-card accent">
-          <div class="stat-label">Overdue invoices</div>
+          <div class="stat-label">Overdue Invoices</div>
           <h2 class="stat-value">{{ stats.overdueInvoices || 0 }}</h2>
         </div>
         <div class="stat-card">
@@ -190,6 +194,7 @@ export default {
         // Set dashboard stats
         stats.value = {
           lowStock: statsResponse.data?.lowStock || 0,
+          outOfStock: statsResponse.data?.outOfStock || 0,
           overdueInvoices: statsResponse.data?.overdueInvoices || 0,
           totalClients: statsResponse.data?.totalClients || 0,
           monthlyRevenue: statsResponse.data?.monthlyRevenue || 0
@@ -322,7 +327,7 @@ h1 {
 /* Stats Grid */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 18px;
   margin-bottom: 24px;
 }
@@ -337,6 +342,10 @@ h1 {
 
 .stat-card.accent {
   background: var(--gosevia-accent, #ff6b5f);
+}
+
+.stat-card.danger {
+  background: #dc2626;
 }
 
 .stat-label {
@@ -529,6 +538,12 @@ h1 {
 
 /* Responsive Design */
 @media (max-width: 1100px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
   .stats-grid {
     grid-template-columns: 1fr;
   }
