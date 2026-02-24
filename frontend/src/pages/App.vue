@@ -74,14 +74,14 @@
             </li>
           </ul>
           
-          <!-- Theme Toggle -->
-          <button
+          <!-- Theme Toggle (hidden for now) -->
+          <!-- <button
             class="btn btn-link nav-link theme-toggle-btn me-2"
             @click="toggleTheme"
             :title="isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'"
           >
             <i class="bi" :class="isDark ? 'bi-sun-fill' : 'bi-moon-fill'"></i>
-          </button>
+          </button> -->
 
           <!-- User Menu -->
           <div v-if="authStore.isAuthenticated" class="dropdown">
