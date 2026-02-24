@@ -645,11 +645,12 @@
 
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import ApiService from '../services/api.js'
 import { useOrganizationStore } from '../stores/organization.js'
 
 const router = useRouter()
+const route = useRoute()
 
 // Organization store for plan gating
 const orgStore = useOrganizationStore()
@@ -740,6 +741,12 @@ const totalAmount = computed(() => {
 
 // Lifecycle
 onMounted(async () => {
+  // Apply URL filter if present (e.g. from dashboard stat card click)
+  const statusParam = route.query.status
+  if (statusParam && ['draft', 'final', 'paid', 'overdue'].includes(statusParam)) {
+    activeTab.value = statusParam
+  }
+  
   await Promise.all([
     loadInvoices(),
     loadClients(),
@@ -762,8 +769,9 @@ const loadInvoices = async () => {
     isLoading.value = true
     error.value = ''
     
-    console.log('Loading invoices...')
-    const response = await ApiService.getInvoices()
+    console.log('Loading invoices with filter:', activeTab.value)
+    const params = activeTab.value !== 'all' ? { status: activeTab.value } : {}
+    const response = await ApiService.getInvoices(params)
     console.log('Invoices API response:', response)
     
     invoices.value = response || []

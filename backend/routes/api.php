@@ -182,6 +182,7 @@ Route::middleware(['auth:sanctum', 'load.org.settings', 'check.subscription'])->
     
     // Dashboard stats
     Route::get('/dashboard-stats', [AuthController::class, 'dashboardStats']);
+    Route::get('/dashboard-summary', [AuthController::class, 'dashboardSummary']);
     
     // Plan routes
     Route::prefix('plans')->group(function () {

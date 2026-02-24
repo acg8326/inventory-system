@@ -377,11 +377,14 @@ class AuthController extends Controller
             ->count();
         
         // Calculate monthly revenue (from finalized invoices this month)
+        // Use date range instead of whereMonth/whereYear for index friendliness
+        $monthStart = now()->startOfMonth()->toDateString();
+        $monthEnd   = now()->copy()->endOfMonth()->toDateString();
+        
         $monthlyRevenue = DB::table('invoices')
             ->where('org_id', $orgId)
             ->where('status', 'final')
-            ->whereMonth('created_at', now()->month)
-            ->whereYear('created_at', now()->year)
+            ->whereBetween('created_at', [$monthStart, $monthEnd])
             ->sum('grand_total');
         
         return response()->json([
@@ -392,6 +395,155 @@ class AuthController extends Controller
                 'monthlyRevenue' => round((float) $monthlyRevenue, 2),
                 'lowStock' => $lowStock,
                 'outOfStock' => $outOfStock
+            ]
+        ]);
+    }
+
+    /**
+     * Dashboard summary – single endpoint replaces 5 separate calls.
+     *
+     * Returns stats (counts), inventory items needing attention (OOS + low stock),
+     * invoices needing action (overdue → unpaid finals → recent drafts), and top client.
+     */
+    public function dashboardSummary(Request $request)
+    {
+        $orgId = $request->attributes->get('org_id');
+        $today  = now()->toDateString();
+
+        // ── Inventory: single query → counts + attention list ────
+        // Fetches ALL OOS + low-stock rows (typically < 50 for any SMB).
+        // We derive both counts and the top-10 list from this one result set.
+        $allAttentionItems = DB::table('inventory')
+            ->where('org_id', $orgId)
+            ->where(function ($q) {
+                $q->where('qty_on_hand', '<=', 0)
+                  ->orWhere(function ($q2) {
+                      $q2->where('qty_on_hand', '>', 0)
+                         ->whereColumn('qty_on_hand', '<=', 'reorder_level');
+                  });
+            })
+            ->orderBy('qty_on_hand', 'asc')
+            ->orderBy('name', 'asc')
+            ->select('id', 'name', 'category', 'qty_on_hand', 'reorder_level', 'unit', 'catalog_price')
+            ->get();
+
+        $outOfStock = $allAttentionItems->where('qty_on_hand', '<=', 0)->count();
+        $lowStock   = $allAttentionItems->count() - $outOfStock;
+
+        $attentionInventory = $allAttentionItems->take(10)->map(function ($item) {
+            $item->status = $item->qty_on_hand <= 0 ? 'out_of_stock' : 'low_stock';
+            return $item;
+        })->values();
+
+        // ── Invoice stats ────────────────────────────────────────
+        $overdueInvoices = DB::table('invoices')
+            ->where('org_id', $orgId)
+            ->where('status', 'final')
+            ->whereNotNull('due_date')
+            ->where('due_date', '<', $today)
+            ->count();
+
+        // Monthly revenue — use date range instead of whereMonth/whereYear
+        // so the (org_id, status, paid_at) index can be used.
+        $monthStart = now()->startOfMonth()->toDateString();
+        $monthEnd   = now()->copy()->endOfMonth()->toDateString();
+
+        $monthlyRevenue = (float) DB::table('invoices')
+            ->where('org_id', $orgId)
+            ->where('status', 'paid')
+            ->whereBetween('paid_at', [$monthStart, $monthEnd])
+            ->sum('grand_total');
+
+        // ── Counts that use simple index lookups ─────────────────
+        $totalClients = DB::table('clients')
+            ->where('org_id', $orgId)
+            ->count();
+
+        // ── Top client (by revenue, last 365 days) ──────────────
+        $topClient = DB::table('invoices')
+            ->join('clients', 'invoices.client_id', '=', 'clients.id')
+            ->where('invoices.org_id', $orgId)
+            ->where('invoices.status', 'paid')
+            ->where('invoices.paid_at', '>=', now()->subYear()->toDateString())
+            ->groupBy('clients.id', 'clients.name')
+            ->orderByRaw('SUM(invoices.grand_total) DESC')
+            ->select('clients.name', DB::raw('SUM(invoices.grand_total) as total_revenue'))
+            ->first();
+
+        // ── Invoices needing action (single UNION query) ─────────
+        // Priority: overdue (sort_key=0) → unpaid finals (1) → drafts (2)
+        $actionInvoices = DB::query()
+            ->fromSub(function ($query) use ($orgId, $today) {
+                // Overdue finals
+                $query->from('invoices')
+                    ->leftJoin('clients', 'invoices.client_id', '=', 'clients.id')
+                    ->where('invoices.org_id', $orgId)
+                    ->where('invoices.status', 'final')
+                    ->whereNotNull('invoices.due_date')
+                    ->where('invoices.due_date', '<', $today)
+                    ->select(
+                        'invoices.id', 'invoices.client_id', 'clients.name as client_name',
+                        'invoices.status', 'invoices.grand_total',
+                        'invoices.invoice_date', 'invoices.due_date', 'invoices.created_at',
+                        DB::raw("'overdue' as effective_status"),
+                        DB::raw('0 as sort_key'),
+                        DB::raw('invoices.due_date as sort_date')
+                    )
+                    // Unpaid finals (not overdue)
+                    ->unionAll(
+                        DB::table('invoices')
+                            ->leftJoin('clients', 'invoices.client_id', '=', 'clients.id')
+                            ->where('invoices.org_id', $orgId)
+                            ->where('invoices.status', 'final')
+                            ->where(function ($q) use ($today) {
+                                $q->whereNull('invoices.due_date')
+                                  ->orWhere('invoices.due_date', '>=', $today);
+                            })
+                            ->select(
+                                'invoices.id', 'invoices.client_id', 'clients.name as client_name',
+                                'invoices.status', 'invoices.grand_total',
+                                'invoices.invoice_date', 'invoices.due_date', 'invoices.created_at',
+                                DB::raw("'final' as effective_status"),
+                                DB::raw('1 as sort_key'),
+                                DB::raw('COALESCE(invoices.due_date, invoices.created_at) as sort_date')
+                            )
+                    )
+                    // Recent drafts
+                    ->unionAll(
+                        DB::table('invoices')
+                            ->leftJoin('clients', 'invoices.client_id', '=', 'clients.id')
+                            ->where('invoices.org_id', $orgId)
+                            ->where('invoices.status', 'draft')
+                            ->select(
+                                'invoices.id', 'invoices.client_id', 'clients.name as client_name',
+                                'invoices.status', 'invoices.grand_total',
+                                'invoices.invoice_date', 'invoices.due_date', 'invoices.created_at',
+                                DB::raw("'draft' as effective_status"),
+                                DB::raw('2 as sort_key'),
+                                DB::raw('invoices.created_at as sort_date')
+                            )
+                    );
+            }, 'action_invoices')
+            ->orderBy('sort_key', 'asc')
+            ->orderBy('sort_date', 'asc')
+            ->limit(10)
+            ->select('id', 'client_id', 'client_name', 'status', 'grand_total',
+                     'invoice_date', 'due_date', 'created_at', 'effective_status')
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'stats' => [
+                    'lowStock'        => $lowStock,
+                    'outOfStock'      => $outOfStock,
+                    'overdueInvoices' => $overdueInvoices,
+                    'totalClients'    => $totalClients,
+                    'monthlyRevenue'  => round($monthlyRevenue, 2),
+                    'topClient'       => $topClient ? $topClient->name : null,
+                ],
+                'attentionInventory' => $attentionInventory,
+                'actionInvoices'     => $actionInvoices,
             ]
         ]);
     }

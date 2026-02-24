@@ -1,6 +1,5 @@
 <template>
   <div class="dashboard-container">
-    <!-- Main Content -->
     <main class="main-content">
       <h1>Dashboard</h1>
       
@@ -12,37 +11,41 @@
         <div class="mt-2">Loading dashboard data...</div>
       </div>
       
-      <!-- Stats Grid -->
+      <!-- Stats Grid — clickable cards -->
       <div v-else class="stats-grid">
-        <div class="stat-card">
+        <router-link to="/inventory?status=low_stock" class="stat-card stat-link">
           <div class="stat-label">Low Stock</div>
           <h2 class="stat-value">{{ stats.lowStock || 0 }}</h2>
-        </div>
-        <div class="stat-card danger">
+          <div class="stat-hint">View items →</div>
+        </router-link>
+        <router-link to="/inventory?status=out_of_stock" class="stat-card danger stat-link">
           <div class="stat-label">Out of Stock</div>
           <h2 class="stat-value">{{ stats.outOfStock || 0 }}</h2>
-        </div>
-        <div class="stat-card accent">
+          <div class="stat-hint">View items →</div>
+        </router-link>
+        <router-link to="/invoices?status=overdue" class="stat-card accent stat-link">
           <div class="stat-label">Overdue Invoices</div>
           <h2 class="stat-value">{{ stats.overdueInvoices || 0 }}</h2>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Top Clients</div>
-          <h2 class="stat-value-text">{{ topClientName || 'N/A' }}</h2>
-        </div>
+          <div class="stat-hint">View invoices →</div>
+        </router-link>
+        <router-link to="/clients" class="stat-card stat-link">
+          <div class="stat-label">Top Client</div>
+          <h2 class="stat-value-text">{{ stats.topClient || 'N/A' }}</h2>
+          <div class="stat-hint">{{ stats.totalClients || 0 }} total clients</div>
+        </router-link>
       </div>
 
-      <!-- Inventory Section -->
+      <!-- Items Needing Attention -->
       <div class="section-spacing"></div>
       <div class="card">
         <div class="card-header">
-          <h2>Inventory</h2>
+          <h2>Items Needing Attention</h2>
           <router-link to="/inventory" class="btn btn-secondary">
-            <i class="bi bi-plus-lg me-2"></i>
-            Add Item
+            <i class="bi bi-box-seam me-2"></i>
+            All Inventory
           </router-link>
         </div>
-        <div class="table-container" v-if="inventoryItems.length > 0">
+        <div class="table-container" v-if="attentionInventory.length > 0">
           <table class="data-table">
             <thead>
               <tr>
@@ -53,60 +56,72 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="item in inventoryItems.slice(0, 5)" :key="item.id">
-                <td>{{ item.name }}</td>
-                <td>{{ item.category || 'General' }}</td>
-                <td>{{ item.qty_on_hand }}</td>
+              <tr v-for="item in attentionInventory" :key="item.id">
                 <td>
-                  <span 
-                    :class="['badge', getStockStatusClass(item)]"
-                  >
-                    {{ getStockStatus(item) }}
+                  <strong>{{ item.name }}</strong>
+                </td>
+                <td>{{ item.category || 'General' }}</td>
+                <td>
+                  {{ item.qty_on_hand }}
+                  <span v-if="item.unit" class="text-muted"> {{ item.unit }}</span>
+                </td>
+                <td>
+                  <span :class="['badge', item.status === 'out_of_stock' ? 'danger' : 'warning']">
+                    {{ item.status === 'out_of_stock' ? 'Out of Stock' : 'Low Stock' }}
                   </span>
                 </td>
               </tr>
             </tbody>
           </table>
+          <div v-if="(stats.outOfStock + stats.lowStock) > attentionInventory.length" class="view-all-bar">
+            <router-link to="/inventory?status=needs_attention" class="view-all-link">
+              View all {{ stats.outOfStock + stats.lowStock }} items needing attention →
+            </router-link>
+          </div>
         </div>
         <div v-else class="empty-state">
-          <i class="bi bi-box-seam text-muted"></i>
-          <p class="text-muted">No inventory items found</p>
+          <i class="bi bi-check-circle text-success"></i>
+          <p class="text-muted">All inventory levels are healthy!</p>
         </div>
       </div>
 
-      <!-- Recent Invoices Section -->
+      <!-- Invoices Needing Action -->
       <div class="section-spacing"></div>
       <div class="card">
         <div class="card-header">
-          <h2>Recent Invoices</h2>
+          <h2>Invoices Needing Action</h2>
           <router-link to="/invoices/new" class="btn btn-secondary">
             <i class="bi bi-plus-lg me-2"></i>
             New Invoice
           </router-link>
         </div>
-        <div class="table-container" v-if="recentInvoices.length > 0">
+        <div class="table-container" v-if="actionInvoices.length > 0">
           <table class="data-table">
             <thead>
               <tr>
                 <th>Client</th>
                 <th>Status</th>
                 <th>Amount</th>
-                <th>Date</th>
+                <th>Due Date</th>
                 <th>Actions</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="invoice in recentInvoices" :key="invoice.id">
-                <td>{{ getClientName(invoice.client_id) }}</td>
+              <tr v-for="invoice in actionInvoices" :key="invoice.id">
                 <td>
-                  <span 
-                    :class="['badge', getInvoiceStatusClass(invoice.status)]"
-                  >
-                    {{ formatInvoiceStatus(invoice.status) }}
+                  <strong>{{ invoice.client_name || 'Unknown Client' }}</strong>
+                </td>
+                <td>
+                  <span :class="['badge', getInvoiceStatusClass(invoice.effective_status)]">
+                    {{ formatInvoiceStatus(invoice.effective_status) }}
                   </span>
                 </td>
-                <td>{{ formatCurrency(invoice.grand_total) }}</td>
-                <td>{{ formatDate(invoice.created_at) }}</td>
+                <td class="amount">₱{{ formatPrice(invoice.grand_total) }}</td>
+                <td>
+                  <span :class="{ 'text-danger fw-bold': invoice.effective_status === 'overdue' }">
+                    {{ invoice.due_date ? formatDate(invoice.due_date) : '—' }}
+                  </span>
+                </td>
                 <td>
                   <router-link 
                     :to="`/invoices/${invoice.id}`" 
@@ -118,10 +133,15 @@
               </tr>
             </tbody>
           </table>
+          <div v-if="stats.overdueInvoices > actionInvoices.filter(i => i.effective_status === 'overdue').length" class="view-all-bar">
+            <router-link to="/invoices?status=overdue" class="view-all-link">
+              View all {{ stats.overdueInvoices }} overdue invoices →
+            </router-link>
+          </div>
         </div>
         <div v-else class="empty-state">
-          <i class="bi bi-receipt text-muted"></i>
-          <p class="text-muted">No recent invoices</p>
+          <i class="bi bi-check-circle text-success"></i>
+          <p class="text-muted">No invoices need your attention right now!</p>
         </div>
       </div>
       
@@ -135,99 +155,33 @@
 </template>
 
 <script>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted } from 'vue'
 import ApiService from '../services/api.js'
-import { formatCurrency, formatDate } from '../utils/formatters.js'
 
 export default {
   name: 'Dashboard',
   setup() {
-    // Reactive data
     const loading = ref(true)
     const error = ref(null)
     const stats = ref({})
-    const inventoryItems = ref([])
-    const recentInvoices = ref([])
-    const clients = ref([])
-    const topClients = ref([])
+    const attentionInventory = ref([])
+    const actionInvoices = ref([])
     
-    // Computed properties
-    const topClientName = computed(() => {
-      // Use top client from API response
-      if (topClients.value.length > 0) {
-        return topClients.value[0].client_name
-      }
-      return 'N/A'
-    })
-    
-    // Methods
     async function loadDashboardData() {
       try {
         error.value = null
+        const response = await ApiService.getDashboardSummary()
         
-        // Load dashboard data with individual error handling
-        const results = await Promise.allSettled([
-          ApiService.getDashboardStats(),
-          ApiService.getInventory(),
-          ApiService.getInvoices(),
-          ApiService.getClients(),
-          ApiService.getTopClients({ limit: 1, days: 365 })
-        ])
-        
-        const [statsResult, inventoryResult, invoicesResult, clientsResult, topClientsResult] = results
-        
-        // Extract successful responses or empty defaults
-        const statsResponse = statsResult.status === 'fulfilled' ? statsResult.value : { data: {} }
-        const inventoryResponse = inventoryResult.status === 'fulfilled' ? inventoryResult.value : []
-        const invoicesResponse = invoicesResult.status === 'fulfilled' ? invoicesResult.value : []
-        const clientsResponse = clientsResult.status === 'fulfilled' ? clientsResult.value : []
-        const topClientsResponse = topClientsResult.status === 'fulfilled' ? topClientsResult.value : []
-        
-        // Log any failed requests
-        results.forEach((result, index) => {
-          const names = ['stats', 'inventory', 'invoices', 'clients', 'topClients']
-          if (result.status === 'rejected') {
-            console.error(`Failed to load ${names[index]}:`, result.reason)
-          }
-        })
-        
-        // Set dashboard stats
-        stats.value = {
-          lowStock: statsResponse.data?.lowStock || 0,
-          outOfStock: statsResponse.data?.outOfStock || 0,
-          overdueInvoices: statsResponse.data?.overdueInvoices || 0,
-          totalClients: statsResponse.data?.totalClients || 0,
-          monthlyRevenue: statsResponse.data?.monthlyRevenue || 0
+        if (response.success) {
+          stats.value = response.data.stats
+          attentionInventory.value = response.data.attentionInventory || []
+          actionInvoices.value = response.data.actionInvoices || []
         }
         
-        // Set inventory data (top 5 items for display)
-        inventoryItems.value = inventoryResponse.data || []
-        
-        // Set recent invoices (top 5 most recent)
-        console.log('Full invoices response:', invoicesResponse)
-        const invoices = Array.isArray(invoicesResponse) ? invoicesResponse : (invoicesResponse.data || [])
-        console.log('Processed invoices array:', invoices)
-        
-        if (invoices.length > 0) {
-          recentInvoices.value = invoices
-            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-            .slice(0, 5)
-        } else {
-          console.warn('No invoices found in API response')
-          recentInvoices.value = []
-        }
-        
-        // Set clients data
-        clients.value = Array.isArray(clientsResponse) ? clientsResponse : (clientsResponse.data || [])
-        
-        // Set top clients from API (returns array directly)
-        topClients.value = Array.isArray(topClientsResponse) ? topClientsResponse : []
-        
-        console.log('Dashboard data loaded successfully:', {
+        console.log('Dashboard summary loaded:', {
           stats: stats.value,
-          inventoryCount: inventoryItems.value.length,
-          invoiceCount: recentInvoices.value.length,
-          clientCount: clients.value.length
+          attentionItems: attentionInventory.value.length,
+          actionInvoices: actionInvoices.value.length
         })
         
       } catch (err) {
@@ -238,25 +192,12 @@ export default {
       }
     }
     
-    function getStockStatus(item) {
-      if (item.qty_on_hand <= 0) return 'Out of Stock'
-      if (item.qty_on_hand <= (item.reorder_level || 10)) return 'Low Stock'
-      return 'In Stock'
-    }
-    
-    function getStockStatusClass(item) {
-      if (item.qty_on_hand <= 0) return 'danger'
-      if (item.qty_on_hand <= (item.reorder_level || 10)) return 'warning'
-      return 'success'
-    }
-    
     function formatInvoiceStatus(status) {
       const statusMap = {
         'draft': 'Draft',
-        'final': 'Finalized',
+        'final': 'Unpaid',
         'paid': 'Paid',
-        'overdue': 'Overdue',
-        'cancelled': 'Cancelled'
+        'overdue': 'Overdue'
       }
       return statusMap[status] || status
     }
@@ -266,18 +207,25 @@ export default {
         'draft': 'secondary',
         'final': 'warning',
         'paid': 'success',
-        'overdue': 'danger',
-        'cancelled': 'dark'
+        'overdue': 'danger'
       }
       return classMap[status] || 'secondary'
     }
     
-    function getClientName(clientId) {
-      const client = clients.value.find(c => c.id === clientId)
-      return client ? client.name : 'Unknown Client'
+    function formatPrice(price) {
+      const numPrice = parseFloat(price)
+      return isNaN(numPrice) ? '0.00' : numPrice.toFixed(2)
     }
     
-    // Lifecycle
+    function formatDate(dateString) {
+      if (!dateString) return ''
+      return new Date(dateString).toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+      })
+    }
+    
     onMounted(() => {
       loadDashboardData()
     })
@@ -286,17 +234,12 @@ export default {
       loading,
       error,
       stats,
-      inventoryItems,
-      recentInvoices,
-      clients,
-      topClientName,
+      attentionInventory,
+      actionInvoices,
       loadDashboardData,
-      getStockStatus,
-      getStockStatusClass,
       formatInvoiceStatus,
       getInvoiceStatusClass,
-      getClientName,
-      formatCurrency,
+      formatPrice,
       formatDate
     }
   }
@@ -324,7 +267,7 @@ h1 {
   color: var(--gosevia-dark, #0f172a);
 }
 
-/* Stats Grid */
+/* Stats Grid — clickable cards */
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -338,6 +281,25 @@ h1 {
   color: #fff;
   background: #121b26;
   box-shadow: var(--shadow, 0 2px 8px rgba(17,24,39,.06));
+  position: relative;
+}
+
+.stat-link {
+  text-decoration: none;
+  color: #fff;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.stat-link:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+  color: #fff;
+  text-decoration: none;
+}
+
+.stat-link:hover .stat-hint {
+  opacity: 1;
 }
 
 .stat-card.accent {
@@ -366,6 +328,13 @@ h1 {
   font-weight: 700;
   margin: 8px 0 0;
   line-height: 1.2;
+}
+
+.stat-hint {
+  font-size: 12px;
+  opacity: 0.5;
+  margin-top: 8px;
+  transition: opacity 0.2s;
 }
 
 /* Section Spacing */
@@ -510,6 +479,51 @@ h1 {
 .badge.secondary {
   background: #f3f4f6;
   color: #374151;
+}
+
+/* Amount */
+.amount {
+  color: #059669;
+  font-weight: 600;
+}
+
+/* Text helpers */
+.text-danger {
+  color: #dc2626;
+}
+
+.fw-bold {
+  font-weight: 700;
+}
+
+.text-muted {
+  color: #6b7280;
+  font-size: 0.85em;
+}
+
+.text-success {
+  color: #059669;
+}
+
+/* View all bar */
+.view-all-bar {
+  padding: 12px 16px;
+  text-align: center;
+  border-top: 1px solid var(--border-light, #eef2f7);
+  background: #fafbfd;
+}
+
+.view-all-link {
+  color: var(--gosevia-accent, #ff6b5f);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+  transition: color 0.2s;
+}
+
+.view-all-link:hover {
+  color: #ff5a4d;
+  text-decoration: underline;
 }
 
 /* Empty State */

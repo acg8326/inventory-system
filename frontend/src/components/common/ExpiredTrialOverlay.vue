@@ -2,53 +2,85 @@
   <Transition name="fade">
     <div v-if="showOverlay" class="expired-overlay">
       <div class="expired-modal">
-        <div class="modal-icon">⏰</div>
-        <h2>Your Free Trial Has Ended</h2>
-        <p class="modal-description">
-          Subscribe now to continue using GoSevia and access all your data.
-        </p>
+        <!-- Header -->
+        <div class="modal-header">
+          <div class="modal-icon">
+            <i class="bi bi-alarm"></i>
+          </div>
+          <h2>Your free trial has ended</h2>
+          <p class="modal-description">
+            Choose a plan to continue using GoSevia and keep access to all your data.
+          </p>
+        </div>
 
         <!-- Plan Cards -->
         <div class="plan-cards">
-          <div class="plan-card" :class="{ selected: selectedPlan === 'basic' }" @click="selectedPlan = 'basic'">
-            <div class="plan-name">Basic</div>
-            <div class="plan-price">₱2,499<span>/mo</span></div>
-            <ul class="plan-features">
-              <li>1 user</li>
-              <li>50 invoices/month</li>
-              <li>Standard reports</li>
-            </ul>
+          <div 
+            class="plan-card" 
+            :class="{ selected: selectedPlan === 'basic' }" 
+            @click="selectedPlan = 'basic'"
+          >
+            <div class="plan-radio">
+              <div class="radio-dot"></div>
+            </div>
+            <div class="plan-body">
+              <div class="plan-name">Basic</div>
+              <div class="plan-price">₱2,499<span class="plan-period">/mo</span></div>
+              <ul class="plan-features">
+                <li>1 user</li>
+                <li>50 invoices/month</li>
+                <li>Inventory management</li>
+                <li>Client management</li>
+                <li>Standard reports</li>
+              </ul>
+            </div>
           </div>
           
-          <div class="plan-card highlight" :class="{ selected: selectedPlan === 'growth' }" @click="selectedPlan = 'growth'">
-            <div class="plan-badge">Most Popular</div>
-            <div class="plan-name">Growth</div>
-            <div class="plan-price">₱4,999<span>/mo</span></div>
-            <ul class="plan-features">
-              <li>Up to 5 users</li>
-              <li>Unlimited invoices</li>
-              <li>Enhanced reports</li>
-              <li>Template editor</li>
-            </ul>
+          <div 
+            class="plan-card growth" 
+            :class="{ selected: selectedPlan === 'growth' }" 
+            @click="selectedPlan = 'growth'"
+          >
+            <div class="plan-badge">Recommended</div>
+            <div class="plan-radio">
+              <div class="radio-dot"></div>
+            </div>
+            <div class="plan-body">
+              <div class="plan-name">Growth</div>
+              <div class="plan-price">₱3,999<span class="plan-period">/mo</span></div>
+              <div class="plan-includes">Everything in Basic, plus:</div>
+              <ul class="plan-features">
+                <li>Up to 5 users</li>
+                <li>Unlimited invoices</li>
+                <li>Template editor &amp; discounts</li>
+                <li>Bulk CSV import</li>
+                <li>Enhanced reports &amp; export</li>
+                <li>Priority support</li>
+              </ul>
+            </div>
           </div>
         </div>
 
-        <!-- Action Buttons -->
-        <div class="modal-actions">
-          <button class="btn btn-primary btn-lg" @click="subscribe" :disabled="subscribing">
-            {{ subscribing ? 'Processing...' : 'Subscribe to ' + selectedPlan.charAt(0).toUpperCase() + selectedPlan.slice(1) }}
-          </button>
-        </div>
+        <!-- Action -->
+        <button class="subscribe-btn" @click="subscribe" :disabled="subscribing">
+          <template v-if="subscribing">
+            <span class="spinner-small"></span>
+            Processing…
+          </template>
+          <template v-else>
+            Subscribe to {{ selectedPlan === 'basic' ? 'Basic' : 'Growth' }} — ₱{{ selectedPlan === 'basic' ? '2,499' : '3,999' }}/mo
+          </template>
+        </button>
 
-        <!-- Alternative Options -->
+        <!-- Footer -->
         <div class="modal-footer">
-          <p class="footer-text">
-            Need help? <a href="mailto:support@gosevia.com">Contact support</a>
-          </p>
-          <div class="footer-links">
-            <router-link to="/settings" class="link-muted">View account settings</router-link>
-            <span class="separator">•</span>
-            <button class="link-muted" @click="logout">Logout</button>
+          <div class="footer-row">
+            <a href="mailto:support@gosevia.com" class="footer-link">Need help? Contact support</a>
+          </div>
+          <div class="footer-row">
+            <router-link to="/settings" class="footer-link muted">Account settings</router-link>
+            <span class="dot">·</span>
+            <button class="footer-link muted" @click="logout">Log out</button>
           </div>
         </div>
       </div>
@@ -74,8 +106,6 @@ export default {
     const subscribing = ref(false)
 
     const showOverlay = computed(() => {
-      // Show overlay when subscription is expired
-      // But not on settings page (allow user to access account)
       const currentPath = router.currentRoute.value?.path || ''
       const isSettingsPage = currentPath.startsWith('/settings')
       const isProfilePage = currentPath.startsWith('/profile')
@@ -89,10 +119,8 @@ export default {
         const response = await ApiService.checkoutSubscription(selectedPlan.value)
         
         if (response.data?.checkout_url) {
-          // Redirect to payment page
           window.location.href = response.data.checkout_url
         } else {
-          // Payment integration not ready - show instructions
           alert(response.message || 'Please contact support to set up your subscription.')
           router.push('/settings')
         }
@@ -123,198 +151,325 @@ export default {
 <style scoped>
 .expired-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.85);
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 9999;
-  backdrop-filter: blur(4px);
+  backdrop-filter: blur(6px);
+  padding: 1rem;
 }
 
 .expired-modal {
-  background: white;
-  border-radius: 16px;
-  padding: 40px;
-  max-width: 600px;
-  width: 90%;
+  background: #ffffff;
+  border-radius: 20px;
+  padding: 2.5rem;
+  max-width: 560px;
+  width: 100%;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.03),
+    0 25px 50px -6px rgba(0, 0, 0, 0.2);
+  animation: modal-in 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ---- Header ---- */
+.modal-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   text-align: center;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+  margin-bottom: 1.75rem;
 }
 
 .modal-icon {
-  font-size: 64px;
-  margin-bottom: 16px;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #fef2f2, #fee2e2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1.25rem;
+}
+
+.modal-icon i {
+  font-size: 28px;
+  color: #ef4444;
 }
 
 .expired-modal h2 {
-  font-size: 28px;
+  font-size: 1.5rem;
   font-weight: 700;
   color: #111827;
-  margin: 0 0 12px 0;
+  margin: 0 0 0.5rem;
+  letter-spacing: -0.01em;
 }
 
 .modal-description {
   color: #6b7280;
-  font-size: 16px;
-  margin: 0 0 32px 0;
+  font-size: 0.938rem;
+  margin: 0;
+  line-height: 1.5;
+  max-width: 380px;
 }
 
+/* ---- Plan Cards ---- */
 .plan-cards {
   display: flex;
-  gap: 16px;
-  margin-bottom: 32px;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
 }
 
 .plan-card {
   flex: 1;
   border: 2px solid #e5e7eb;
-  border-radius: 12px;
-  padding: 20px;
+  border-radius: 14px;
+  padding: 1.25rem;
   cursor: pointer;
   transition: all 0.2s ease;
   position: relative;
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
 }
 
 .plan-card:hover {
-  border-color: #3b82f6;
+  border-color: #c7d2fe;
+  background: #fafafe;
 }
 
 .plan-card.selected {
-  border-color: #3b82f6;
-  background: #eff6ff;
+  border-color: #4f46e5;
+  background: #f5f3ff;
+  box-shadow: 0 0 0 1px #4f46e5;
 }
 
-.plan-card.highlight {
-  border-color: #3b82f6;
+.plan-card.growth {
+  padding-top: 1.75rem;
 }
 
+/* Radio indicator */
+.plan-radio {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  border: 2px solid #d1d5db;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+  transition: all 0.2s ease;
+}
+
+.plan-card.selected .plan-radio {
+  border-color: #4f46e5;
+}
+
+.radio-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: transparent;
+  transition: background 0.2s ease;
+}
+
+.plan-card.selected .radio-dot {
+  background: #4f46e5;
+}
+
+/* Badge */
 .plan-badge {
   position: absolute;
-  top: -10px;
+  top: -11px;
   left: 50%;
   transform: translateX(-50%);
-  background: #3b82f6;
-  color: white;
-  font-size: 11px;
+  background: #4f46e5;
+  color: #ffffff;
+  font-size: 0.688rem;
   font-weight: 600;
-  padding: 4px 12px;
+  padding: 3px 10px;
   border-radius: 20px;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Plan body */
+.plan-body {
+  flex: 1;
+  min-width: 0;
 }
 
 .plan-name {
-  font-size: 18px;
+  font-size: 0.938rem;
   font-weight: 600;
   color: #111827;
-  margin-bottom: 8px;
+  margin-bottom: 0.25rem;
 }
 
 .plan-price {
-  font-size: 28px;
+  font-size: 1.5rem;
   font-weight: 700;
   color: #111827;
-  margin-bottom: 16px;
+  margin-bottom: 0.75rem;
+  letter-spacing: -0.02em;
 }
 
-.plan-price span {
-  font-size: 14px;
+.plan-period {
+  font-size: 0.813rem;
   font-weight: 400;
+  color: #9ca3af;
+}
+
+.plan-includes {
+  font-size: 0.75rem;
+  font-weight: 500;
   color: #6b7280;
+  margin-bottom: 0.375rem;
 }
 
 .plan-features {
   list-style: none;
   padding: 0;
   margin: 0;
-  text-align: left;
 }
 
 .plan-features li {
-  font-size: 13px;
+  font-size: 0.813rem;
   color: #4b5563;
-  padding: 4px 0;
+  padding: 2px 0;
+  padding-left: 1.25rem;
+  position: relative;
+  line-height: 1.5;
 }
 
 .plan-features li::before {
-  content: '✓';
-  color: #10b981;
-  margin-right: 8px;
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  width: 12px;
+  height: 12px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='%2310b981'%3E%3Cpath d='M12.416 3.376a.75.75 0 0 1 .208 1.04l-5 7.5a.75.75 0 0 1-1.154.114l-3-3a.75.75 0 0 1 1.06-1.06l2.353 2.353 4.493-6.74a.75.75 0 0 1 1.04-.207Z'/%3E%3C/svg%3E");
+  background-size: contain;
+  background-repeat: no-repeat;
 }
 
-.modal-actions {
-  margin-bottom: 24px;
-}
-
-.btn-lg {
-  padding: 14px 32px;
-  font-size: 16px;
-  font-weight: 600;
-  border-radius: 8px;
+/* ---- Subscribe Button ---- */
+.subscribe-btn {
   width: 100%;
-}
-
-.btn-primary {
-  background: #3b82f6;
-  color: white;
+  padding: 0.875rem 1.5rem;
+  font-size: 0.938rem;
+  font-weight: 600;
   border: none;
+  border-radius: 10px;
+  background: #4f46e5;
+  color: #ffffff;
   cursor: pointer;
   transition: background 0.2s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: #2563eb;
+.subscribe-btn:hover:not(:disabled) {
+  background: #4338ca;
 }
 
-.btn-primary:disabled {
+.subscribe-btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
 
+.spinner-small {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top-color: #ffffff;
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ---- Footer ---- */
 .modal-footer {
-  border-top: 1px solid #e5e7eb;
-  padding-top: 20px;
+  border-top: 1px solid #f3f4f6;
+  padding-top: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.625rem;
 }
 
-.footer-text {
-  font-size: 14px;
-  color: #6b7280;
-  margin: 0 0 12px 0;
-}
-
-.footer-text a {
-  color: #3b82f6;
-  text-decoration: none;
-}
-
-.footer-text a:hover {
-  text-decoration: underline;
-}
-
-.footer-links {
+.footer-row {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
-.link-muted {
-  color: #9ca3af;
-  font-size: 13px;
+.footer-link {
+  font-size: 0.813rem;
+  color: #4f46e5;
+  text-decoration: none;
   background: none;
   border: none;
   cursor: pointer;
-  text-decoration: none;
+  font-family: inherit;
+  padding: 0;
+  line-height: 1.4;
 }
 
-.link-muted:hover {
+.footer-link:hover {
+  text-decoration: underline;
+}
+
+.footer-link.muted {
+  color: #9ca3af;
+}
+
+.footer-link.muted:hover {
   color: #6b7280;
 }
 
-.separator {
+.dot {
   color: #d1d5db;
+  font-size: 0.75rem;
+  line-height: 1;
+}
+
+/* ---- Responsive ---- */
+@media (max-width: 540px) {
+  .expired-modal {
+    padding: 1.5rem;
+    border-radius: 16px;
+  }
+
+  .plan-cards {
+    flex-direction: column;
+  }
+
+  .plan-card.growth {
+    padding-top: 1.75rem;
+  }
 }
 
 /* Transitions */

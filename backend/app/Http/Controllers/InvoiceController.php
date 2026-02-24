@@ -60,12 +60,32 @@ class InvoiceController extends Controller
     {
         // Get organization ID from middleware (LoadOrgSettings)
         $orgId = $request->attributes->get('org_id');
+        $statusFilter = $request->query('status'); // draft, final, paid, overdue
+        $today = now()->toDateString();
         
-        // Fetch recent invoices for this organization only
-        $invoices = DB::table('invoices')
-            ->where('org_id', $orgId)
+        $query = DB::table('invoices')
+            ->where('org_id', $orgId);
+        
+        // Apply status filter when provided
+        if ($statusFilter === 'overdue') {
+            // Overdue = status is 'final' with due_date in the past
+            $query->where('status', 'final')
+                  ->whereNotNull('due_date')
+                  ->where('due_date', '<', $today);
+        } elseif (in_array($statusFilter, ['draft', 'final', 'paid'])) {
+            $query->where('status', $statusFilter);
+            // For 'final' filter, exclude overdue ones so they don't mix
+            if ($statusFilter === 'final') {
+                $query->where(function ($q) use ($today) {
+                    $q->whereNull('due_date')
+                      ->orWhere('due_date', '>=', $today);
+                });
+            }
+        }
+        
+        $invoices = $query
             ->orderByDesc('id')
-            ->limit(25)
+            ->limit(50)
             ->get()
             ->map(function ($invoice) {
                 // Calculate effective status (overdue if final, unpaid, and past due date)
