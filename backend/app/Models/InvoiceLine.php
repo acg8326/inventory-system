@@ -42,6 +42,12 @@ class InvoiceLine extends Model
     {
         return $this->belongsTo(Inventory::class, 'product_id');
     }
+
+    // Alias for product() — used by InvoiceStockHandler
+    public function inventory()
+    {
+        return $this->belongsTo(Inventory::class, 'product_id');
+    }
     
     // Business logic: Calculate line total before tax
     public function lineTotal()

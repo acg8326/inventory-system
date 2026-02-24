@@ -99,9 +99,7 @@ class UserController extends Controller
                 'required',
                 'email',
                 'max:255',
-                Rule::unique('users')->where(function ($query) use ($orgId) {
-                    return $query->where('org_id', $orgId);
-                }),
+                Rule::unique('users', 'email'),
             ],
             'password' => 'nullable|string|min:8',
             'role' => 'required|in:admin,staff',
@@ -131,10 +129,12 @@ class UserController extends Controller
             ],
         ];
 
-        // Include temporary password if it was generated
+        // Send invite email if password was auto-generated
         if ($passwordGenerated) {
             $response['temporary_password'] = $password;
-            $response['password_notice'] = 'A temporary password was generated. Please share it securely with the user.';
+            $response['password_notice'] = 'A temporary password was generated. The user will receive an invite email.';
+
+            \App\Events\UserInvited::dispatch($user, $password, $org->name);
         }
 
         return response()->json($response, 201);
@@ -355,13 +355,13 @@ class UserController extends Controller
         $user->password = $tempPassword;
         $user->save();
 
-        // In a real implementation, you'd send an email here
-        // Mail::to($user->email)->send(new UserInviteMail($user, $tempPassword, $org));
+        $org = Org::find($orgId);
+        \App\Events\UserInvited::dispatch($user, $tempPassword, $org->name);
 
         return response()->json([
-            'message' => 'New credentials generated',
+            'message' => 'Invitation resent successfully',
             'temporary_password' => $tempPassword,
-            'notice' => 'Please share this password securely with the user. They should change it upon first login.',
+            'notice' => 'The user will receive an invite email with their new credentials.',
         ]);
     }
 

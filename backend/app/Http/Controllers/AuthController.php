@@ -210,26 +210,13 @@ class AuthController extends Controller
         $frontendUrl = config('app.frontend_url', 'http://localhost:5173');
         $resetUrl = $frontendUrl . '/reset-password?token=' . $token . '&email=' . urlencode($request->email);
 
-        // Send the reset email
-        try {
-            Mail::to($request->email)->send(new PasswordResetMail(
-                $resetUrl,
-                $user->name,
-                60 // Token expires in 60 minutes
-            ));
-
-            \Log::info('Password reset email sent', ['email' => $request->email]);
-        } catch (\Exception $e) {
-            \Log::error('Failed to send password reset email', [
-                'email' => $request->email,
-                'error' => $e->getMessage()
-            ]);
-            
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to send reset email. Please try again later.'
-            ], 500);
-        }
+        // Dispatch event — listener sends the email (decoupled from HTTP response)
+        \App\Events\PasswordResetRequested::dispatch(
+            $request->email,
+            $resetUrl,
+            $user->name,
+            60
+        );
 
         return response()->json([
             'success' => true,
@@ -363,9 +350,16 @@ class AuthController extends Controller
     {
         $orgId = $request->attributes->get('org_id');
         
-        // Calculate low stock count (items at or below reorder level, including out of stock)
+        // Calculate out of stock count (items with zero quantity)
+        $outOfStock = DB::table('inventory')
+            ->where('org_id', $orgId)
+            ->where('qty_on_hand', '<=', 0)
+            ->count();
+
+        // Calculate low stock count (items at or below reorder level, excluding out of stock)
         $lowStock = DB::table('inventory')
             ->where('org_id', $orgId)
+            ->where('qty_on_hand', '>', 0)
             ->whereColumn('qty_on_hand', '<=', 'reorder_level')
             ->count();
         
@@ -396,7 +390,8 @@ class AuthController extends Controller
                 'totalClients' => $totalClients,
                 'overdueInvoices' => $overdueInvoices,
                 'monthlyRevenue' => round((float) $monthlyRevenue, 2),
-                'lowStock' => $lowStock
+                'lowStock' => $lowStock,
+                'outOfStock' => $outOfStock
             ]
         ]);
     }

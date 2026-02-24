@@ -38,15 +38,17 @@ class InvoiceStockHandler
         // Get organization settings to check deduction timing
         $orgSettings = OrgSetting::where('org_id', $invoice->org_id)->first();
         
-        // Only process if organization uses invoice-based inventory
-        if (!$orgSettings || !$orgSettings->isInvoiceBasedInventory()) {
+        // Only skip deduction if org explicitly uses a non-invoice inventory mode (e.g. usage-based)
+        if ($orgSettings && $orgSettings->inventory_mode && !$orgSettings->isInvoiceBasedInventory()) {
             return true; // Skip stock deduction for usage-based organizations
         }
         
         // Check if we should deduct stock based on timing configuration
-        $deductionTiming = $orgSettings->getStockDeductionTiming();
-        if ($deductionTiming !== 'final' && $invoice->status !== $deductionTiming) {
-            return true; // Not the right time to deduct stock
+        if ($orgSettings && $orgSettings->inventory_mode) {
+            $deductionTiming = $orgSettings->getStockDeductionTiming();
+            if ($deductionTiming !== 'final' && $invoice->status !== $deductionTiming) {
+                return true; // Not the right time to deduct stock
+            }
         }
         
         // Get invoice lines

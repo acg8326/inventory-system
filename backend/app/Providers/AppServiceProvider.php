@@ -23,11 +23,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // Event mappings (migrated from EventServiceProvider)
-        Event::listen(
-            \App\Events\LowStockDetected::class,
-            \App\Listeners\SendLowStockNotification::class,
-        );
+        // Event → Listener mappings
+        Event::listen(\App\Events\LowStockDetected::class, \App\Listeners\SendLowStockNotification::class);
+        Event::listen(\App\Events\InvoiceFinalized::class, \App\Listeners\HandleInvoiceFinalized::class);
+        Event::listen(\App\Events\PasswordResetRequested::class, \App\Listeners\SendPasswordResetEmail::class);
+        Event::listen(\App\Events\UserInvited::class, \App\Listeners\SendUserInviteEmail::class);
+        Event::listen(\App\Events\TrialExpired::class, \App\Listeners\SendTrialExpiredNotification::class);
 
         // Rate limiting (migrated from RouteServiceProvider)
         RateLimiter::for('api', function (Request $request) {

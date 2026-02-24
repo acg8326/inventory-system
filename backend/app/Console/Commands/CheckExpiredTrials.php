@@ -65,6 +65,14 @@ class CheckExpiredTrials extends Command
                         'subscription_status' => 'expired',
                         'updated_at' => $now,
                     ]);
+
+                // Notify org owner about trial expiry
+                \App\Events\TrialExpired::dispatch(
+                    $org->id,
+                    $org->name,
+                    $org->trial_ends_at
+                );
+
                 $this->line("Marked org '{$org->name}' (ID: {$org->id}) as expired.");
             }
         }

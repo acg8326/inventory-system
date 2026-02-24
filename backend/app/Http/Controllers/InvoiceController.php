@@ -6,11 +6,14 @@ use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use App\Services\InvoiceCalcService;
-use App\Services\InvoicePdfService;
-use App\Services\InvoiceEmailService;
-use App\Services\PlanService;
+use App\Events\InvoiceFinalized;
+use App\Models\Invoice;
 use App\Models\Org;
+use App\Services\InvoiceCalcService;
+use App\Services\InvoiceEmailService;
+use App\Services\InvoicePdfService;
+use App\Services\InvoiceStockHandler;
+use App\Services\PlanService;
 
 /**
  * Invoice Controller
@@ -280,104 +283,58 @@ class InvoiceController extends Controller
      *   "finalized_at": "2025-10-23T15:45:00Z"
      * }
      */
-    public function finalize(Request $request, int $id): JsonResponse
+    public function finalize(Request $request, int $id, InvoiceStockHandler $stockHandler): JsonResponse
     {
         $orgId = $request->attributes->get('org_id');
         $userId = $request->user()->id;
-        
-        // Get the invoice
-        $invoice = DB::table('invoices')
-            ->where('id', $id)
-            ->where('org_id', $orgId)
-            ->first();
-        
+
+        $invoice = Invoice::where('id', $id)->where('org_id', $orgId)->first();
+
         if (!$invoice) {
             return response()->json(['error' => 'Invoice not found'], 404);
         }
-        
+
         if ($invoice->status !== 'draft') {
             return response()->json(['error' => 'Only draft invoices can be finalized'], 422);
         }
-        
-        // Get invoice lines
-        $lines = DB::table('invoice_lines')
-            ->where('invoice_id', $id)
-            ->get();
-        
-        if ($lines->isEmpty()) {
+
+        if ($invoice->invoiceLines()->count() === 0) {
             return response()->json(['error' => 'Invoice has no line items'], 422);
         }
-        
+
+        // Validate stock availability before committing
+        $validation = $stockHandler->validateStockForInvoice($invoice);
+        if (!$validation['valid']) {
+            return response()->json([
+                'error' => 'Insufficient stock to finalize invoice',
+                'details' => $validation['errors'],
+            ], 422);
+        }
+
         DB::beginTransaction();
-        
+
         try {
-            // Deduct inventory for each line item
-            foreach ($lines as $line) {
-                // Get current inventory
-                $inventory = DB::table('inventory')
-                    ->where('id', $line->product_id)
-                    ->where('org_id', $orgId)
-                    ->first();
-                
-                if (!$inventory) {
-                    throw new \Exception("Product ID {$line->product_id} not found in inventory");
-                }
-                
-                $qtyBefore = $inventory->qty_on_hand;
-                $qtyChanged = -$line->qty; // Negative for deduction
-                $qtyAfter = $qtyBefore + $qtyChanged;
-                
-                // Update inventory quantity
-                DB::table('inventory')
-                    ->where('id', $line->product_id)
-                    ->update([
-                        'qty_on_hand' => $qtyAfter,
-                        'updated_at' => now()
-                    ]);
-                
-                // Record inventory movement
-                DB::table('inventory_movements')->insert([
-                    'org_id' => $orgId,
-                    'inventory_id' => $line->product_id,
-                    'user_id' => $userId,
-                    'reference_type' => 'invoice',
-                    'reference_id' => $id,
-                    'quantity_before' => $qtyBefore,
-                    'quantity_changed' => $qtyChanged,
-                    'quantity_after' => $qtyAfter,
-                    'reason' => "Invoice #{$invoice->invoice_number} finalized - sold {$line->qty} units",
-                    'metadata' => json_encode([
-                        'invoice_id' => $id,
-                        'invoice_number' => $invoice->invoice_number,
-                        'line_id' => $line->id,
-                        'unit_price' => $line->final_price
-                    ]),
-                    'created_at' => now(),
-                    'updated_at' => now()
-                ]);
-            }
-            
-            // Update invoice status to final
-            DB::table('invoices')
-                ->where('id', $id)
-                ->update([
-                    'status' => 'final',
-                    'updated_at' => now()
-                ]);
-            
+            // Mark as final
+            $invoice->update(['status' => 'final']);
+
+            // Deduct stock through StockService (optimistic locking + LowStockDetected events)
+            $stockHandler->processInvoiceFinalization($invoice);
+
             DB::commit();
-            
+
+            // Dispatch event AFTER successful commit so listeners see committed data
+            InvoiceFinalized::dispatch($invoice, $userId);
+
             return response()->json([
                 'id' => $id,
                 'status' => 'final',
                 'finalized_at' => now()->toISOString(),
-                'inventory_updated' => true
+                'inventory_updated' => true,
             ]);
-            
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json([
-                'error' => 'Failed to finalize invoice: ' . $e->getMessage()
+                'error' => 'Failed to finalize invoice: ' . $e->getMessage(),
             ], 500);
         }
     }
