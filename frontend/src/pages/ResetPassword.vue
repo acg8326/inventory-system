@@ -112,25 +112,34 @@
                   <!-- Confirm Password -->
                   <div class="mb-4">
                     <label for="password_confirmation" class="form-label fw-semibold">Confirm Password</label>
-                    <input
-                      id="password_confirmation"
-                      v-model="form.password_confirmation"
-                      :type="showPassword ? 'text' : 'password'"
-                      class="form-control form-control-lg"
-                      :class="{
-                        'is-invalid': errors.password_confirmation,
-                        'is-valid': form.password_confirmation && form.password === form.password_confirmation
-                      }"
-                      placeholder="Confirm your new password"
-                      autocomplete="new-password"
-                      :disabled="isLoading"
-                      @blur="validateField('password_confirmation')"
-                      @input="clearFieldError('password_confirmation')"
-                    />
-                    <div v-if="errors.password_confirmation" class="invalid-feedback">
+                    <div class="input-group">
+                      <input
+                        id="password_confirmation"
+                        v-model="form.password_confirmation"
+                        :type="showConfirmPassword ? 'text' : 'password'"
+                        class="form-control form-control-lg"
+                        :class="{
+                          'is-invalid': errors.password_confirmation,
+                          'is-valid': form.password_confirmation && form.password === form.password_confirmation
+                        }"
+                        placeholder="Confirm your new password"
+                        autocomplete="new-password"
+                        :disabled="isLoading"
+                        @blur="validateField('password_confirmation')"
+                        @input="clearFieldError('password_confirmation')"
+                      />
+                      <button 
+                        type="button" 
+                        class="btn btn-outline-secondary"
+                        @click="showConfirmPassword = !showConfirmPassword"
+                      >
+                        <i :class="showConfirmPassword ? 'bi bi-eye-slash' : 'bi bi-eye'"></i>
+                      </button>
+                    </div>
+                    <div v-if="errors.password_confirmation" class="invalid-feedback d-block">
                       {{ errors.password_confirmation }}
                     </div>
-                    <div v-else-if="form.password_confirmation && form.password === form.password_confirmation" class="valid-feedback">
+                    <div v-else-if="form.password_confirmation && form.password === form.password_confirmation" class="valid-feedback d-block">
                       Passwords match!
                     </div>
                   </div>
@@ -191,6 +200,7 @@ export default {
     const success = ref(false)
     const isLoading = ref(false)
     const showPassword = ref(false)
+    const showConfirmPassword = ref(false)
     
     // Get token and email from URL
     const token = ref('')
@@ -328,6 +338,7 @@ export default {
       success,
       isLoading,
       showPassword,
+      showConfirmPassword,
       token,
       email,
       currentYear,
@@ -413,18 +424,37 @@ export default {
   background-color: #28a745;
 }
 
-.input-group .btn {
-  border-color: #e9ecef;
-  border-width: 2px;
-  border-left: none;
-}
-
 .input-group .form-control {
-  border-right: none;
+  border-right: none !important;
 }
 
-.input-group .form-control:focus + .btn {
+.input-group .btn-outline-secondary {
+  border: 2px solid #e9ecef;
+  border-left: none !important;
+  background: transparent;
+  color: #6c757d;
+  z-index: 3;
+}
+
+.input-group .form-control:focus ~ .btn-outline-secondary {
   border-color: #3b82f6;
+}
+
+.input-group .form-control.is-invalid ~ .btn-outline-secondary {
+  border-color: #dc3545;
+}
+
+.input-group .form-control.is-valid ~ .btn-outline-secondary {
+  border-color: #198754;
+}
+
+.input-group .btn-outline-secondary:hover {
+  background: #f8f9fa;
+  color: #495057;
+}
+
+.input-group .btn-outline-secondary:focus {
+  box-shadow: none;
 }
 
 @media (max-width: 576px) {

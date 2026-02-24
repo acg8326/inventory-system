@@ -1,142 +1,118 @@
 <template>
-  <div class="auth-container">
-    <div class="container-fluid min-vh-100 d-flex align-items-center justify-content-center bg-light py-5">
-      <div class="row w-100 justify-content-center">
-        <div class="col-lg-4 col-md-6 col-sm-8">
-          <!-- Forgot Password Card -->
-          <div class="card shadow-lg border-0">
-            <div class="card-body p-5">
-              <!-- Header -->
-              <div class="text-center mb-4">
-                <div class="mb-3">
-                  <i class="bi bi-key display-4 text-warning"></i>
-                </div>
-                <h2 class="fw-bold mb-2">Forgot Password?</h2>
-                <p class="text-muted">
-                  {{ step === 1 ? 'Enter your email to reset your password' : 'Check your email for reset instructions' }}
-                </p>
-              </div>
+  <div class="forgot-page">
+    <div class="forgot-wrapper">
+      <div class="forgot-card card">
+        <!-- Header -->
+        <div class="forgot-header">
+          <div class="forgot-icon">
+            <i class="bi bi-key-fill"></i>
+          </div>
+          <h2 class="forgot-title">Forgot Password?</h2>
+          <p class="forgot-subtitle">
+            {{ step === 1 ? 'Enter your email to reset your password' : 'Check your email for reset instructions' }}
+          </p>
+        </div>
 
-              <!-- Error Alert -->
-              <AlertMessage
-                v-if="error"
-                type="danger"
-                :message="error"
-                :dismissible="true"
-                @dismiss="clearError"
-                class="mb-4"
-              />
+        <!-- Error Alert -->
+        <div v-if="error" class="alert error">
+          <div class="alert-icon">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+          </div>
+          {{ error }}
+        </div>
 
-              <!-- Success Alert -->
-              <AlertMessage
-                v-if="success"
-                type="success"
-                :message="success"
-                :dismissible="false"
-                class="mb-4"
-              />
+        <!-- Success Alert -->
+        <div v-if="success" class="alert success-alert">
+          <div class="alert-icon">
+            <i class="bi bi-check-circle-fill"></i>
+          </div>
+          {{ success }}
+        </div>
 
-              <!-- Step 1: Email Input -->
-              <form v-if="step === 1" @submit.prevent="handleForgotPassword" novalidate>
-                <div class="mb-4">
-                  <label for="email" class="form-label fw-semibold">Email Address</label>
-                  <input
-                    id="email"
-                    v-model="form.email"
-                    type="email"
-                    class="form-control form-control-lg"
-                    :class="{
-                      'is-invalid': errors.email,
-                      'is-valid': form.email && !errors.email
-                    }"
-                    placeholder="Enter your email address"
-                    autocomplete="email"
-                    :disabled="isLoading"
-                    @blur="validateField('email')"
-                    @input="clearFieldError('email')"
-                    autofocus
-                  />
-                  <div v-if="errors.email" class="invalid-feedback">
-                    {{ errors.email }}
-                  </div>
-                  <small class="text-muted">
-                    We'll send a password reset link to this email address
-                  </small>
-                </div>
-
-                <button
-                  type="submit"
-                  class="btn btn-warning btn-lg w-100 mb-4"
-                  :disabled="isLoading || !form.email || errors.email"
-                >
-                  <span v-if="isLoading" class="spinner-border spinner-border-sm me-2"></span>
-                  <i v-else class="bi bi-envelope me-2"></i>
-                  {{ isLoading ? 'Sending...' : 'Send Reset Link' }}
-                </button>
-
-                <div class="text-center">
-                  <span class="text-muted">Remember your password? </span>
-                  <router-link
-                    to="/login"
-                    class="text-primary text-decoration-none fw-semibold"
-                  >
-                    Sign in here
-                  </router-link>
-                </div>
-              </form>
-
-              <!-- Step 2: Success Message -->
-              <div v-else class="text-center">
-                <div class="mb-4">
-                  <i class="bi bi-envelope-check display-1 text-success mb-3"></i>
-                  <h4 class="fw-bold text-success mb-2">Email Sent!</h4>
-                  <p class="text-muted mb-0">
-                    We've sent a password reset link to:
-                  </p>
-                  <p class="fw-semibold text-dark">{{ form.email }}</p>
-                </div>
-
-                <div class="alert alert-info border-0" role="alert">
-                  <i class="bi bi-info-circle me-2"></i>
-                  <strong>Didn't receive the email?</strong>
-                  <ul class="list-unstyled mt-2 mb-0 small">
-                    <li>• Check your spam/junk folder</li>
-                    <li>• Make sure the email address is correct</li>
-                    <li>• Wait a few minutes for delivery</li>
-                  </ul>
-                </div>
-
-                <div class="d-grid gap-2">
-                  <button
-                    type="button"
-                    class="btn btn-outline-warning"
-                    @click="resendEmail"
-                    :disabled="resendCooldown > 0"
-                  >
-                    <i class="bi bi-arrow-clockwise me-2"></i>
-                    {{ resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Email' }}
-                  </button>
-                  
-                  <router-link
-                    to="/login"
-                    class="btn btn-primary"
-                  >
-                    <i class="bi bi-arrow-left me-2"></i>
-                    Back to Login
-                  </router-link>
-                </div>
-              </div>
+        <!-- Step 1: Email Input -->
+        <form v-if="step === 1" @submit.prevent="handleForgotPassword" class="form" novalidate>
+          <div class="field">
+            <label for="email">Email Address</label>
+            <input
+              id="email"
+              v-model="form.email"
+              type="email"
+              placeholder="Enter your email address"
+              autocomplete="email"
+              :disabled="isLoading"
+              @blur="validateField('email')"
+              @input="clearFieldError('email')"
+              autofocus
+            />
+            <div v-if="errors.email" class="error-message">
+              {{ errors.email }}
             </div>
+            <span class="field-hint">We'll send a password reset link to this email</span>
           </div>
 
-          <!-- Footer -->
-          <div class="text-center mt-4">
-            <p class="text-muted small">
-              © {{ currentYear }} GoSevia. All rights reserved.
-            </p>
+          <button
+            type="submit"
+            class="btn primary"
+            style="width: 100%"
+            :disabled="isLoading || !form.email || errors.email"
+          >
+            <span v-if="isLoading" class="spinner-border spinner-border-sm me-2"></span>
+            <i v-else class="bi bi-envelope"></i>
+            {{ isLoading ? 'Sending...' : 'Send Reset Link' }}
+          </button>
+
+          <div class="hint">
+            Remember your password?
+            <router-link to="/login" class="link">Sign in here</router-link>
+          </div>
+        </form>
+
+        <!-- Step 2: Success Message -->
+        <div v-else class="sent-state">
+          <div class="sent-icon-wrap">
+            <i class="bi bi-envelope-check-fill"></i>
+          </div>
+          <h3 class="sent-title">Email Sent!</h3>
+          <p class="sent-text">
+            We've sent a password reset link to:
+          </p>
+          <p class="sent-email">{{ form.email }}</p>
+
+          <div class="info-box">
+            <div class="info-box-header">
+              <i class="bi bi-info-circle"></i>
+              <strong>Didn't receive the email?</strong>
+            </div>
+            <ul class="info-list">
+              <li>Check your spam/junk folder</li>
+              <li>Make sure the email address is correct</li>
+              <li>Wait a few minutes for delivery</li>
+            </ul>
+          </div>
+
+          <div class="sent-actions">
+            <button
+              type="button"
+              class="btn outline"
+              @click="resendEmail"
+              :disabled="resendCooldown > 0 || isLoading"
+            >
+              <i class="bi bi-arrow-clockwise"></i>
+              {{ resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Email' }}
+            </button>
+
+            <router-link to="/login" class="btn primary">
+              <i class="bi bi-arrow-left"></i>
+              Back to Login
+            </router-link>
           </div>
         </div>
       </div>
+
+      <!-- Footer -->
+      <p class="forgot-footer">
+        © {{ currentYear }} GoSevia. All rights reserved.
+      </p>
     </div>
   </div>
 </template>
@@ -145,14 +121,10 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
-import AlertMessage from '../components/common/AlertMessage.vue'
 import { forgotPasswordSchema, validateField as validateFieldUtil } from '../utils/validators.js'
 
 export default {
   name: 'ForgotPassword',
-  components: {
-    AlertMessage
-  },
   setup() {
     const router = useRouter()
     const authStore = useAuthStore()
@@ -299,48 +271,213 @@ export default {
 </script>
 
 <style scoped>
-.auth-container {
-  background: linear-gradient(135deg, #ffc107 0%, #fd7e14 100%);
-  min-height: 100vh;
+/* ── Page Layout ── */
+.forgot-page {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg, #f4f6fa);
+  padding: 24px;
 }
 
-.card {
-  border-radius: 1rem;
-  backdrop-filter: blur(10px);
+.forgot-wrapper {
+  width: min(460px, 100%);
 }
 
-.form-control-lg {
-  border-radius: 0.5rem;
-  border: 2px solid #e9ecef;
-  transition: all 0.3s ease;
+.forgot-card {
+  padding: clamp(28px, 4vw, 44px);
 }
 
-.form-control-lg:focus {
-  border-color: #ffc107;
-  box-shadow: 0 0 0 0.2rem rgba(255, 193, 7, 0.25);
-  transform: translateY(-1px);
+/* ── Header ── */
+.forgot-header {
+  text-align: center;
+  margin-bottom: 28px;
 }
 
-.btn-lg {
-  border-radius: 0.5rem;
-  padding: 0.75rem 1.5rem;
+.forgot-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #fff;
+  font-size: 26px;
+  margin-bottom: 16px;
+}
+
+.forgot-title {
+  margin: 0 0 8px;
+  font-size: clamp(22px, 2.4vw, 28px);
+  font-weight: 700;
+  color: var(--ink, #0f172a);
+}
+
+.forgot-subtitle {
+  margin: 0;
+  font-size: 15px;
+  color: var(--muted, #5b6b83);
+}
+
+/* ── Form ── */
+.field-hint {
+  font-size: 13px;
+  color: var(--muted, #5b6b83);
+}
+
+.error-message {
+  color: var(--alert-bg, #ef4444);
+  font-size: 14px;
+}
+
+/* ── Alerts ── */
+.alert.success-alert {
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+/* ── Sent State ── */
+.sent-state {
+  text-align: center;
+}
+
+.sent-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: #ecfdf5;
+  color: #10b981;
+  font-size: 34px;
+  margin-bottom: 16px;
+}
+
+.sent-title {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 700;
+  color: #059669;
+}
+
+.sent-text {
+  margin: 0;
+  font-size: 15px;
+  color: var(--muted, #5b6b83);
+}
+
+.sent-email {
+  margin: 4px 0 24px;
+  font-size: 16px;
   font-weight: 600;
-  transition: all 0.3s ease;
+  color: var(--ink, #0f172a);
 }
 
-.btn-warning:hover, .btn-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+/* ── Info Box ── */
+.info-box {
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 12px;
+  padding: 16px 20px;
+  text-align: left;
+  margin-bottom: 24px;
 }
 
-.alert-info {
-  background-color: rgba(13, 202, 240, 0.1);
-  color: #0c63e4;
+.info-box-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #0369a1;
+  font-size: 14px;
+  margin-bottom: 10px;
 }
 
-@media (max-width: 576px) {
-  .card-body {
-    padding: 2rem !important;
+.info-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.info-list li {
+  position: relative;
+  padding-left: 18px;
+  font-size: 13px;
+  color: #0c4a6e;
+  line-height: 1.8;
+}
+
+.info-list li::before {
+  content: '•';
+  position: absolute;
+  left: 4px;
+  color: #0ea5e9;
+  font-weight: 700;
+}
+
+/* ── Action Buttons ── */
+.sent-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.btn.outline {
+  background: transparent;
+  border: 1.5px solid var(--border, #d0d7e2);
+  color: var(--ink, #0f172a);
+  border-radius: 12px;
+  padding: 12px 18px;
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: all 0.2s ease;
+}
+
+.btn.outline:hover:not(:disabled) {
+  background: var(--bg, #f4f6fa);
+  border-color: #94b4ff;
+}
+
+.btn.outline:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ── Footer ── */
+.forgot-footer {
+  text-align: center;
+  margin-top: 24px;
+  font-size: 13px;
+  color: var(--muted, #5b6b83);
+}
+
+/* ── Responsive ── */
+@media (max-width: 480px) {
+  .forgot-page {
+    padding: 16px;
+  }
+
+  .forgot-card {
+    padding: 24px 20px;
+  }
+
+  .forgot-icon {
+    width: 52px;
+    height: 52px;
+    font-size: 22px;
+  }
+
+  .sent-icon-wrap {
+    width: 60px;
+    height: 60px;
+    font-size: 28px;
   }
 }
 </style>
