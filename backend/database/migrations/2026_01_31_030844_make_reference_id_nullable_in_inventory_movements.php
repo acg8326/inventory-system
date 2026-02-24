@@ -3,29 +3,26 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
 {
     /**
      * Run the migrations.
-     *
-     * @return void
      */
-    public function up()
+    public function up(): void
     {
-        // Use raw SQL to modify column without doctrine/dbal
-        DB::statement('ALTER TABLE inventory_movements MODIFY reference_id BIGINT UNSIGNED NULL');
+        Schema::table('inventory_movements', function (Blueprint $table) {
+            $table->unsignedBigInteger('reference_id')->nullable()->change();
+        });
     }
 
     /**
      * Reverse the migrations.
-     *
-     * @return void
      */
-    public function down()
+    public function down(): void
     {
-        // Revert to non-nullable (will fail if nulls exist)
-        DB::statement('ALTER TABLE inventory_movements MODIFY reference_id BIGINT UNSIGNED NOT NULL');
+        Schema::table('inventory_movements', function (Blueprint $table) {
+            $table->unsignedBigInteger('reference_id')->nullable(false)->change();
+        });
     }
 };
