@@ -11,6 +11,8 @@ use App\Services\InvoicePdfService;
 use App\Services\InvoiceEmailService;
 use App\Services\PlanService;
 use App\Models\Org;
+use App\Events\LowStockDetected;
+use App\Models\Inventory;
 
 /**
  * Invoice Controller
@@ -355,6 +357,15 @@ class InvoiceController extends Controller
                     'created_at' => now(),
                     'updated_at' => now()
                 ]);
+
+                // Check if stock dropped to or below threshold
+                $threshold = $inventory->low_stock_threshold ?? $inventory->reorder_level;
+                if ($threshold > 0 && $qtyAfter <= $threshold) {
+                    $inventoryModel = Inventory::find($line->product_id);
+                    if ($inventoryModel) {
+                        LowStockDetected::dispatch($inventoryModel, $qtyAfter);
+                    }
+                }
             }
             
             // Update invoice status to final

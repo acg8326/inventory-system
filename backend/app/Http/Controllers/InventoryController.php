@@ -9,6 +9,7 @@ use App\Services\StockIntegrityService;
 use App\Services\UsageStockHandler;
 use App\Services\StockService;
 use App\Models\InventoryMovement;
+use App\Events\LowStockDetected;
 use Illuminate\Support\Facades\DB;
 
 class InventoryController extends Controller
@@ -138,6 +139,12 @@ class InventoryController extends Controller
         $inventory->update($request->only([
             'name', 'sku', 'category', 'unit', 'catalog_price', 'qty_on_hand', 'reorder_level'
         ]));
+
+        // Check if stock is at or below threshold after update
+        $threshold = $inventory->low_stock_threshold ?? $inventory->reorder_level;
+        if ($threshold > 0 && $inventory->qty_on_hand <= $threshold) {
+            LowStockDetected::dispatch($inventory->fresh(), $inventory->qty_on_hand);
+        }
 
         return response()->json([
             'success' => true,
