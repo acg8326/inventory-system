@@ -29,6 +29,11 @@ class AppServiceProvider extends ServiceProvider
             \App\Listeners\SendLowStockNotification::class,
         );
 
+        Event::listen(
+            \App\Events\InvoiceOverdueDetected::class,
+            \App\Listeners\SendOverdueInvoiceNotification::class,
+        );
+
         // Rate limiting (migrated from RouteServiceProvider)
         RateLimiter::for('api', function (Request $request) {
             $limit = $request->user() ? 120 : 60;

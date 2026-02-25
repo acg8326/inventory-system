@@ -52,6 +52,13 @@ return Application::configure(basePath: dirname(__DIR__))
             ->withoutOverlapping()
             ->runInBackground()
             ->appendOutputTo(storage_path('logs/subscription-checks.log'));
+
+        // Overdue Invoices - Run daily at 9:30 AM
+        $schedule->command('alerts:overdue-invoices')
+            ->dailyAt('09:30')
+            ->withoutOverlapping()
+            ->runInBackground()
+            ->appendOutputTo(storage_path('logs/overdue-invoices.log'));
     })
     ->withExceptions(function (Exceptions $exceptions) {
         //
