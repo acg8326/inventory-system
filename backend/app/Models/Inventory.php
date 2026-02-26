@@ -62,14 +62,14 @@ class Inventory extends Model
     // Business logic: Check if item is low in stock
     public function isLowStock()
     {
-        $threshold = $this->low_stock_threshold ?? $this->reorder_level;
-        return $this->qty_on_hand <= $threshold;
+        return $this->reorder_level > 0 && $this->qty_on_hand <= $this->reorder_level;
     }
     
     // Scope: Get low stock items
     public function scopeLowStock($query)
     {
-        return $query->whereRaw('qty_on_hand <= COALESCE(low_stock_threshold, reorder_level)');
+        return $query->where('reorder_level', '>', 0)
+            ->whereColumn('qty_on_hand', '<=', 'reorder_level');
     }
     
     // Scope: Get items by organization

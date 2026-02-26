@@ -83,7 +83,7 @@ class StockService
             
             // Check for low stock alert
             $newQuantity = $quantityBefore - $quantity;
-            if ($newQuantity <= ($inventory->low_stock_threshold ?? $inventory->reorder_level)) {
+            if ($inventory->reorder_level > 0 && $newQuantity <= $inventory->reorder_level) {
                 $this->triggerLowStockAlert($inventory, $newQuantity);
             }
             
@@ -210,7 +210,7 @@ class StockService
         \Log::info("Low stock detected for {$inventory->name} (qty: {$currentQuantity})", [
             'inventory_id' => $inventory->id,
             'org_id' => $inventory->org_id,
-            'threshold' => $inventory->low_stock_threshold ?? $inventory->reorder_level,
+            'threshold' => $inventory->reorder_level,
         ]);
 
         \App\Events\LowStockDetected::dispatch(

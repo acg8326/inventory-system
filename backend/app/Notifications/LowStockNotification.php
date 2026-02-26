@@ -47,8 +47,7 @@ class LowStockNotification extends Notification
      */
     public function toArray($notifiable): array
     {
-        $threshold = $this->inventory->low_stock_threshold
-            ?? $this->inventory->reorder_level;
+        $threshold = $this->inventory->reorder_level;
 
         return [
             'type' => 'low_stock',
@@ -69,8 +68,7 @@ class LowStockNotification extends Notification
      */
     public function toMail($notifiable): MailMessage
     {
-        $threshold = $this->inventory->low_stock_threshold
-            ?? $this->inventory->reorder_level;
+        $threshold = $this->inventory->reorder_level;
 
         $subject = $this->currentQuantity <= 0
             ? "⚠️ Out of Stock: {$this->inventory->name}"

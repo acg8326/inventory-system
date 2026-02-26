@@ -77,10 +77,10 @@ class SendLowStockAlerts extends Command
             // Get low stock items for this organization
             // Uses COALESCE to match the same logic as Inventory::scopeLowStock()
             $lowStockItems = DB::table('inventory')
-                ->select('id', 'name', 'sku', 'qty_on_hand', 'reorder_level', 'low_stock_threshold', 'category')
+                ->select('id', 'name', 'sku', 'qty_on_hand', 'reorder_level', 'category')
                 ->where('org_id', $org->id)
-                ->whereRaw('qty_on_hand <= COALESCE(low_stock_threshold, reorder_level)')
-                ->whereRaw('COALESCE(low_stock_threshold, reorder_level) > 0')
+                ->where('reorder_level', '>', 0)
+                ->whereColumn('qty_on_hand', '<=', 'reorder_level')
                 ->orderBy('qty_on_hand', 'asc')
                 ->get()
                 ->map(fn($item) => (array) $item)

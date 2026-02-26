@@ -271,7 +271,7 @@ class StockIntegrityService
         }
         
         // Check stock levels
-        if ($inventory->qty_on_hand <= ($inventory->low_stock_threshold ?? 0)) {
+        if ($inventory->reorder_level > 0 && $inventory->qty_on_hand <= $inventory->reorder_level) {
             $result['warnings'][] = "Low stock alert for {$inventory->name}";
         }
     }
@@ -489,7 +489,7 @@ class StockIntegrityService
                 $report['items_with_negative_stock']++;
             }
             
-            if ($item->qty_on_hand <= ($item->low_stock_threshold ?? 0)) {
+            if ($item->reorder_level > 0 && $item->qty_on_hand <= $item->reorder_level) {
                 $report['items_low_stock']++;
             }
             

@@ -242,7 +242,7 @@ class InvoiceStockHandler
             
             // Check if finalizing will trigger low stock
             $remainingStock = $this->stockService->getCurrentStock($line->product_id) - $line->qty;
-            $threshold = $line->inventory->low_stock_threshold ?? $line->inventory->reorder_level;
+            $threshold = $line->inventory->reorder_level;
             
             if ($remainingStock <= $threshold) {
                 $results['warnings'][] = "Finalizing will trigger low stock alert for {$line->inventory->name}";
@@ -275,7 +275,7 @@ class InvoiceStockHandler
                     'current_stock' => $currentStock,
                     'stock_after_deduction' => max(0, $afterDeduction),
                     'sufficient_stock' => $currentStock >= $line->qty,
-                    'will_trigger_low_stock' => $afterDeduction <= ($line->inventory->low_stock_threshold ?? $line->inventory->reorder_level)
+                    'will_trigger_low_stock' => $line->inventory->reorder_level > 0 && $afterDeduction <= $line->inventory->reorder_level
                 ];
             }
         }

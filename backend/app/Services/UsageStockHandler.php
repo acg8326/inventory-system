@@ -233,7 +233,7 @@ class UsageStockHandler
         
         // Check if usage will trigger low stock
         $remainingStock = $this->stockService->getCurrentStock($inventoryId) - $quantity;
-        $threshold = $inventory->low_stock_threshold ?? $inventory->reorder_level;
+        $threshold = $inventory->reorder_level;
         
         if ($remainingStock <= $threshold) {
             $results['warnings'][] = "Usage will trigger low stock alert for {$inventory->name}";
