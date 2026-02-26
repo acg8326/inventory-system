@@ -12,7 +12,9 @@ use App\Services\InvoiceEmailService;
 use App\Services\PlanService;
 use App\Models\Org;
 use App\Events\LowStockDetected;
+use App\Events\InvoiceOverdueDetected;
 use App\Models\Inventory;
+use Carbon\Carbon;
 
 /**
  * Invoice Controller
@@ -358,8 +360,8 @@ class InvoiceController extends Controller
                     'updated_at' => now()
                 ]);
 
-                // Check if stock dropped to or below threshold
-                $threshold = $inventory->low_stock_threshold ?? $inventory->reorder_level;
+                // Check if stock dropped to or below reorder level
+                $threshold = $inventory->reorder_level;
                 if ($threshold > 0 && $qtyAfter <= $threshold) {
                     $inventoryModel = Inventory::find($line->product_id);
                     if ($inventoryModel) {
@@ -368,19 +370,39 @@ class InvoiceController extends Controller
                 }
             }
             
-            // Update invoice status to final
+            // Determine if the invoice is already overdue at finalization
+            $finalStatus = 'final';
+            $isOverdue = false;
+
+            if ($invoice->due_date && Carbon::parse($invoice->due_date)->lt(Carbon::today())) {
+                $finalStatus = 'overdue';
+                $isOverdue = true;
+            }
+
+            // Update invoice status
             DB::table('invoices')
                 ->where('id', $id)
                 ->update([
-                    'status' => 'final',
+                    'status' => $finalStatus,
                     'updated_at' => now()
                 ]);
             
             DB::commit();
+
+            // Dispatch overdue alert if already past due
+            if ($isOverdue) {
+                $daysOverdue = (int) Carbon::parse($invoice->due_date)->diffInDays(Carbon::today(), false);
+                $overdueInvoice = DB::table('invoices')
+                    ->join('clients', 'invoices.client_id', '=', 'clients.id')
+                    ->select('invoices.*', 'clients.name as client_name', 'clients.email as client_email')
+                    ->where('invoices.id', $id)
+                    ->first();
+                InvoiceOverdueDetected::dispatch($overdueInvoice, $orgId, $daysOverdue);
+            }
             
             return response()->json([
                 'id' => $id,
-                'status' => 'final',
+                'status' => $finalStatus,
                 'finalized_at' => now()->toISOString(),
                 'inventory_updated' => true
             ]);

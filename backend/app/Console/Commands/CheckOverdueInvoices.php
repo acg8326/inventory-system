@@ -68,8 +68,13 @@ class CheckOverdueInvoices extends Command
             if ($dryRun) {
                 $this->line("  [DRY RUN] Invoice #{$invoice->invoice_number} - {$invoice->client_name} - {$daysOverdue} day(s) overdue - ₱" . number_format($invoice->grand_total, 2));
             } else {
+                // Update invoice status from 'final' to 'overdue'
+                DB::table('invoices')
+                    ->where('id', $invoice->id)
+                    ->update(['status' => 'overdue', 'updated_at' => now()]);
+
                 InvoiceOverdueDetected::dispatch($invoice, $invoice->org_id, $daysOverdue);
-                $this->line("  Alert dispatched: Invoice #{$invoice->invoice_number} - {$daysOverdue} day(s) overdue");
+                $this->line("  Status → overdue + alert dispatched: Invoice #{$invoice->invoice_number} - {$daysOverdue} day(s) overdue");
                 $totalAlerts++;
             }
         }
