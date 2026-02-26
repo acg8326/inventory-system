@@ -40,14 +40,25 @@ class InventoryController extends Controller
      */
     public function store(Request $request)
     {
+        $user = $request->user();
+
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255',
-            'sku' => 'nullable|string|max:255',
+            'name' => [
+                'required', 'string', 'max:255',
+                \Illuminate\Validation\Rule::unique('inventory')->where('org_id', $user->org_id),
+            ],
+            'sku' => [
+                'nullable', 'string', 'max:255',
+                \Illuminate\Validation\Rule::unique('inventory')->where('org_id', $user->org_id),
+            ],
             'category' => 'nullable|string|max:255',
             'unit' => 'nullable|string|max:255',
             'catalog_price' => 'required|numeric|min:0',
             'qty_on_hand' => 'required|integer|min:0',
             'reorder_level' => 'required|integer|min:0',
+        ], [
+            'name.unique' => 'A product with this name already exists in your inventory.',
+            'sku.unique' => 'A product with this SKU already exists in your inventory.',
         ]);
 
         if ($validator->fails()) {
@@ -56,8 +67,6 @@ class InventoryController extends Controller
                 'errors' => $validator->errors()
             ], 422);
         }
-
-        $user = $request->user();
         $inventory = Inventory::create([
             'org_id' => $user->org_id,
             'name' => $request->name,
@@ -120,13 +129,22 @@ class InventoryController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|max:255',
-            'sku' => 'nullable|string|max:255',
+            'name' => [
+                'required', 'string', 'max:255',
+                \Illuminate\Validation\Rule::unique('inventory')->where('org_id', $user->org_id)->ignore($inventory->id),
+            ],
+            'sku' => [
+                'nullable', 'string', 'max:255',
+                \Illuminate\Validation\Rule::unique('inventory')->where('org_id', $user->org_id)->ignore($inventory->id),
+            ],
             'category' => 'nullable|string|max:255',
             'unit' => 'nullable|string|max:255',
             'catalog_price' => 'required|numeric|min:0',
             'qty_on_hand' => 'required|integer|min:0',
             'reorder_level' => 'required|integer|min:0',
+        ], [
+            'name.unique' => 'A product with this name already exists in your inventory.',
+            'sku.unique' => 'A product with this SKU already exists in your inventory.',
         ]);
 
         if ($validator->fails()) {
@@ -140,8 +158,8 @@ class InventoryController extends Controller
             'name', 'sku', 'category', 'unit', 'catalog_price', 'qty_on_hand', 'reorder_level'
         ]));
 
-        // Check if stock is at or below threshold after update
-        $threshold = $inventory->low_stock_threshold ?? $inventory->reorder_level;
+        // Check if stock is at or below reorder level after update
+        $threshold = $inventory->reorder_level;
         if ($threshold > 0 && $inventory->qty_on_hand <= $threshold) {
             LowStockDetected::dispatch($inventory->fresh(), $inventory->qty_on_hand);
         }
