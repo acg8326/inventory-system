@@ -71,8 +71,8 @@ return [
             'transport' => 'array',
         ],
 
-        'mailersend' => [
-            'transport' => 'mailersend',
+        'zeptomail' => [
+            'transport' => 'zeptomail',
         ],
 
         'failover' => [
