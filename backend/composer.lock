@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "182dfa635165578b29c3c3ba2316343a",
+    "content-hash": "ac111d5e35f3a31cf6295e2536cf6d8f",
     "packages": [
         {
             "name": "barryvdh/laravel-dompdf",
@@ -7392,6 +7392,66 @@
                 }
             ],
             "time": "2024-11-21T01:49:47+00:00"
+        },
+        {
+            "name": "zohomail/laravel-zeptomail",
+            "version": "dev-main",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/zohomail/laravel-zeptomail.git",
+                "reference": "d2ba2be34674f902ba87e4a2a16737d164a8ce57"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/zohomail/laravel-zeptomail/zipball/d2ba2be34674f902ba87e4a2a16737d164a8ce57",
+                "reference": "d2ba2be34674f902ba87e4a2a16737d164a8ce57",
+                "shasum": ""
+            },
+            "require": {
+                "ext-json": "*",
+                "illuminate/support": "^9.0 || ^10.0  || ^11.0 || ^12.0",
+                "nyholm/psr7": "^1.5",
+                "php": ">=8.0",
+                "php-http/guzzle7-adapter": "^1.0",
+                "symfony/mailer": "^6.0 || ^7.0"
+            },
+            "default-branch": true,
+            "type": "library",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "ZohoMail\\LaravelZeptoMail\\LaravelDriverServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "ZohoMail\\LaravelZeptoMail\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Zoho Mail",
+                    "email": "zmintegration@zohomail.com"
+                }
+            ],
+            "description": "Custom Mail Driver Plugin for Laravel",
+            "keywords": [
+                "Zoho",
+                "email",
+                "laravel-driver",
+                "transactional",
+                "zeptomail"
+            ],
+            "support": {
+                "issues": "https://github.com/zohomail/laravel-zeptomail/issues",
+                "source": "https://github.com/zohomail/laravel-zeptomail/tree/main"
+            },
+            "time": "2025-05-20T06:11:34+00:00"
         }
     ],
     "packages-dev": [
@@ -10273,7 +10333,9 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "zohomail/laravel-zeptomail": 20
+    },
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {
