@@ -402,6 +402,99 @@
       </div>
     </div>
 
+    <!-- Email Invoice Modal -->
+    <div v-if="showEmailModal" class="modal-overlay" @click="closeEmailModal">
+      <div class="modal email-modal" @click.stop>
+        <div class="modal-header">
+          <h2><i class="bi bi-envelope"></i> Email Invoice</h2>
+          <button class="btn-close" @click="closeEmailModal">
+            <i class="bi bi-x"></i>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <p class="lead">Send Invoice #INV-{{ String(invoice?.id).padStart(4, '0') }} to the client via email.</p>
+
+          <div class="form-group">
+            <label for="emailTo">To</label>
+            <input
+              id="emailTo"
+              v-model="emailForm.to"
+              type="email"
+              class="form-control"
+              :placeholder="clientEmail || 'Client email'"
+            />
+            <small class="form-hint" v-if="clientEmail">Default: {{ clientEmail }}</small>
+          </div>
+
+          <div class="form-group">
+            <label for="emailSubject">Subject (optional)</label>
+            <input
+              id="emailSubject"
+              v-model="emailForm.subject"
+              type="text"
+              class="form-control"
+              placeholder="Leave blank to use default subject"
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="emailMessage">Message (optional)</label>
+            <textarea
+              id="emailMessage"
+              v-model="emailForm.message"
+              class="form-control"
+              rows="4"
+              placeholder="Leave blank to use default message"
+            ></textarea>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group half">
+              <label for="emailCc">CC (optional)</label>
+              <input
+                id="emailCc"
+                v-model="emailForm.cc"
+                type="email"
+                class="form-control"
+                placeholder="CC email address"
+              />
+            </div>
+            <div class="form-group half">
+              <label for="emailBcc">BCC (optional)</label>
+              <input
+                id="emailBcc"
+                v-model="emailForm.bcc"
+                type="email"
+                class="form-control"
+                placeholder="BCC email address"
+              />
+            </div>
+          </div>
+
+          <div class="email-info">
+            <i class="bi bi-paperclip"></i>
+            <span>A PDF copy of the invoice will be attached automatically.</span>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn secondary" @click="closeEmailModal" :disabled="isSendingEmail">
+            Cancel
+          </button>
+          <button
+            class="btn primary"
+            @click="confirmSendEmail"
+            :disabled="isSendingEmail"
+          >
+            <span v-if="isSendingEmail" class="spinner"></span>
+            <i v-else class="bi bi-send"></i>
+            {{ isSendingEmail ? 'Sending...' : 'Send Email' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Success/Error Messages -->
     <div v-if="successMessage" class="alert success">
       <i class="bi bi-check-circle"></i>
@@ -450,6 +543,22 @@ const editForm = ref({
 
 // Modals
 const showFinalizeModal = ref(false)
+const showEmailModal = ref(false)
+const isSendingEmail = ref(false)
+const emailForm = ref({
+  to: '',
+  subject: '',
+  message: '',
+  cc: '',
+  bcc: ''
+})
+
+// Computed: get client email for the current invoice
+const clientEmail = computed(() => {
+  if (!invoice.value) return ''
+  const client = clients.value.find(c => c.id === invoice.value.client_id)
+  return client?.email || ''
+})
 
 // Computed Properties
 const invoiceId = computed(() => {
@@ -728,11 +837,54 @@ const printInvoice = () => {
 }
 
 const emailInvoice = () => {
-  // TODO: Implement email functionality
-  successMessage.value = 'Email functionality coming soon!'
-  setTimeout(() => {
-    successMessage.value = ''
-  }, 3000)
+  // Pre-fill with client email
+  emailForm.value = {
+    to: clientEmail.value,
+    subject: '',
+    message: '',
+    cc: '',
+    bcc: ''
+  }
+  showEmailModal.value = true
+}
+
+const closeEmailModal = () => {
+  showEmailModal.value = false
+}
+
+const confirmSendEmail = async () => {
+  try {
+    isSendingEmail.value = true
+    errorMessage.value = ''
+
+    // Build options — only send non-empty fields
+    const options = {}
+    if (emailForm.value.to) options.to = emailForm.value.to
+    if (emailForm.value.subject) options.subject = emailForm.value.subject
+    if (emailForm.value.message) options.message = emailForm.value.message
+    if (emailForm.value.cc) options.cc = emailForm.value.cc
+    if (emailForm.value.bcc) options.bcc = emailForm.value.bcc
+
+    const response = await ApiService.sendInvoiceEmail(invoiceId.value, options)
+
+    showEmailModal.value = false
+    successMessage.value = response?.message || 'Invoice emailed successfully!'
+
+    // Reload invoice to reflect any status change (draft → sent)
+    await loadInvoice()
+
+    setTimeout(() => {
+      successMessage.value = ''
+    }, 5000)
+  } catch (err) {
+    console.error('Error sending invoice email:', err)
+    errorMessage.value = err.response?.data?.message || err.message || 'Failed to send email. Please try again.'
+    setTimeout(() => {
+      errorMessage.value = ''
+    }, 5000)
+  } finally {
+    isSendingEmail.value = false
+  }
 }
 
 const goBack = () => {
@@ -1381,6 +1533,85 @@ watch(() => errorMessage.value, (newValue) => {
   color: #6b7280;
   font-style: italic;
   font-size: 0.875rem;
+}
+
+/* Email Modal */
+.email-modal {
+  max-width: 560px;
+}
+
+.email-modal .modal-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.form-group {
+  margin-bottom: 1rem;
+}
+
+.form-group label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 0.375rem;
+}
+
+.form-control {
+  width: 100%;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  color: #1f2937;
+  background: #fff;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  box-sizing: border-box;
+}
+
+.form-control:focus {
+  outline: none;
+  border-color: #ff6b5f;
+  box-shadow: 0 0 0 3px rgba(255, 107, 95, 0.15);
+}
+
+.form-control::placeholder {
+  color: #9ca3af;
+}
+
+textarea.form-control {
+  resize: vertical;
+  min-height: 80px;
+}
+
+.form-hint {
+  display: block;
+  font-size: 0.75rem;
+  color: #9ca3af;
+  margin-top: 0.25rem;
+}
+
+.form-row {
+  display: flex;
+  gap: 1rem;
+}
+
+.form-group.half {
+  flex: 1;
+}
+
+.email-info {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 6px;
+  color: #0369a1;
+  font-size: 0.8125rem;
+  margin-top: 0.5rem;
 }
 
 /* Alerts */
