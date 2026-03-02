@@ -55,22 +55,26 @@ class AuthController extends Controller
             'email' => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:8|confirmed',
             'org_name' => 'required|string|max:255|unique:orgs,name',
-            'plan' => 'nullable|string|in:basic,growth',
+            'plan' => 'nullable|string|in:trial,basic,growth',
         ]);
 
-        // Default to basic plan if not specified
-        $selectedPlan = $request->plan ?? 'basic';
+        // Trial maps to growth features; default to trial if not specified
+        $selectedPlan = $request->plan ?? 'trial';
+        $effectivePlan = $selectedPlan === 'trial' ? 'growth' : $selectedPlan;
+        $isTrial = $selectedPlan === 'trial';
 
         // Use database transaction to ensure data consistency
         DB::beginTransaction();
         
         try {
-            // Step 1: Create the organization with 14-day trial
-            $trialEndsAt = now()->addDays(14);
+            // Step 1: Create the organization
+            // Trial: 14-day free trial with growth features
+            // Paid: pending status, awaiting payment checkout
+            $trialEndsAt = $isTrial ? now()->addDays(14) : null;
             $orgId = DB::table('orgs')->insertGetId([
                 'name' => $request->org_name,
-                'plan' => $selectedPlan,
-                'subscription_status' => 'trial',
+                'plan' => $effectivePlan,
+                'subscription_status' => $isTrial ? 'trial' : 'pending',
                 'trial_ends_at' => $trialEndsAt,
                 'paid_until' => null,
                 'created_at' => now(),
@@ -87,7 +91,8 @@ class AuthController extends Controller
             ]);
 
             // Step 3: Create default organization settings with plan-specific features
-            $isGrowth = $selectedPlan === 'growth';
+            // Trial users get full growth features for 14 days
+            $isGrowth = $effectivePlan === 'growth';
             DB::table('org_settings')->insert([
                 'org_id' => $orgId,
                 'business_type' => $request->business_type ?? 'mixed',
@@ -127,13 +132,15 @@ class AuthController extends Controller
                 'organization' => [
                     'id' => $orgId,
                     'name' => $request->org_name,
-                    'plan' => $selectedPlan,
+                    'plan' => $effectivePlan,
                 ],
                 'subscription' => [
-                    'status' => 'trial',
-                    'trial_ends_at' => $trialEndsAt->toDateString(),
-                    'days_remaining' => 14,
-                    'is_trial' => true,
+                    'status' => $isTrial ? 'trial' : 'pending',
+                    'trial_ends_at' => $trialEndsAt?->toDateString(),
+                    'days_remaining' => $isTrial ? 14 : 0,
+                    'is_trial' => $isTrial,
+                    'selected_plan' => $selectedPlan,
+                    'requires_payment' => !$isTrial,
                 ]
             ], 201);
 

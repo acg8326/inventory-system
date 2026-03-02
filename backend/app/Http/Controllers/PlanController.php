@@ -231,15 +231,15 @@ class PlanController extends Controller
             ], 400);
         }
 
-        // TODO: Integrate with payment gateway
-        // For now, just return a placeholder response
+        // Redirect to subscription checkout for upgrade
         return response()->json([
             'success' => true,
-            'message' => 'Upgrade request received. Payment integration coming soon.',
+            'message' => 'Please proceed to checkout to complete your upgrade.',
             'data' => [
                 'current_plan' => $currentPlan,
                 'requested_plan' => $targetPlan,
-                'status' => 'pending_payment',
+                'action' => 'checkout',
+                'redirect' => '/settings?payment=upgrade&plan=' . $targetPlan,
             ],
         ]);
     }

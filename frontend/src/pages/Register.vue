@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="page" :class="{ 'fullwidth-step': currentStep === 3 }">
     <!-- Marketing Section -->
     <div class="marketing">
       <div class="brand">
@@ -247,82 +247,131 @@
           <!-- Step 3: Plan Selection -->
           <div v-show="currentStep === 3" class="step-content plan-selection-step">
             <!-- Plan Selection View -->
-            <div v-if="!selectedPlanDetails" class="plans-grid">
-              <!-- Basic Plan -->
+            <div v-if="!selectedPlanDetails" class="plan-selection-layout">
+              
+              <!-- Trial Hero Card -->
               <div 
-                class="plan-card"
-                :class="{ 'selected': form.selected_plan === 'basic' }"
-                @click="selectPlan('basic')"
+                class="trial-hero-card"
+                :class="{ 'selected': form.selected_plan === 'trial' }"
+                @click="selectPlan('trial')"
               >
-                <div class="plan-header">
-                  <div class="plan-icon">🚀</div>
-                  <h3 class="plan-name">Basic</h3>
-                  <div class="plan-price">
-                    <span class="currency">₱</span>
-                    <span class="amount">2,499</span>
-                    <span class="period">/month</span>
+                <div class="trial-content">
+                  <div class="trial-left">
+                    <div class="trial-icon-wrap">
+                      <i class="bi bi-rocket-takeoff-fill"></i>
+                    </div>
+                    <div>
+                      <h3 class="trial-title">Start Free for 14 Days</h3>
+                      <p class="trial-subtitle">Full access to all Growth features — no credit card required</p>
+                    </div>
                   </div>
-                  <p class="plan-tagline">Perfect for getting started</p>
+                  <div class="trial-right">
+                    <div class="trial-price-tag">
+                      <span class="trial-free">FREE</span>
+                      <span class="trial-duration">for 14 days</span>
+                    </div>
+                    <button type="button" class="btn trial-select-btn" :class="{ 'active': form.selected_plan === 'trial' }">
+                      <i class="bi" :class="form.selected_plan === 'trial' ? 'bi-check-circle-fill' : 'bi-arrow-right-circle'"></i>
+                      {{ form.selected_plan === 'trial' ? 'Selected' : 'Start Free Trial' }}
+                    </button>
+                  </div>
                 </div>
-                <ul class="plan-features">
-                  <li><i class="bi bi-check-circle-fill"></i> 1 User</li>
-                  <li><i class="bi bi-check-circle-fill"></i> Single Location</li>
-                  <li><i class="bi bi-check-circle-fill"></i> Inventory Management</li>
-                  <li><i class="bi bi-check-circle-fill"></i> Client Management</li>
-                  <li><i class="bi bi-check-circle-fill"></i> Invoice Creation</li>
-                  <li><i class="bi bi-check-circle-fill"></i> Standard Reports</li>
-                </ul>
-                <button type="button" class="btn plan-select-btn" :class="{ 'primary': form.selected_plan === 'basic' }">
-                  {{ form.selected_plan === 'basic' ? '✓ Selected' : 'Select Basic' }}
-                </button>
+                <div class="trial-perks">
+                  <span><i class="bi bi-check2"></i> Up to 5 Users</span>
+                  <span><i class="bi bi-check2"></i> Unlimited Invoices</span>
+                  <span><i class="bi bi-check2"></i> Advanced Reports</span>
+                  <span><i class="bi bi-check2"></i> All Growth Features</span>
+                </div>
               </div>
 
-              <!-- Growth Plan -->
-              <div 
-                class="plan-card recommended"
-                :class="{ 'selected': form.selected_plan === 'growth' }"
-                @click="selectPlan('growth')"
-              >
-                <div class="recommended-badge">RECOMMENDED</div>
-                <div class="plan-header">
-                  <div class="plan-icon">⚡</div>
-                  <h3 class="plan-name">Growth</h3>
-                  <div class="plan-price">
-                    <span class="currency">₱</span>
-                    <span class="amount">3,999</span>
-                    <span class="period">/month</span>
+              <!-- Divider -->
+              <div class="plans-divider">
+                <span>or choose a paid plan</span>
+              </div>
+
+              <!-- Paid Plans Grid -->
+              <div class="plans-grid">
+                <!-- Basic Plan -->
+                <div 
+                  class="plan-card"
+                  :class="{ 'selected': form.selected_plan === 'basic' }"
+                  @click="selectPlan('basic')"
+                >
+                  <div class="plan-header">
+                    <div class="plan-icon">🚀</div>
+                    <h3 class="plan-name">Basic</h3>
+                    <div class="plan-price">
+                      <span class="currency">₱</span>
+                      <span class="amount">2,499</span>
+                      <span class="period">/month</span>
+                    </div>
+                    <p class="plan-tagline">Perfect for solo operators</p>
                   </div>
-                  <p class="plan-tagline">Best for growing businesses</p>
+                  <ul class="plan-features">
+                    <li><i class="bi bi-check-circle-fill"></i> 1 User Account</li>
+                    <li><i class="bi bi-check-circle-fill"></i> Single Location</li>
+                    <li><i class="bi bi-check-circle-fill"></i> Inventory Management</li>
+                    <li><i class="bi bi-check-circle-fill"></i> Client Management</li>
+                    <li><i class="bi bi-check-circle-fill"></i> Up to 50 Invoices/mo</li>
+                    <li><i class="bi bi-check-circle-fill"></i> Standard Reports</li>
+                    <li><i class="bi bi-check-circle-fill"></i> Email Support</li>
+                  </ul>
+                  <button type="button" class="btn plan-select-btn" :class="{ 'primary': form.selected_plan === 'basic' }">
+                    {{ form.selected_plan === 'basic' ? '✓ Selected' : 'Select Basic' }}
+                  </button>
                 </div>
-                <ul class="plan-features">
-                  <li><i class="bi bi-check-circle-fill"></i> Up to 5 Users</li>
-                  <li><i class="bi bi-check-circle-fill"></i> Multiple Locations</li>
-                  <li><i class="bi bi-check-circle-fill"></i> Everything in Basic</li>
-                  <li><i class="bi bi-check-circle-fill"></i> Advanced Reports</li>
-                  <li><i class="bi bi-check-circle-fill"></i> Invoice Customization</li>
-                  <li><i class="bi bi-check-circle-fill"></i> PDF with Logo</li>
-                  <li><i class="bi bi-check-circle-fill"></i> Customer Insights</li>
-                  <li><i class="bi bi-check-circle-fill"></i> Priority Support</li>
-                </ul>
-                <button type="button" class="btn plan-select-btn" :class="{ 'primary': form.selected_plan === 'growth' }">
-                  {{ form.selected_plan === 'growth' ? '✓ Selected' : 'Select Growth' }}
-                </button>
+
+                <!-- Growth Plan -->
+                <div 
+                  class="plan-card recommended"
+                  :class="{ 'selected': form.selected_plan === 'growth' }"
+                  @click="selectPlan('growth')"
+                >
+                  <div class="recommended-badge">BEST VALUE</div>
+                  <div class="plan-header">
+                    <div class="plan-icon">⚡</div>
+                    <h3 class="plan-name">Growth</h3>
+                    <div class="plan-price">
+                      <span class="currency">₱</span>
+                      <span class="amount">3,999</span>
+                      <span class="period">/month</span>
+                    </div>
+                    <p class="plan-tagline">For growing teams</p>
+                  </div>
+                  <ul class="plan-features">
+                    <li><i class="bi bi-check-circle-fill"></i> Up to 5 Users</li>
+                    <li><i class="bi bi-check-circle-fill"></i> Multiple Locations</li>
+                    <li><i class="bi bi-check-circle-fill"></i> Everything in Basic</li>
+                    <li><i class="bi bi-check-circle-fill"></i> Unlimited Invoices</li>
+                    <li><i class="bi bi-check-circle-fill"></i> Template Editor &amp; Discounts</li>
+                    <li><i class="bi bi-check-circle-fill"></i> Bulk CSV Import</li>
+                    <li><i class="bi bi-check-circle-fill"></i> Enhanced Reports &amp; Export</li>
+                    <li><i class="bi bi-check-circle-fill"></i> Priority Support</li>
+                  </ul>
+                  <button type="button" class="btn plan-select-btn" :class="{ 'primary': form.selected_plan === 'growth' }">
+                    {{ form.selected_plan === 'growth' ? '✓ Selected' : 'Select Growth' }}
+                  </button>
+                </div>
               </div>
             </div>
 
             <!-- Plan Confirmation View -->
             <div v-else class="plan-confirmation">
-              <div class="confirmation-card">
-                <div class="confirmation-header">
+              <div class="confirmation-card" :class="{ 'trial-confirmation': form.selected_plan === 'trial' }">
+                <div class="confirmation-header" :class="{ 'trial-header': form.selected_plan === 'trial' }">
                   <div class="plan-icon-lg">{{ selectedPlanDetails.icon }}</div>
-                  <h3>{{ selectedPlanDetails.name }} Plan</h3>
-                  <p class="plan-price-lg">
+                  <h3>{{ form.selected_plan === 'trial' ? '14-Day Free Trial' : selectedPlanDetails.name + ' Plan' }}</h3>
+                  <p class="plan-price-lg" v-if="form.selected_plan === 'trial'">
+                    <span class="trial-free-lg">FREE</span>
+                    <span class="period">for 14 days</span>
+                  </p>
+                  <p class="plan-price-lg" v-else>
                     <span class="currency">₱</span>{{ selectedPlanDetails.price.toLocaleString() }}<span class="period">/month</span>
                   </p>
                 </div>
 
                 <div class="confirmation-features">
-                  <h4>What's included:</h4>
+                  <h4>{{ form.selected_plan === 'trial' ? 'Full Growth access includes:' : 'What\'s included:' }}</h4>
                   <ul>
                     <li v-for="feature in selectedPlanDetails.features" :key="feature">
                       <i class="bi bi-check-circle-fill"></i> {{ feature }}
@@ -330,12 +379,38 @@
                   </ul>
                 </div>
 
-                <div class="billing-section">
-                  <h4>Billing Information</h4>
-                  <div class="billing-placeholder">
-                    <i class="bi bi-credit-card"></i>
-                    <p>Payment setup will be available soon.</p>
-                    <p class="billing-note">You can start with a free trial and set up billing later.</p>
+                <!-- Trial Info -->
+                <div v-if="form.selected_plan === 'trial'" class="trial-info-section">
+                  <div class="trial-info-box">
+                    <i class="bi bi-info-circle-fill"></i>
+                    <div>
+                      <strong>No credit card required</strong>
+                      <p>Your free trial starts immediately. After 14 days, choose Basic (₱2,499/mo) or Growth (₱3,999/mo) to continue.</p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Payment required for paid plans -->
+                <div v-else class="billing-section">
+                  <h4>Payment</h4>
+                  <div class="payment-info-box">
+                    <div class="payment-info-row">
+                      <i class="bi bi-credit-card-fill"></i>
+                      <div>
+                        <strong>Card details required</strong>
+                        <p>You'll be redirected to our secure payment page after creating your account.</p>
+                      </div>
+                    </div>
+                    <div class="payment-summary">
+                      <div class="payment-summary-row">
+                        <span>{{ selectedPlanDetails.name }} Plan</span>
+                        <span class="payment-amount">₱{{ selectedPlanDetails.price.toLocaleString() }}/mo</span>
+                      </div>
+                      <div class="payment-summary-row muted">
+                        <span>Billed monthly</span>
+                        <span>Cancel anytime</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -343,9 +418,21 @@
                   <button type="button" class="btn outline" @click="selectedPlanDetails = null">
                     <i class="bi bi-arrow-left"></i> Change Plan
                   </button>
-                  <button type="button" class="btn primary" @click="confirmPlanAndRegister" :disabled="isLoading">
+                  <button 
+                    type="button" 
+                    class="btn" 
+                    :class="form.selected_plan === 'trial' ? 'trial-cta' : 'primary'"
+                    @click="confirmPlanAndRegister" 
+                    :disabled="isLoading"
+                  >
                     <span v-if="isLoading" class="spinner"></span>
-                    {{ isLoading ? 'Creating Account...' : 'Proceed to Dashboard' }}
+                    <template v-if="isLoading">{{ form.selected_plan === 'trial' ? 'Creating Account...' : 'Creating Account...' }}</template>
+                    <template v-else-if="form.selected_plan === 'trial'">
+                      <i class="bi bi-rocket-takeoff"></i> Start Free Trial
+                    </template>
+                    <template v-else>
+                      <i class="bi bi-lock-fill"></i> Create Account &amp; Pay
+                    </template>
                   </button>
                 </div>
               </div>
@@ -429,7 +516,7 @@ export default {
       org_name: '',
       business_type: 'mixed',
       terms: false,
-      selected_plan: 'growth' // Default to growth
+      selected_plan: 'trial' // Default to free trial
     })
     
     const errors = ref({})
@@ -443,6 +530,22 @@ export default {
     
     // Plan definitions
     const plans = {
+      trial: {
+        name: 'Free Trial',
+        icon: '🎉',
+        price: 0,
+        features: [
+          'Up to 5 User Accounts',
+          'Multiple Locations',
+          'Inventory Management',
+          'Client Management',
+          'Unlimited Invoices',
+          'Template Editor & Discounts',
+          'Bulk CSV Import',
+          'Enhanced Reports & Export',
+          'Priority Support',
+        ]
+      },
       basic: {
         name: 'Basic',
         icon: '🚀',
@@ -452,7 +555,7 @@ export default {
           'Single Location',
           'Inventory Management',
           'Client Management',
-          'Invoice Creation & Sending',
+          'Up to 50 Invoices/month',
           'Standard Reports',
           'Email Support'
         ]
@@ -465,11 +568,10 @@ export default {
           'Up to 5 User Accounts',
           'Multiple Locations',
           'Everything in Basic',
-          'Advanced Reports & Analytics',
-          'Invoice Customization',
-          'PDF with Company Logo',
-          'Customer Insights',
-          'Top Products Report',
+          'Unlimited Invoices',
+          'Template Editor & Discounts',
+          'Bulk CSV Import',
+          'Enhanced Reports & Export',
           'Priority Support'
         ]
       }
@@ -671,6 +773,9 @@ export default {
       isLoading.value = true
       
       try {
+        // For trial, send plan as 'trial' — backend maps to growth features
+        const planToSend = form.value.selected_plan
+        
         const result = await authStore.register({
           name: form.value.name,
           email: form.value.email,
@@ -678,15 +783,32 @@ export default {
           password_confirmation: form.value.password_confirmation,
           org_name: form.value.org_name,
           business_type: form.value.business_type,
-          plan: form.value.selected_plan
+          plan: planToSend
         })
         
         if (result.success) {
-          success.value = 'Account created successfully! Redirecting to dashboard...'
-          
           // Load organization data including subscription status
           await orgStore.initializeOrganization()
           
+          // Paid plan: redirect to payment checkout
+          if (planToSend !== 'trial') {
+            success.value = 'Account created! Redirecting to payment...'
+            try {
+              const checkoutResponse = await ApiService.checkoutSubscription(planToSend)
+              if (checkoutResponse.data?.checkout_url) {
+                setTimeout(() => {
+                  window.location.href = checkoutResponse.data.checkout_url
+                }, 1000)
+                return
+              }
+            } catch (checkoutErr) {
+              console.error('Checkout redirect failed:', checkoutErr)
+              // Fall through to dashboard — they can pay from settings
+            }
+          }
+          
+          // Trial or checkout fallback: go to dashboard
+          success.value = 'Account created successfully! Redirecting to dashboard...'
           setTimeout(() => {
             router.push('/')
           }, 1500)
@@ -893,21 +1015,215 @@ export default {
   height: 0.875rem;
 }
 
-/* Wide card for plan selection */
-.wide-card {
-  max-width: 800px !important;
+/* ── Full-width override for Step 3 ── */
+.page.fullwidth-step {
+  grid-template-columns: 1fr;
 }
 
-/* Plan Selection Styles */
+.page.fullwidth-step .marketing {
+  display: none;
+}
+
+.page.fullwidth-step .auth {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: clamp(24px, 4vh, 48px);
+  padding-bottom: clamp(24px, 4vh, 48px);
+}
+
+/* Wide card for plan selection */
+.wide-card {
+  max-width: 900px !important;
+  width: 100%;
+}
+
+/* Plan Selection Layout */
 .plan-selection-step {
   min-height: auto;
+}
+
+.plan-selection-layout {
+  margin-top: 8px;
+}
+
+/* ---- Trial Hero Card ---- */
+.trial-hero-card {
+  background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 50%, #f0f9ff 100%);
+  border: 2px solid #bbf7d0;
+  border-radius: 16px;
+  padding: 28px 28px 20px;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.trial-hero-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, #10b981, #059669, #0d9488);
+}
+
+.trial-hero-card:hover {
+  border-color: #10b981;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 32px rgba(16, 185, 129, 0.15);
+}
+
+.trial-hero-card.selected {
+  border-color: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15), 0 12px 32px rgba(16, 185, 129, 0.12);
+}
+
+.trial-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.trial-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  min-width: 0;
+}
+
+.trial-icon-wrap {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #10b981, #059669);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 24px;
+  flex-shrink: 0;
+}
+
+.trial-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: #065f46;
+  margin: 0 0 4px;
+}
+
+.trial-subtitle {
+  font-size: 14px;
+  color: #047857;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.trial-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.trial-price-tag {
+  text-align: right;
+}
+
+.trial-free {
+  font-size: 32px;
+  font-weight: 800;
+  color: #059669;
+  display: block;
+  line-height: 1;
+}
+
+.trial-duration {
+  font-size: 13px;
+  color: #047857;
+  font-weight: 500;
+}
+
+.trial-select-btn {
+  background: linear-gradient(135deg, #10b981, #059669) !important;
+  color: white !important;
+  border: none !important;
+  border-radius: 10px !important;
+  padding: 11px 24px !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s;
+}
+
+.trial-select-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+}
+
+.trial-select-btn.active {
+  background: #059669 !important;
+}
+
+.trial-perks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid rgba(16, 185, 129, 0.2);
+}
+
+.trial-perks span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #047857;
+}
+
+.trial-perks i {
+  color: #10b981;
+  font-size: 15px;
+}
+
+/* ---- Plans Divider ---- */
+.plans-divider {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 28px 0;
+}
+
+.plans-divider::before,
+.plans-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.plans-divider span {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
 }
 
 .plans-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 24px;
-  margin-top: 16px;
 }
 
 .plan-card {
@@ -1141,19 +1457,144 @@ export default {
 
 .billing-placeholder i {
   font-size: 40px;
-  color: var(--muted);
+  color: var(--accent);
   margin-bottom: 12px;
   display: block;
 }
 
 .billing-placeholder p {
   margin: 0 0 8px;
-  color: var(--muted);
+  color: var(--ink);
 }
 
 .billing-note {
   font-size: 13px;
+  color: var(--muted);
+}
+
+/* Payment info box for paid plans */
+.payment-info-box {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.payment-info-row {
+  display: flex;
+  gap: 14px;
+  padding: 16px 20px;
+  background: var(--surface);
+  align-items: flex-start;
+}
+
+.payment-info-row > i {
   color: var(--accent);
+  font-size: 20px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.payment-info-row strong {
+  display: block;
+  color: var(--ink);
+  font-size: 14px;
+  margin-bottom: 2px;
+}
+
+.payment-info-row p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.payment-summary {
+  padding: 14px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.payment-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.payment-summary-row.muted {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.payment-amount {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+/* Trial Confirmation Styles */
+.trial-confirmation .confirmation-header,
+.trial-header {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(5, 150, 105, 0.1) 100%) !important;
+}
+
+.trial-free-lg {
+  font-size: 32px;
+  font-weight: 800;
+  color: #059669;
+}
+
+.trial-info-section {
+  padding: 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.trial-info-box {
+  display: flex;
+  gap: 14px;
+  padding: 16px;
+  background: linear-gradient(135deg, #f0fdf4, #ecfdf5);
+  border-radius: 12px;
+  border: 1px solid #bbf7d0;
+}
+
+.trial-info-box > i {
+  color: #10b981;
+  font-size: 20px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.trial-info-box strong {
+  display: block;
+  color: #065f46;
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+
+.trial-info-box p {
+  margin: 0;
+  font-size: 13px;
+  color: #047857;
+  line-height: 1.5;
+}
+
+/* Trial CTA Button */
+.trial-cta {
+  background: linear-gradient(135deg, #10b981, #059669) !important;
+  border: none !important;
+  color: white;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: center;
+}
+
+.trial-cta:hover {
+  background: linear-gradient(135deg, #059669, #047857) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
 }
 
 .confirmation-actions {
@@ -1224,10 +1665,6 @@ export default {
     grid-template-columns: 1fr;
   }
   
-  .plans-grid {
-    grid-template-columns: 1fr;
-  }
-  
   .wide-card {
     max-width: 100% !important;
   }
@@ -1238,6 +1675,51 @@ export default {
 
   .banner {
     margin-top: 1.5rem;
+  }
+}
+
+/* Plan cards: stack on smaller widths */
+@media (max-width: 640px) {
+  .plans-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .trial-content {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .trial-right {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .trial-select-btn {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .trial-hero-card {
+    padding: 20px;
+  }
+
+  .trial-perks {
+    gap: 8px 16px;
+  }
+
+  .trial-perks span {
+    font-size: 12px;
+  }
+
+  .plan-card {
+    padding: 20px;
+  }
+
+  .plan-price .amount {
+    font-size: 30px;
   }
 }
 </style>
