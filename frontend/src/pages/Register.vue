@@ -796,6 +796,10 @@ export default {
             try {
               const checkoutResponse = await ApiService.checkoutSubscription(planToSend)
               if (checkoutResponse.data?.checkout_url) {
+                // Store invoice ID for verification after Xendit redirect
+                if (checkoutResponse.data?.invoice_id) {
+                  localStorage.setItem('gosevia_pending_invoice', checkoutResponse.data.invoice_id)
+                }
                 setTimeout(() => {
                   window.location.href = checkoutResponse.data.checkout_url
                 }, 1000)

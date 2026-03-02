@@ -18,8 +18,8 @@ return new class extends Migration
     public function up()
     {
         Schema::table('orgs', function (Blueprint $table) {
-            // Subscription status: trial, active, past_due, cancelled, expired
-            $table->enum('subscription_status', ['trial', 'active', 'past_due', 'cancelled', 'expired'])
+            // Subscription status: trial, active, pending, past_due, cancelled, expired
+            $table->enum('subscription_status', ['trial', 'active', 'pending', 'past_due', 'cancelled', 'expired'])
                 ->default('trial')
                 ->after('plan');
             
