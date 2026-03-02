@@ -2,11 +2,21 @@
   <div v-if="showBanner" class="trial-banner" :class="urgencyClass">
     <div class="banner-content">
       <div class="banner-icon">
-        <span v-if="urgency === 'high' || urgency === 'critical'">⏰</span>
+        <span v-if="isPastDue">⚠️</span>
+        <span v-else-if="urgency === 'high' || urgency === 'critical'">⏰</span>
         <span v-else>🎉</span>
       </div>
       <div class="banner-text">
-        <span v-if="daysRemaining > 1">
+        <span v-if="isPastDue && daysRemaining > 1">
+          Your subscription payment is <strong>overdue</strong>. <strong>{{ daysRemaining }} days</strong> left before access is blocked.
+        </span>
+        <span v-else-if="isPastDue && daysRemaining === 1">
+          Your subscription payment is <strong>overdue</strong>. Access will be blocked <strong>tomorrow</strong>.
+        </span>
+        <span v-else-if="isPastDue">
+          Your subscription payment is <strong>overdue</strong>. Renew now to avoid losing access.
+        </span>
+        <span v-else-if="daysRemaining > 1">
           Your free trial ends in <strong>{{ daysRemaining }} days</strong>
         </span>
         <span v-else-if="daysRemaining === 1">
@@ -17,7 +27,7 @@
         </span>
       </div>
       <router-link to="/settings" class="banner-action" @click="scrollToBilling">
-        Subscribe Now
+        {{ isPastDue ? 'Renew Now' : 'Subscribe Now' }}
       </router-link>
       <button class="banner-dismiss" @click="dismissBanner" title="Dismiss for this session">
         ×
@@ -39,17 +49,18 @@ export default {
     const subscriptionStatus = computed(() => orgStore.subscriptionStatus)
     const daysRemaining = computed(() => orgStore.subscriptionDaysRemaining)
     const isTrial = computed(() => orgStore.isTrial)
+    const isPastDue = computed(() => orgStore.isPastDue)
     const urgency = computed(() => orgStore.subscriptionUrgency)
 
     const showBanner = computed(() => {
-      // Show banner if:
-      // 1. User is on trial
-      // 2. Trial has not expired (days > 0)
-      // 3. Banner hasn't been dismissed this session
+      // Show banner for past_due users (payment overdue warning)
+      if (isPastDue.value && !dismissed.value) return true
+      // Show banner for trial users with days remaining
       return isTrial.value && daysRemaining.value > 0 && !dismissed.value
     })
 
     const urgencyClass = computed(() => {
+      if (isPastDue.value) return 'urgency-past-due'
       if (urgency.value === 'critical') return 'urgency-critical'
       if (urgency.value === 'high') return 'urgency-high'
       if (urgency.value === 'medium') return 'urgency-medium'
@@ -80,6 +91,7 @@ export default {
       showBanner,
       daysRemaining,
       urgency,
+      isPastDue,
       urgencyClass,
       dismissBanner,
       scrollToBilling,
@@ -170,6 +182,12 @@ export default {
   background: linear-gradient(90deg, #991b1b, #7f1d1d);
   color: white;
   animation: pulse 1s infinite;
+}
+
+.urgency-past-due {
+  background: linear-gradient(90deg, #ea580c, #c2410c);
+  color: white;
+  animation: pulse 2s infinite;
 }
 
 @keyframes pulse {

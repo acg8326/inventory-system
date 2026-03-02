@@ -87,6 +87,7 @@ Route::middleware(['auth:sanctum', 'load.org.settings', 'check.subscription'])->
         Route::post('/verify-payment', [SubscriptionController::class, 'verifyPayment']);
         Route::get('/billing-history', [SubscriptionController::class, 'billingHistory']);
         Route::post('/cancel', [SubscriptionController::class, 'cancel']);
+        Route::post('/start-trial', [SubscriptionController::class, 'startTrial']);
         // DEV ONLY (gated by APP_ENV in controller):
         Route::post('/simulate-payment', [SubscriptionController::class, 'simulatePayment']);
         Route::post('/simulate-status', [SubscriptionController::class, 'simulateStatus']);

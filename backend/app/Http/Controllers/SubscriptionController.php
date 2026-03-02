@@ -84,17 +84,45 @@ class SubscriptionController extends Controller
                 break;
 
             case 'expired':
-            case 'cancelled':
                 $isExpired = true;
                 $daysRemaining = 0;
                 break;
 
+            case 'cancelled':
+                // Cancelled but paid_until still in the future — allow access until then
+                if ($paidUntil && $paidUntil->isFuture()) {
+                    $daysRemaining = max(0, $now->diffInDays($paidUntil, false));
+                    $isExpired = false;
+                } else {
+                    $isExpired = true;
+                    $daysRemaining = 0;
+                }
+                break;
+
             case 'past_due':
-                $daysRemaining = 0;
+                // 7-day grace period after paid_until
+                if ($paidUntil) {
+                    $graceEnds = $paidUntil->copy()->addDays(7);
+                    $graceDaysLeft = max(0, (int) $now->diffInDays($graceEnds, false));
+                    if ($graceDaysLeft <= 0) {
+                        // Grace period over — block access
+                        $effectiveStatus = 'expired';
+                        $isExpired = true;
+                        $daysRemaining = 0;
+                    } else {
+                        // Still in grace period — allow access but warn
+                        $daysRemaining = $graceDaysLeft;
+                    }
+                } else {
+                    // No paid_until date — shouldn't be past_due, block
+                    $isExpired = true;
+                    $daysRemaining = 0;
+                }
                 break;
 
             case 'pending':
-                $isExpired = false;
+                // Registered with paid plan but hasn't completed payment — block access
+                $isExpired = true;
                 $daysRemaining = 0;
                 break;
         }
@@ -104,6 +132,10 @@ class SubscriptionController extends Controller
             ->where('status', 'paid')
             ->latest('paid_at')
             ->first();
+
+        // Determine if org was ever a paid subscriber (has paid_until or a paid payment)
+        $wasPaid = $paidUntil !== null || $lastPayment !== null;
+        $isPastDue = $effectiveStatus === 'past_due';
 
         return response()->json([
             'success' => true,
@@ -118,8 +150,11 @@ class SubscriptionController extends Controller
                 'is_trial' => $status === 'trial',
                 'is_active' => in_array($effectiveStatus, ['active', 'trial']),
                 'is_pending' => $status === 'pending',
-                'can_use_app' => !$isExpired,
+                'is_past_due' => $isPastDue,
+                'was_paid' => $wasPaid,
+                'can_use_app' => !$isExpired && !$isPastDue ? true : ($isPastDue ? true : false),
                 'show_trial_banner' => $status === 'trial' && !$isExpired,
+                'show_past_due_banner' => $isPastDue,
                 'show_expired_overlay' => $isExpired,
                 'urgency' => $this->getUrgencyLevel($daysRemaining),
                 'payment_configured' => $this->xendit->isConfigured(),
@@ -160,6 +195,38 @@ class SubscriptionController extends Controller
             $type = 'upgrade';
         } elseif ($org->subscription_status === 'active' || $org->subscription_status === 'past_due') {
             $type = 'renewal';
+        }
+
+        // Expire any existing pending checkouts for this org+plan to prevent duplicates
+        Payment::where('org_id', $org->id)
+            ->where('status', 'pending')
+            ->where('created_at', '<', now()->subMinutes(5))
+            ->update(['status' => 'expired']);
+
+        // If there's a very recent pending checkout for the same plan, reuse it
+        $recentPending = Payment::where('org_id', $org->id)
+            ->where('plan', $plan)
+            ->where('status', 'pending')
+            ->where('created_at', '>=', now()->subMinutes(5))
+            ->first();
+
+        if ($recentPending && $recentPending->checkout_session_id && $this->xendit->isConfigured()) {
+            $existingInvoice = $this->xendit->getInvoice($recentPending->checkout_session_id);
+            if ($existingInvoice && in_array($existingInvoice['status'] ?? '', ['PENDING', 'UNPAID'])) {
+                return response()->json([
+                    'success' => true,
+                    'data' => [
+                        'checkout_url' => $existingInvoice['invoice_url'] ?? null,
+                        'invoice_id' => $recentPending->checkout_session_id,
+                        'payment_id' => $recentPending->id,
+                        'plan' => $plan,
+                        'amount' => $recentPending->formatted_amount,
+                        'months' => $months,
+                        'mode' => 'xendit',
+                        'reused' => true,
+                    ],
+                ]);
+            }
         }
 
         // Check if Xendit is configured
@@ -245,9 +312,12 @@ class SubscriptionController extends Controller
         ]);
 
         $invoiceId = $request->input('invoice_id');
+        $org = Auth::user()->org;
 
-        // Find the local payment record (checkout_session_id stores the Xendit invoice ID)
-        $payment = Payment::where('checkout_session_id', $invoiceId)->first();
+        // Find the local payment record scoped to the authenticated user's org
+        $payment = Payment::where('checkout_session_id', $invoiceId)
+            ->where('org_id', $org->id)
+            ->first();
 
         if (!$payment) {
             return response()->json([
@@ -609,6 +679,55 @@ class SubscriptionController extends Controller
                 'previous_status' => $previousStatus,
                 'subscription_status' => 'cancelled',
                 'access_until' => $org->paid_until?->toDateString(),
+            ],
+        ]);
+    }
+
+    /**
+     * Switch from pending to 14-day free trial.
+     * Only allowed when subscription_status is 'pending' (registered with paid plan but never paid).
+     */
+    public function startTrial(Request $request): JsonResponse
+    {
+        $user = Auth::user();
+        $org = $user->org;
+
+        if ($org->subscription_status !== 'pending') {
+            return response()->json([
+                'success' => false,
+                'error' => 'Free trial is only available for new accounts that haven\'t started yet.',
+            ], 400);
+        }
+
+        // Expire any pending payment records
+        Payment::where('org_id', $org->id)
+            ->where('status', 'pending')
+            ->update(['status' => 'expired']);
+
+        // Switch to trial with growth features for 14 days
+        $trialEndsAt = Carbon::now()->addDays(14);
+        $org->plan = 'growth';
+        $org->subscription_status = 'trial';
+        $org->trial_ends_at = $trialEndsAt;
+        $org->paid_until = null;
+        $org->save();
+
+        // Update org_settings to growth features
+        $this->updateOrgSettingsForPlan($org, 'growth');
+
+        Log::info('Pending user switched to trial', [
+            'org_id' => $org->id,
+            'trial_ends_at' => $trialEndsAt->toDateString(),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Welcome! Your 14-day free trial has started with full Growth features.',
+            'data' => [
+                'plan' => 'growth',
+                'subscription_status' => 'trial',
+                'trial_ends_at' => $trialEndsAt->toDateString(),
+                'days_remaining' => 14,
             ],
         ]);
     }

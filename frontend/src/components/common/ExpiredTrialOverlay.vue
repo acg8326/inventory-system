@@ -8,14 +8,21 @@
 
         <div class="modal-content">
           <!-- Status chip -->
-          <div class="status-chip">
+          <div class="status-chip" :class="{ 'status-pending': isPending, 'status-cancelled': isCancelled, 'status-expired-paid': isExpiredFromPaid }">
             <span class="status-dot"></span>
-            Trial expired
+            {{ isPending ? 'Payment required' : isCancelled ? 'Subscription ended' : isExpiredFromPaid ? 'Subscription expired' : 'Trial expired' }}
           </div>
 
-          <h2 class="modal-title">Upgrade to keep going</h2>
+          <h2 class="modal-title">{{ isPending ? 'Complete your payment' : isCancelled ? 'Resubscribe to continue' : isExpiredFromPaid ? 'Renew your subscription' : 'Upgrade to keep going' }}</h2>
           <p class="modal-subtitle">
-            Your 14-day free trial has ended. Pick a plan to unlock GoSevia and keep all your data.
+            {{ isPending
+              ? 'Your account is ready! Pick a plan and complete payment to start using GoSevia.'
+              : isCancelled
+                ? 'Your subscription has ended. Pick a plan to reactivate your account and access all your data.'
+                : isExpiredFromPaid
+                  ? 'Your subscription has expired. Renew now to regain full access and keep all your data.'
+                  : 'Your 14-day free trial has ended. Pick a plan to unlock GoSevia and keep all your data.'
+            }}
           </p>
 
           <!-- Plan Cards -->
@@ -155,6 +162,11 @@
 
           <p class="cta-note">Secure payment via Xendit · Cancel anytime</p>
 
+          <!-- Start trial option for pending users -->
+          <button v-if="isPending" class="trial-link" @click="startTrial" :disabled="startingTrial">
+            {{ startingTrial ? 'Starting trial…' : 'Or start a 14-day free trial instead →' }}
+          </button>
+
           <!-- Footer -->
           <div class="modal-foot">
             <router-link to="/settings" class="foot-link">Settings</router-link>
@@ -183,8 +195,36 @@ export default {
     const orgStore = useOrganizationStore()
     const authStore = useAuthStore()
     
-    const selectedPlan = ref('growth')
+    const selectedPlan = ref(orgStore.plan || 'growth')
     const subscribing = ref(false)
+
+    const isPending = computed(() => orgStore.subscription?.original_status === 'pending')
+    const isCancelled = computed(() => orgStore.subscription?.original_status === 'cancelled')
+    const isExpiredFromPaid = computed(() => {
+      const sub = orgStore.subscription
+      return sub?.original_status === 'expired' && sub?.was_paid
+    })
+    const startingTrial = ref(false)
+
+    async function startTrial() {
+      startingTrial.value = true
+      try {
+        const response = await ApiService.startTrial()
+        if (response.success) {
+          // Refresh subscription state — overlay will disappear
+          await orgStore.loadSubscriptionStatus()
+          await orgStore.loadPlanData()
+          router.push('/')
+        } else {
+          alert(response.error || 'Could not start trial. Please try again.')
+        }
+      } catch (error) {
+        console.error('Start trial error:', error)
+        alert('Could not start trial. Please try again.')
+      } finally {
+        startingTrial.value = false
+      }
+    }
 
     const showOverlay = computed(() => {
       // Show overlay when subscription is expired
@@ -233,6 +273,11 @@ export default {
       showOverlay,
       selectedPlan,
       subscribing,
+      isPending,
+      isCancelled,
+      isExpiredFromPaid,
+      startingTrial,
+      startTrial,
       subscribe,
       logout,
     }
@@ -307,11 +352,35 @@ export default {
   border-radius: 20px;
   margin-bottom: 14px;
 }
+.status-chip.status-pending {
+  background: rgba(219, 234, 254, 0.6);
+  border: 1px solid rgba(147, 197, 253, 0.4);
+  color: #2563eb;
+}
+.status-chip.status-cancelled {
+  background: rgba(254, 243, 199, 0.6);
+  border: 1px solid rgba(252, 211, 77, 0.4);
+  color: #d97706;
+}
+.status-chip.status-expired-paid {
+  background: rgba(255, 237, 213, 0.6);
+  border: 1px solid rgba(251, 146, 60, 0.4);
+  color: #ea580c;
+}
 .status-dot {
   width: 6px; height: 6px;
   border-radius: 50%;
   background: #ef4444;
   animation: pulse-dot 2s ease infinite;
+}
+.status-pending .status-dot {
+  background: #2563eb;
+}
+.status-cancelled .status-dot {
+  background: #d97706;
+}
+.status-expired-paid .status-dot {
+  background: #ea580c;
 }
 @keyframes pulse-dot {
   0%, 100% { opacity: 1; }
@@ -542,8 +611,23 @@ export default {
   text-align: center;
   font-size: 11px;
   color: #94a3b8;
-  margin: 0 0 14px;
+  margin: 0 0 10px;
 }
+.trial-link {
+  display: block;
+  width: 100%;
+  background: none;
+  border: none;
+  color: #3b82f6;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 0;
+  margin-bottom: 10px;
+  transition: color 0.15s;
+}
+.trial-link:hover { color: #2563eb; }
+.trial-link:disabled { color: #94a3b8; cursor: wait; }
 
 /* ── Footer ── */
 .modal-foot {

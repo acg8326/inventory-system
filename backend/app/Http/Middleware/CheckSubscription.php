@@ -138,15 +138,46 @@ class CheckSubscription
                 }
                 break;
 
-            case 'expired':
-            case 'cancelled':
+            case 'pending':
+                // Pending = registered with paid plan but hasn't paid yet — block access
                 $isExpired = true;
                 $daysRemaining = 0;
                 break;
 
-            case 'past_due':
-                // Past due has a grace period, don't fully block yet
+            case 'expired':
+                $isExpired = true;
                 $daysRemaining = 0;
+                break;
+
+            case 'cancelled':
+                // Cancelled but paid_until still in the future — allow access until then
+                if ($paidUntil && $paidUntil->isFuture()) {
+                    $daysRemaining = max(0, $now->diffInDays($paidUntil, false));
+                    $isExpired = false;
+                } else {
+                    $isExpired = true;
+                    $daysRemaining = 0;
+                }
+                break;
+
+            case 'past_due':
+                // 7-day grace period after paid_until
+                if ($paidUntil) {
+                    $graceEnds = $paidUntil->copy()->addDays(7);
+                    $graceDaysLeft = max(0, (int) $now->diffInDays($graceEnds, false));
+                    if ($graceDaysLeft <= 0) {
+                        // Grace period over — block access
+                        $effectiveStatus = 'expired';
+                        $isExpired = true;
+                        $daysRemaining = 0;
+                    } else {
+                        // Still in grace period — allow access but warn
+                        $daysRemaining = $graceDaysLeft;
+                    }
+                } else {
+                    $isExpired = true;
+                    $daysRemaining = 0;
+                }
                 break;
         }
 

@@ -72,6 +72,8 @@ export const useOrganizationStore = defineStore('organization', () => {
   const isSubscriptionExpired = computed(() => subscription.value.is_expired)
   const subscriptionUrgency = computed(() => subscription.value.urgency)
   const showTrialBanner = computed(() => subscription.value.show_trial_banner)
+  const showPastDueBanner = computed(() => subscription.value.show_past_due_banner)
+  const isPastDue = computed(() => subscription.value.is_past_due)
   const showExpiredOverlay = computed(() => subscription.value.show_expired_overlay)
 
   // Actions
@@ -185,13 +187,18 @@ export const useOrganizationStore = defineStore('organization', () => {
       if (response.success && response.data) {
         subscription.value = {
           status: response.data.status,
+          original_status: response.data.original_status,
           days_remaining: response.data.days_remaining,
           is_expired: response.data.is_expired,
           is_trial: response.data.is_trial,
+          is_pending: response.data.is_pending,
+          is_past_due: response.data.is_past_due,
+          was_paid: response.data.was_paid,
           trial_ends_at: response.data.trial_ends_at,
           paid_until: response.data.paid_until,
           urgency: response.data.urgency,
           show_trial_banner: response.data.show_trial_banner,
+          show_past_due_banner: response.data.show_past_due_banner,
           show_expired_overlay: response.data.show_expired_overlay,
         }
       }
@@ -317,6 +324,8 @@ export const useOrganizationStore = defineStore('organization', () => {
     isSubscriptionExpired,
     subscriptionUrgency,
     showTrialBanner,
+    showPastDueBanner,
+    isPastDue,
     showExpiredOverlay,
     
     // Actions
