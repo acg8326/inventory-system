@@ -52,6 +52,9 @@ Route::get('/test', function () {
     ]);
 });
 
+// Xendit Webhook (public - called by Xendit servers, verified by x-callback-token)
+Route::post('/webhooks/xendit', [SubscriptionController::class, 'webhook']);
+
 
 // Protected routes (require Sanctum authentication + multi-tenant middleware)
 Route::middleware(['auth:sanctum', 'load.org.settings', 'check.subscription'])->group(function () {
@@ -81,8 +84,10 @@ Route::middleware(['auth:sanctum', 'load.org.settings', 'check.subscription'])->
     Route::prefix('subscription')->group(function () {
         Route::get('/status', [SubscriptionController::class, 'status']);
         Route::post('/checkout', [SubscriptionController::class, 'checkout']);
+        Route::post('/verify-payment', [SubscriptionController::class, 'verifyPayment']);
+        Route::get('/billing-history', [SubscriptionController::class, 'billingHistory']);
         Route::post('/cancel', [SubscriptionController::class, 'cancel']);
-        // DEV ONLY: Remove before production!
+        // DEV ONLY (gated by APP_ENV in controller):
         Route::post('/simulate-payment', [SubscriptionController::class, 'simulatePayment']);
         Route::post('/simulate-status', [SubscriptionController::class, 'simulateStatus']);
     });
