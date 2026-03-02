@@ -1,66 +1,109 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# GoSevia Backend — Laravel 12 API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+The REST API powering GoSevia, built with Laravel 12 and Sanctum authentication.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Stack
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+| | |
+|---|---|
+| **Framework** | Laravel 12 (PHP 8.2) |
+| **Auth** | Laravel Sanctum 4 (token-based) |
+| **Database** | MySQL |
+| **Payments** | Xendit (PH) |
+| **PDF** | DomPDF |
+| **Email** | ZeptoMail (SMTP) |
+| **Queue** | Sync (default), database driver available |
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## Setup
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate --seed
+php artisan serve
+```
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+API runs at **http://localhost:8000**
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains over 2000 video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+---
 
-## Laravel Sponsors
+## Models
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the Laravel [Patreon page](https://patreon.com/taylorotwell).
+| Model | Purpose |
+|-------|---------|
+| `User` | Auth, roles (admin/staff), belongs to Org |
+| `Org` | Multi-tenant org — plan, subscription status, trial/paid dates |
+| `OrgSetting` | Per-org feature flags, pricing mode, tax rate, templates |
+| `Client` | Customer records per org |
+| `Inventory` | Products — SKU, category, qty, reorder level, thresholds |
+| `InventoryMovement` | Stock audit trail (qty before/after, reason) |
+| `Invoice` | Draft → Final → Paid/Overdue lifecycle |
+| `InvoiceLine` | Line items with price, discount, tax |
+| `InvoiceAudit` | Change log for invoice edits |
+| `Payment` | Xendit payment records (status, type, method) |
+| `ServiceUsageLog` | Usage-based inventory deductions |
 
-### Premium Partners
+---
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Cubet Techno Labs](https://cubettech.com)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[Many](https://www.many.co.uk)**
-- **[Webdock, Fast VPS Hosting](https://www.webdock.io/en)**
-- **[DevSquad](https://devsquad.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[OP.GG](https://op.gg)**
-- **[WebReinvent](https://webreinvent.com/?utm_source=laravel&utm_medium=github&utm_campaign=patreon-sponsors)**
-- **[Lendio](https://lendio.com)**
+## Services
 
-## Contributing
+| Service | Purpose |
+|---------|---------|
+| `XenditService` | Payment gateway integration |
+| `PlanService` | Plan tier lookups, feature gating |
+| `InvoiceCalcService` | Invoice total calculation |
+| `InvoicePdfService` | PDF generation |
+| `InvoiceEmailService` | Invoice email delivery |
+| `InvoiceStockHandler` | Auto stock deduction on finalize |
+| `StockService` | Core stock operations |
+| `StockIntegrityService` | Audit & reconciliation |
+| `CsvImportService` | Bulk import with field mapping |
+| `UsageStockHandler` | Usage-based stock deductions |
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+---
 
-## Code of Conduct
+## Middleware
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+| Middleware | Purpose |
+|-----------|---------|
+| `CheckSubscription` | Block expired/unpaid orgs |
+| `LoadOrgSettings` | Load org settings into request |
+| `ModuleGuards` | Enable/disable inventory & invoicing modules |
+| `PlanGate` | Feature gating by plan tier |
+| `PricingGuards` | Enforce pricing mode rules |
 
-## Security Vulnerabilities
+---
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Artisan Commands
 
-## License
+```bash
+php artisan subscription:check-expired   # Expire trials, flag past-due, send reminders
+php artisan alerts:due-date              # Due date reminder emails
+php artisan alerts:low-stock             # Low stock alert emails
+php artisan alerts:overdue-invoices      # Detect overdue invoices, notify admins
+php artisan plan:sync-features           # Sync org feature flags with plan config
+```
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+---
+
+## Key Config Files
+
+| File | Purpose |
+|------|---------|
+| `config/plans.php` | Plan definitions — prices, limits, features, gates |
+| `config/xendit.php` | Xendit API key, webhook token, payment methods, redirect URLs |
+| `config/cors.php` | CORS settings for frontend |
+| `config/sanctum.php` | Sanctum stateful domains |
+
+---
+
+## Testing
+
+```bash
+php artisan test
+```
