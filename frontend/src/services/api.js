@@ -169,8 +169,18 @@ class ApiService {
     return response.data
   }
 
-  async checkoutSubscription(plan) {
-    const response = await apiClient.post('/subscription/checkout', { plan })
+  async checkoutSubscription(plan, months = 1, type = 'new') {
+    const response = await apiClient.post('/subscription/checkout', { plan, months, type })
+    return response.data
+  }
+
+  async verifyPayment(invoiceId) {
+    const response = await apiClient.post('/subscription/verify-payment', { invoice_id: invoiceId })
+    return response.data
+  }
+
+  async getBillingHistory() {
+    const response = await apiClient.get('/subscription/billing-history')
     return response.data
   }
 

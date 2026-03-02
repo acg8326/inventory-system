@@ -407,20 +407,216 @@
                 </div>
               </div>
               
-              <!-- Billing Info (Placeholder) -->
+              <!-- Billing History & Payment Management -->
               <div class="section-spacing"></div>
               <div class="settings-card">
-                <h2>Billing Information</h2>
-                <p class="section-description">Payment integration coming soon</p>
-                
-                <div class="billing-placeholder">
-                  <div class="placeholder-icon">💳</div>
-                  <p>Payment management and billing history will be available here once payment integration is complete.</p>
-                  <button class="btn btn-secondary" @click="contactSupport">
-                    Contact Support for Billing Questions
-                  </button>
+                <div class="billing-header">
+                  <div>
+                    <h2>Billing History</h2>
+                    <p class="section-description">View your payment history and manage your subscription</p>
+                  </div>
+                  <div class="billing-actions-header">
+                    <button 
+                      v-if="orgStore.subscriptionStatus === 'active' || orgStore.isTrial"
+                      class="btn btn-outline btn-sm"
+                      @click="showRenewModal = true"
+                    >
+                      Renew Subscription
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Subscription Status Banner -->
+                <div class="subscription-status-card" :class="'status-' + orgStore.subscriptionStatus">
+                  <div class="status-info">
+                    <div class="status-badge" :class="'badge-' + orgStore.subscriptionStatus">
+                      {{ orgStore.subscriptionStatus === 'active' ? '● Active' : 
+                         orgStore.subscriptionStatus === 'trial' ? '● Trial' :
+                         orgStore.subscriptionStatus === 'past_due' ? '⚠ Past Due' :
+                         orgStore.subscriptionStatus === 'cancelled' ? '✕ Cancelled' :
+                         orgStore.subscriptionStatus === 'pending' ? '◌ Pending Payment' :
+                         '✕ Expired' }}
+                    </div>
+                    <div class="status-details">
+                      <span v-if="orgStore.isTrial && orgStore.subscriptionDaysRemaining > 0">
+                        {{ orgStore.subscriptionDaysRemaining }} days remaining in trial
+                      </span>
+                      <span v-else-if="orgStore.subscriptionStatus === 'active' && subscription.paid_until">
+                        Paid through {{ formatDate(subscription.paid_until) }}
+                      </span>
+                      <span v-else-if="orgStore.subscriptionStatus === 'pending'">
+                        Complete your payment to activate your subscription
+                      </span>
+                      <span v-else-if="orgStore.isSubscriptionExpired">
+                        Subscribe to continue using GoSevia
+                      </span>
+                    </div>
+                  </div>
+                  <div class="status-actions">
+                    <button 
+                      v-if="orgStore.isSubscriptionExpired || orgStore.subscriptionStatus === 'pending' || orgStore.subscriptionStatus === 'past_due'"
+                      class="btn btn-primary btn-sm"
+                      @click="showRenewModal = true"
+                    >
+                      {{ orgStore.subscriptionStatus === 'pending' ? 'Complete Payment' : 'Subscribe Now' }}
+                    </button>
+                    <button 
+                      v-if="orgStore.subscriptionStatus === 'active'"
+                      class="btn btn-ghost btn-sm"
+                      @click="showCancelModal = true"
+                    >
+                      Cancel Subscription
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Payment History Table -->
+                <div v-if="billingHistory.length > 0" class="billing-table-wrapper">
+                  <table class="billing-table">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Description</th>
+                        <th>Amount</th>
+                        <th>Method</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr v-for="payment in billingHistory" :key="payment.id">
+                        <td>{{ payment.paid_at || payment.created_at }}</td>
+                        <td>
+                          <div class="payment-desc">
+                            <strong>{{ payment.plan_name }} Plan</strong>
+                            <span class="payment-type">{{ payment.type_label }}</span>
+                          </div>
+                        </td>
+                        <td class="amount-cell">{{ payment.formatted_amount }}</td>
+                        <td>
+                          <span v-if="payment.payment_method" class="payment-method">
+                            {{ formatPaymentMethod(payment.payment_method) }}
+                          </span>
+                          <span v-else class="text-muted">—</span>
+                        </td>
+                        <td>
+                          <span class="payment-status" :class="'status-' + payment.status">
+                            {{ payment.status_label }}
+                          </span>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div v-else class="billing-empty">
+                  <div class="empty-icon">📋</div>
+                  <p>No payment history yet</p>
+                  <p class="text-muted">Your billing history will appear here after your first payment.</p>
                 </div>
               </div>
+
+              <!-- Cancel Subscription Modal -->
+              <Teleport to="body">
+                <div v-if="showCancelModal" class="modal-overlay" @click.self="showCancelModal = false">
+                  <div class="modal-content cancel-modal">
+                    <h3>Cancel Subscription</h3>
+                    <p>Are you sure you want to cancel your subscription?</p>
+                    <div class="cancel-warning">
+                      <span class="warning-icon">⚠️</span>
+                      <p v-if="subscription.paid_until">
+                        You'll continue to have access until <strong>{{ formatDate(subscription.paid_until) }}</strong>. After that, your account will be restricted.
+                      </p>
+                      <p v-else>
+                        Your account will be immediately restricted. You won't be able to create or edit invoices, inventory, or clients.
+                      </p>
+                    </div>
+                    <div class="modal-actions">
+                      <button class="btn btn-secondary" @click="showCancelModal = false">Keep Subscription</button>
+                      <button class="btn btn-danger" @click="handleCancelSubscription" :disabled="cancelling">
+                        {{ cancelling ? 'Cancelling...' : 'Yes, Cancel' }}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </Teleport>
+
+              <!-- Renew / Subscribe Modal -->
+              <Teleport to="body">
+                <div v-if="showRenewModal" class="modal-overlay" @click.self="showRenewModal = false">
+                  <div class="modal-content renew-modal">
+                    <h3>{{ orgStore.isSubscriptionExpired || orgStore.subscriptionStatus === 'pending' ? 'Subscribe to GoSevia' : 'Renew Subscription' }}</h3>
+                    <p class="section-description">Choose your plan and billing period</p>
+                    
+                    <div class="renew-plan-cards">
+                      <div 
+                        class="renew-plan-card"
+                        :class="{ selected: renewPlan === 'basic' }"
+                        @click="renewPlan = 'basic'"
+                      >
+                        <div class="plan-name">Basic</div>
+                        <div class="plan-price">₱2,499<span>/mo</span></div>
+                        <ul>
+                          <li>1 user</li>
+                          <li>50 invoices/month</li>
+                          <li>Standard reports</li>
+                        </ul>
+                      </div>
+                      <div 
+                        class="renew-plan-card highlight"
+                        :class="{ selected: renewPlan === 'growth' }"
+                        @click="renewPlan = 'growth'"
+                      >
+                        <div class="popular-tag">Most Popular</div>
+                        <div class="plan-name">Growth</div>
+                        <div class="plan-price">₱3,999<span>/mo</span></div>
+                        <ul>
+                          <li>Up to 5 users</li>
+                          <li>Unlimited invoices</li>
+                          <li>Enhanced reports</li>
+                          <li>Template editor</li>
+                        </ul>
+                      </div>
+                    </div>
+
+                    <div class="renew-months">
+                      <label class="form-label">Billing Period</label>
+                      <div class="months-options">
+                        <button 
+                          v-for="m in [1, 3, 6, 12]" :key="m"
+                          class="month-option"
+                          :class="{ active: renewMonths === m }"
+                          @click="renewMonths = m"
+                        >
+                          {{ m }} {{ m === 1 ? 'month' : 'months' }}
+                          <span v-if="m >= 6" class="save-badge">Save {{ m === 6 ? '5%' : '10%' }}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="renew-summary">
+                      <div class="summary-row">
+                        <span>{{ renewPlan === 'basic' ? 'Basic' : 'Growth' }} Plan × {{ renewMonths }} {{ renewMonths === 1 ? 'month' : 'months' }}</span>
+                        <span>₱{{ formatPrice(getRenewTotal()) }}</span>
+                      </div>
+                      <div class="summary-total">
+                        <span>Total</span>
+                        <span>₱{{ formatPrice(getRenewTotal()) }}</span>
+                      </div>
+                    </div>
+
+                    <div class="modal-actions">
+                      <button class="btn btn-secondary" @click="showRenewModal = false">Cancel</button>
+                      <button class="btn btn-primary" @click="handleCheckout" :disabled="checkingOut">
+                        {{ checkingOut ? 'Processing...' : '🔒 Proceed to Payment' }}
+                      </button>
+                    </div>
+
+                    <p class="payment-note">
+                      <span class="lock-icon">🔒</span>
+                      Secure payment powered by Xendit. Supports GCash, GrabPay, Maya, and credit/debit cards.
+                    </p>
+                  </div>
+                </div>
+              </Teleport>
               
               <!-- Temporary Tier Switcher (Development Only) -->
               <div class="section-spacing"></div>
@@ -1725,6 +1921,16 @@ export default {
     const testSubscriptionStatus = ref('trial')
     const testTrialDays = ref(14)
     const applyingSubscriptionStatus = ref(false)
+
+    // Billing & Subscription state
+    const billingHistory = ref([])
+    const billingLoading = ref(false)
+    const showCancelModal = ref(false)
+    const showRenewModal = ref(false)
+    const cancelling = ref(false)
+    const checkingOut = ref(false)
+    const renewPlan = ref('growth')
+    const renewMonths = ref(1)
     
     // User management state
     const users = ref([])
@@ -2392,6 +2598,149 @@ export default {
       // Navigate to Contact Support section
       activeSection.value = 'support'
     }
+
+    // Billing & Subscription methods
+    async function loadBillingHistory() {
+      try {
+        billingLoading.value = true
+        const response = await ApiService.getBillingHistory()
+        if (response.success) {
+          billingHistory.value = response.data || []
+        }
+      } catch (err) {
+        console.error('Failed to load billing history:', err)
+      } finally {
+        billingLoading.value = false
+      }
+    }
+
+    function getRenewTotal() {
+      const prices = { basic: 2499, growth: 3999 }
+      const base = prices[renewPlan.value] || 2499
+      let total = base * renewMonths.value
+      // Apply discount for longer periods
+      if (renewMonths.value >= 12) total = Math.round(total * 0.9)
+      else if (renewMonths.value >= 6) total = Math.round(total * 0.95)
+      return total
+    }
+
+    async function handleCheckout() {
+      try {
+        checkingOut.value = true
+        const type = orgStore.subscriptionStatus === 'active' ? 'renewal' : 'new'
+        const response = await ApiService.checkoutSubscription(renewPlan.value, renewMonths.value, type)
+        
+        if (response.success && response.data) {
+          if (response.data.checkout_url) {
+            // Store invoice ID for verification after redirect
+            if (response.data.invoice_id) {
+              localStorage.setItem('gosevia_pending_invoice', response.data.invoice_id)
+            }
+            // Redirect to Xendit checkout page
+            window.location.href = response.data.checkout_url
+          } else if (response.data.mode === 'manual') {
+            // Xendit not configured — show instructions
+            showRenewModal.value = false
+            showSuccessMessage(response.data.instructions || 'Please contact support to complete payment.')
+          }
+        } else {
+          error.value = response.error || 'Failed to create checkout session'
+        }
+      } catch (err) {
+        console.error('Checkout error:', err)
+        error.value = err.response?.data?.message || 'Failed to process payment. Please try again.'
+      } finally {
+        checkingOut.value = false
+      }
+    }
+
+    async function handleCancelSubscription() {
+      try {
+        cancelling.value = true
+        const response = await ApiService.cancelSubscription()
+        if (response.success) {
+          showCancelModal.value = false
+          showSuccessMessage(response.message || 'Subscription cancelled.')
+          // Refresh subscription status
+          await orgStore.loadSubscriptionStatus()
+        } else {
+          error.value = response.error || 'Failed to cancel subscription'
+        }
+      } catch (err) {
+        console.error('Cancel error:', err)
+        error.value = 'Failed to cancel subscription. Please try again.'
+      } finally {
+        cancelling.value = false
+      }
+    }
+
+    async function checkPaymentReturn() {
+      // Check if user is returning from a payment checkout
+      const urlParams = new URLSearchParams(window.location.search)
+      const paymentStatus = urlParams.get('payment')
+      // Retrieve invoice ID stored before Xendit redirect
+      const invoiceId = localStorage.getItem('gosevia_pending_invoice')
+
+      if (paymentStatus === 'success' && invoiceId) {
+        activeSection.value = 'billing'
+        localStorage.removeItem('gosevia_pending_invoice')
+        try {
+          const response = await ApiService.verifyPayment(invoiceId)
+          if (response.success && response.data?.status === 'paid') {
+            showSuccessMessage('🎉 Payment successful! Your subscription is now active.')
+            await orgStore.loadSubscriptionStatus()
+            await orgStore.loadPlanData()
+            await loadBillingHistory()
+          } else if (response.data?.status === 'pending') {
+            showSuccessMessage('Payment is being processed. Your subscription will be activated shortly.')
+          }
+        } catch (err) {
+          console.error('Payment verification error:', err)
+        }
+        // Clean URL parameters
+        window.history.replaceState({}, '', window.location.pathname)
+      } else if (paymentStatus === 'success' && !invoiceId) {
+        // Xendit redirected but no stored invoice — just refresh status
+        activeSection.value = 'billing'
+        showSuccessMessage('Payment received! Refreshing your subscription status...')
+        await orgStore.loadSubscriptionStatus()
+        await orgStore.loadPlanData()
+        await loadBillingHistory()
+        window.history.replaceState({}, '', window.location.pathname)
+      } else if (paymentStatus === 'failed' || paymentStatus === 'cancelled') {
+        activeSection.value = 'billing'
+        localStorage.removeItem('gosevia_pending_invoice')
+        error.value = 'Payment was not completed. You can try again anytime.'
+        window.history.replaceState({}, '', window.location.pathname)
+      }
+    }
+
+    function formatPaymentMethod(method) {
+      if (!method) return '—'
+      const methods = {
+        // Xendit payment method/channel names
+        'CREDIT_CARD': '💳 Credit Card',
+        'DEBIT_CARD': '💳 Debit Card',
+        'GCASH': 'GCash',
+        'GRABPAY': 'GrabPay',
+        'PAYMAYA': 'Maya',
+        'SHOPEEPAY': 'ShopeePay',
+        'BANK_TRANSFER': '🏦 Bank Transfer',
+        'RETAIL_OUTLET': '🏪 OTC Payment',
+        // Lowercase fallbacks
+        'card': '💳 Card',
+        'gcash': 'GCash',
+        'grab_pay': 'GrabPay',
+        'paymaya': 'Maya',
+        'simulated': '🛠 Simulated',
+      }
+      return methods[method] || method
+    }
+
+    function formatDate(dateStr) {
+      if (!dateStr) return ''
+      return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+    }
     
     // Plan-related methods
     async function loadPlanData() {
@@ -2740,6 +3089,8 @@ export default {
     // Lifecycle
     onMounted(() => {
       loadSettingsData()
+      loadBillingHistory()
+      checkPaymentReturn()
     })
     
     return {
@@ -2842,7 +3193,23 @@ export default {
       testSubscriptionStatus,
       testTrialDays,
       applyingSubscriptionStatus,
-      applyTestSubscriptionStatus
+      applyTestSubscriptionStatus,
+      // Billing & Subscription
+      billingHistory,
+      billingLoading,
+      showCancelModal,
+      showRenewModal,
+      cancelling,
+      checkingOut,
+      renewPlan,
+      renewMonths,
+      getRenewTotal,
+      handleCheckout,
+      handleCancelSubscription,
+      loadBillingHistory,
+      formatPaymentMethod,
+      formatDate,
+      subscription: orgStore.subscription,
     }
   }
 }
@@ -5713,4 +6080,272 @@ textarea.form-control {
   color: #6b7280;
   margin-top: 6px;
 }
+
+/* ===== Billing Section ===== */
+.billing-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 24px;
+}
+
+.subscription-status-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16px 20px;
+  border-radius: 10px;
+  margin-bottom: 24px;
+  border: 1px solid #e5e7eb;
+}
+.subscription-status-card.status-active { background: #f0fdf4; border-color: #bbf7d0; }
+.subscription-status-card.status-trial { background: #eff6ff; border-color: #bfdbfe; }
+.subscription-status-card.status-past_due { background: #fef3c7; border-color: #fcd34d; }
+.subscription-status-card.status-cancelled,
+.subscription-status-card.status-expired { background: #fef2f2; border-color: #fecaca; }
+.subscription-status-card.status-pending { background: #fefce8; border-color: #fef08a; }
+
+.status-info { display: flex; align-items: center; gap: 12px; }
+
+.status-badge {
+  font-weight: 600;
+  font-size: 13px;
+  padding: 4px 12px;
+  border-radius: 20px;
+}
+.status-badge.badge-active { background: #dcfce7; color: #166534; }
+.status-badge.badge-trial { background: #dbeafe; color: #1e40af; }
+.status-badge.badge-past_due { background: #fef3c7; color: #92400e; }
+.status-badge.badge-cancelled,
+.status-badge.badge-expired { background: #fee2e2; color: #991b1b; }
+.status-badge.badge-pending { background: #fef9c3; color: #854d0e; }
+
+.status-details { font-size: 14px; color: #4b5563; }
+.status-actions { display: flex; gap: 8px; }
+
+/* Billing table */
+.billing-table-wrapper { overflow-x: auto; }
+.billing-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.billing-table th {
+  text-align: left;
+  font-weight: 600;
+  color: #6b7280;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 10px 12px;
+  border-bottom: 2px solid #e5e7eb;
+}
+.billing-table td {
+  padding: 12px;
+  border-bottom: 1px solid #f3f4f6;
+  color: #374151;
+}
+.payment-desc { display: flex; flex-direction: column; gap: 2px; }
+.payment-type { font-size: 12px; color: #9ca3af; }
+.amount-cell { font-weight: 600; font-variant-numeric: tabular-nums; }
+.payment-method { font-size: 13px; color: #4b5563; }
+.payment-status {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+.payment-status.status-paid { background: #dcfce7; color: #166534; }
+.payment-status.status-pending { background: #fef9c3; color: #854d0e; }
+.payment-status.status-failed { background: #fee2e2; color: #991b1b; }
+.payment-status.status-expired { background: #f3f4f6; color: #6b7280; }
+.payment-status.status-refunded { background: #ede9fe; color: #5b21b6; }
+
+.billing-empty {
+  text-align: center;
+  padding: 40px 20px;
+  color: #6b7280;
+}
+.billing-empty .empty-icon { font-size: 40px; margin-bottom: 12px; }
+.billing-empty .text-muted { font-size: 13px; color: #9ca3af; }
+
+/* Cancel Modal */
+.modal-overlay {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 9999;
+  backdrop-filter: blur(2px);
+}
+.modal-content {
+  background: white;
+  border-radius: 12px;
+  padding: 28px;
+  max-width: 480px;
+  width: 90%;
+  box-shadow: 0 20px 60px -12px rgba(0,0,0,0.25);
+}
+.modal-content h3 {
+  font-size: 20px;
+  font-weight: 700;
+  color: #111827;
+  margin: 0 0 8px 0;
+}
+.cancel-warning {
+  display: flex;
+  gap: 12px;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin: 16px 0;
+}
+.cancel-warning .warning-icon { font-size: 20px; flex-shrink: 0; }
+.cancel-warning p { margin: 0; font-size: 14px; color: #92400e; }
+.modal-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  margin-top: 20px;
+}
+
+/* Renew Modal */
+.renew-modal { max-width: 560px; }
+.renew-plan-cards {
+  display: flex;
+  gap: 12px;
+  margin: 20px 0;
+}
+.renew-plan-card {
+  flex: 1;
+  border: 2px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 16px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  position: relative;
+}
+.renew-plan-card:hover { border-color: #93c5fd; }
+.renew-plan-card.selected { border-color: #3b82f6; background: #eff6ff; }
+.renew-plan-card.highlight { border-color: #93c5fd; }
+.renew-plan-card .popular-tag {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #3b82f6;
+  color: white;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: 10px;
+  white-space: nowrap;
+}
+.renew-plan-card .plan-name { font-weight: 600; font-size: 16px; color: #111827; margin-bottom: 4px; }
+.renew-plan-card .plan-price { font-size: 22px; font-weight: 700; color: #111827; margin-bottom: 10px; }
+.renew-plan-card .plan-price span { font-size: 13px; font-weight: 400; color: #6b7280; }
+.renew-plan-card ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.renew-plan-card li {
+  font-size: 12px;
+  color: #4b5563;
+  padding: 2px 0;
+}
+.renew-plan-card li::before {
+  content: '✓';
+  color: #10b981;
+  margin-right: 6px;
+}
+
+.renew-months { margin-bottom: 16px; }
+.months-options { display: flex; gap: 8px; margin-top: 8px; }
+.month-option {
+  flex: 1;
+  padding: 10px 8px;
+  border: 2px solid #e5e7eb;
+  border-radius: 8px;
+  background: white;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+  transition: all 0.15s ease;
+  position: relative;
+}
+.month-option:hover { border-color: #93c5fd; }
+.month-option.active { border-color: #3b82f6; background: #eff6ff; color: #1d4ed8; }
+.save-badge {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  color: #059669;
+  margin-top: 2px;
+}
+
+.renew-summary {
+  background: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+}
+.summary-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  color: #4b5563;
+  margin-bottom: 8px;
+}
+.summary-total {
+  display: flex;
+  justify-content: space-between;
+  font-size: 16px;
+  font-weight: 700;
+  color: #111827;
+  border-top: 1px solid #e5e7eb;
+  padding-top: 8px;
+}
+
+.payment-note {
+  text-align: center;
+  font-size: 12px;
+  color: #9ca3af;
+  margin-top: 12px;
+}
+.payment-note .lock-icon { margin-right: 4px; }
+
+/* Button variants */
+.btn-danger {
+  background: #ef4444;
+  color: white;
+  border: none;
+  cursor: pointer;
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-weight: 500;
+  transition: background 0.2s ease;
+}
+.btn-danger:hover:not(:disabled) { background: #dc2626; }
+.btn-danger:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.btn-ghost {
+  background: transparent;
+  color: #6b7280;
+  border: 1px solid #e5e7eb;
+  cursor: pointer;
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 13px;
+  transition: all 0.2s ease;
+}
+.btn-ghost:hover { background: #f9fafb; color: #374151; }
+
+.text-muted { color: #9ca3af; }
 </style>
