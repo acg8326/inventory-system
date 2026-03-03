@@ -9,79 +9,54 @@
   </div>
 </template>
 
-<script>
-export default {
-  name: 'LoadingSpinner',
-  props: {
-    size: {
-      type: String,
-      default: 'medium',
-      validator: (value) => ['small', 'medium', 'large'].includes(value)
-    },
-    variant: {
-      type: String,
-      default: 'primary',
-      validator: (value) => ['primary', 'secondary', 'success', 'danger', 'warning', 'info', 'light', 'dark'].includes(value)
-    },
-    centered: {
-      type: Boolean,
-      default: true
-    },
-    message: {
-      type: String,
-      default: 'Loading...'
-    },
-    showMessage: {
-      type: Boolean,
-      default: false
-    },
-    overlay: {
-      type: Boolean,
-      default: false
-    }
+<script setup>
+import { computed } from 'vue'
+
+const props = defineProps({
+  size: {
+    type: String,
+    default: 'medium',
+    validator: (value) => ['small', 'medium', 'large'].includes(value)
   },
-  computed: {
-    containerClass() {
-      const classes = []
-      
-      if (this.centered) {
-        classes.push('d-flex', 'justify-content-center', 'align-items-center')
-      }
-      
-      if (this.overlay) {
-        classes.push('position-fixed', 'top-0', 'start-0', 'w-100', 'h-100')
-        classes.push('bg-light', 'bg-opacity-75', 'z-3')
-      }
-      
-      if (this.showMessage) {
-        classes.push('flex-column')
-      }
-      
-      return classes
-    },
-    spinnerClass() {
-      const classes = [`text-${this.variant}`]
-      
-      switch (this.size) {
-        case 'small':
-          classes.push('spinner-border-sm')
-          break
-        case 'large':
-          // Custom large size
-          classes.push('spinner-border-lg')
-          break
-        default:
-          // medium is default
-          break
-      }
-      
-      return classes
-    },
-    messageClass() {
-      return [`text-${this.variant}`, 'text-center', 'small']
-    }
+  variant: {
+    type: String,
+    default: 'primary',
+    validator: (value) => ['primary', 'secondary', 'success', 'danger', 'warning', 'info', 'light', 'dark'].includes(value)
+  },
+  centered: {
+    type: Boolean,
+    default: true
+  },
+  message: {
+    type: String,
+    default: 'Loading...'
+  },
+  showMessage: {
+    type: Boolean,
+    default: false
+  },
+  overlay: {
+    type: Boolean,
+    default: false
   }
-}
+})
+
+const containerClass = computed(() => {
+  const classes = []
+  if (props.centered) classes.push('d-flex', 'justify-content-center', 'align-items-center')
+  if (props.overlay) classes.push('position-fixed', 'top-0', 'start-0', 'w-100', 'h-100', 'bg-light', 'bg-opacity-75', 'z-3')
+  if (props.showMessage) classes.push('flex-column')
+  return classes
+})
+
+const spinnerClass = computed(() => {
+  const classes = [`text-${props.variant}`]
+  if (props.size === 'small') classes.push('spinner-border-sm')
+  else if (props.size === 'large') classes.push('spinner-border-lg')
+  return classes
+})
+
+const messageClass = computed(() => [`text-${props.variant}`, 'text-center', 'small'])
 </script>
 
 <style scoped>

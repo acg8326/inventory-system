@@ -158,94 +158,82 @@
   </div>
 </template>
 
-<script>
+<script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useAuthStore } from '../stores/auth.js'
 import { forgotPasswordSchema, validateField as validateFieldUtil } from '../utils/validators.js'
+const authStore = useAuthStore()
 
-export default {
-  name: 'ForgotPassword',
-  setup() {
-    const authStore = useAuthStore()
+const step = ref(1)
+const form = ref({ email: '' })
+const errors = ref({})
+const error = ref('')
+const isLoading = ref(false)
+const isFocused = ref(false)
+const resendCooldown = ref(0)
+let resendTimer = null
 
-    const step = ref(1)
-    const form = ref({ email: '' })
-    const errors = ref({})
-    const error = ref('')
-    const isLoading = ref(false)
-    const isFocused = ref(false)
-    const resendCooldown = ref(0)
-    let resendTimer = null
+const currentYear = computed(() => new Date().getFullYear())
 
-    const currentYear = computed(() => new Date().getFullYear())
-
-    function validateField(field) {
-      const validation = validateFieldUtil(forgotPasswordSchema, field, form.value[field])
-      if (validation.valid) delete errors.value[field]
-      else errors.value[field] = validation.error
-    }
-
-    function clearFieldError(field) {
-      if (errors.value[field]) delete errors.value[field]
-    }
-
-    function clearError() {
-      error.value = ''
-      authStore.clearError()
-    }
-
-    function startResendCooldown() {
-      resendCooldown.value = 60
-      resendTimer = setInterval(() => {
-        resendCooldown.value--
-        if (resendCooldown.value <= 0) {
-          clearInterval(resendTimer)
-          resendTimer = null
-        }
-      }, 1000)
-    }
-
-    async function handleForgotPassword() {
-      clearError()
-      errors.value = {}
-      try {
-        await forgotPasswordSchema.validate(form.value, { abortEarly: false })
-      } catch (ve) {
-        ve.inner.forEach(e => { errors.value[e.path] = e.message })
-        return
-      }
-      isLoading.value = true
-      try {
-        const result = await authStore.forgotPassword(form.value.email)
-        if (result.success) { step.value = 2; startResendCooldown() }
-        else error.value = result.error
-      } catch { error.value = 'An unexpected error occurred. Please try again.' }
-      finally { isLoading.value = false }
-    }
-
-    async function resendEmail() {
-      if (resendCooldown.value > 0) return
-      clearError()
-      isLoading.value = true
-      try {
-        const result = await authStore.forgotPassword(form.value.email)
-        if (result.success) startResendCooldown()
-        else error.value = result.error
-      } catch { error.value = 'Failed to resend. Please try again.' }
-      finally { isLoading.value = false }
-    }
-
-    onMounted(() => document.getElementById('email')?.focus())
-    onUnmounted(() => { if (resendTimer) clearInterval(resendTimer) })
-
-    return {
-      step, form, errors, error, isLoading, isFocused,
-      resendCooldown, currentYear,
-      validateField, clearFieldError, clearError,
-      handleForgotPassword, resendEmail
-    }
-  }
+function validateField(field) {
+  const validation = validateFieldUtil(forgotPasswordSchema, field, form.value[field])
+  if (validation.valid) delete errors.value[field]
+  else errors.value[field] = validation.error
 }
+
+function clearFieldError(field) {
+  if (errors.value[field]) delete errors.value[field]
+}
+
+function clearError() {
+  error.value = ''
+  authStore.clearError()
+}
+
+function startResendCooldown() {
+  resendCooldown.value = 60
+  resendTimer = setInterval(() => {
+    resendCooldown.value--
+    if (resendCooldown.value <= 0) {
+      clearInterval(resendTimer)
+      resendTimer = null
+    }
+  }, 1000)
+}
+
+async function handleForgotPassword() {
+  clearError()
+  errors.value = {}
+  try {
+    await forgotPasswordSchema.validate(form.value, { abortEarly: false })
+  } catch (ve) {
+    ve.inner.forEach(e => { errors.value[e.path] = e.message })
+    return
+  }
+  isLoading.value = true
+  try {
+    const result = await authStore.forgotPassword(form.value.email)
+    if (result.success) { step.value = 2; startResendCooldown() }
+    else error.value = result.error
+  } catch { error.value = 'An unexpected error occurred. Please try again.' }
+  finally { isLoading.value = false }
+}
+
+async function resendEmail() {
+  if (resendCooldown.value > 0) return
+  clearError()
+  isLoading.value = true
+  try {
+    const result = await authStore.forgotPassword(form.value.email)
+    if (result.success) startResendCooldown()
+    else error.value = result.error
+  } catch { error.value = 'Failed to resend. Please try again.' }
+  finally { isLoading.value = false }
+}
+
+onMounted(() => document.getElementById('email')?.focus())
+onUnmounted(() => { if (resendTimer) clearInterval(resendTimer) })
+
 </script>
 
 <style scoped>

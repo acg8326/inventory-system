@@ -1,291 +1,297 @@
 <template>
-  <div class="page">
+  <div class="inventory-page">
+
+    <!-- ── Page Header ── -->
     <div class="page-header">
-      <h1>Inventory</h1>
-      <div class="split">
-        <div class="main-content">
-          <div class="toolbar">
-            <div class="top-product-card">
-              <div class="card-label">Top Selling Product</div>
-              <h2>{{ topProduct?.name || 'No data yet' }}</h2>
-            </div>
-            
-            <div class="search">
-              <i class="bi bi-search"></i>
-              <input 
-                v-model="searchQuery" 
-                placeholder="Search inventory" 
-                @input="debouncedSearch"
-              />
-            </div>
-          </div>
-
-          <div class="chips">
-            <button 
-              class="chip" 
-              :class="{ active: activeFilter === 'all' }"
-              @click="activeFilter = 'all'"
-            >
-              All
-            </button>
-            <button 
-              class="chip" 
-              :class="{ active: activeFilter === 'new' }"
-              @click="activeFilter = 'new'"
-            >
-              New this month
-            </button>
-            <button 
-              class="chip" 
-              :class="{ active: activeFilter === 'low_stock' }"
-              @click="activeFilter = 'low_stock'"
-            >
-              Low stock
-            </button>
-            <button 
-              class="chip" 
-              :class="{ active: activeFilter === 'out_of_stock' }"
-              @click="activeFilter = 'out_of_stock'"
-            >
-              Out of stock
-            </button>
-            <button 
-              class="chip" 
-              :class="{ active: activeFilter === 'services' }"
-              @click="activeFilter = 'services'"
-            >
-              Services
-            </button>
-          </div>
-
-          <div class="section">
-            <h2>Inventory</h2>
-            
-            <!-- Loading State -->
-            <div v-if="isLoading" class="loading-state">
-              <div class="spinner"></div>
-              <p>Loading inventory...</p>
-            </div>
-
-            <!-- Error State -->
-            <div v-else-if="error" class="error-state">
-              <i class="bi bi-exclamation-triangle"></i>
-              <p>{{ error }}</p>
-              <button class="btn secondary" @click="loadInventory">Retry</button>
-            </div>
-
-            <!-- Empty State -->
-            <div v-else-if="filteredInventory.length === 0 && !searchQuery && activeFilter === 'all'" class="empty-state">
-              <i class="bi bi-box-seam"></i>
-              <h3>No inventory items yet</h3>
-              <p>Start by adding your first product or service</p>
-              <button class="btn primary" @click="showAddItemModal = true">
-                <i class="bi bi-plus"></i>
-                Add Item
-              </button>
-            </div>
-
-            <!-- Search/Filter Empty State -->
-            <div v-else-if="filteredInventory.length === 0" class="empty-state">
-              <i class="bi bi-search"></i>
-              <h3>No items found</h3>
-              <p>Try adjusting your search or filter</p>
-            </div>
-
-            <!-- Inventory Table -->
-            <table v-else class="table">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>Category</th>
-                  <th>Stock</th>
-                  <th>Price</th>
-                  <th>Status</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="item in filteredInventory" :key="item.id">
-                  <td>
-                    <div class="item-info">
-                      <strong>{{ item.name }}</strong>
-                      <div v-if="item.sku" class="item-sku">SKU: {{ item.sku }}</div>
-                    </div>
-                  </td>
-                  <td>{{ item.category || '—' }}</td>
-                  <td>
-                    <div class="stock-info">
-                      <span class="stock-quantity">{{ item.qty_on_hand }}</span>
-                      <span v-if="item.unit" class="stock-unit">{{ item.unit }}</span>
-                    </div>
-                  </td>
-                  <td>₱{{ formatPrice(item.catalog_price) }}</td>
-                  <td>
-                    <span 
-                      class="badge" 
-                      :class="getStockStatusClass(item)"
-                    >
-                      {{ getStockStatus(item) }}
-                    </span>
-                  </td>
-                  <td>
-                    <div class="actions">
-                      <button 
-                        class="btn secondary small" 
-                        @click="viewItem(item)"
-                        title="View Details"
-                      >
-                        <i class="bi bi-eye"></i>
-                      </button>
-                      <button 
-                        class="btn secondary small" 
-                        @click="editItem(item)"
-                        title="Edit Item"
-                      >
-                        <i class="bi bi-pencil"></i>
-                      </button>
-                      <button 
-                        class="btn secondary small" 
-                        @click="adjustStock(item)"
-                        title="Adjust Stock"
-                      >
-                        <i class="bi bi-box"></i>
-                      </button>
-                      <button 
-                        class="btn danger small" 
-                        @click="deleteItem(item)"
-                        title="Delete Item"
-                      >
-                        <i class="bi bi-trash"></i>
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+      <div class="header-left">
+        <div class="page-eyebrow">Inventory</div>
+        <div class="title-row">
+          <h1 class="page-title">Products &amp; Services</h1>
+          <div v-if="topProduct" class="top-product-badge">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+              <path d="M7 1l1.8 3.6L13 5.3l-3 2.9.7 4.1L7 10.3 3.3 12.3l.7-4.1-3-2.9 4.2-.7z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+            </svg>
+            <span class="top-label">Top Selling</span>
+            <span class="top-name">{{ topProduct.name }}</span>
           </div>
         </div>
-
-        <!-- Sidebar -->
-        <div class="sidebar">
-          <button class="btn secondary add-item-btn" @click="showAddItemModal = true">
-            <i class="bi bi-plus"></i>
-            Add item
-          </button>
-          
-          <button 
-            v-if="canBulkImport" 
-            class="btn secondary add-item-btn" 
-            @click="showImportModal = true"
-          >
-            <i class="bi bi-upload"></i>
-            Import CSV
-          </button>
-          <div v-else class="upgrade-hint-badge" title="Upgrade to Growth plan for CSV import">
-            <i class="bi bi-lock"></i>
-            Import CSV
-            <span class="badge-text">Growth</span>
-          </div>
-
-          <div class="stats-card">
-            <h3>Inventory Stats</h3>
-            <div class="stat-item">
-              <span class="stat-label">Total Items</span>
-              <span class="stat-value">{{ inventory.length }}</span>
-            </div>
-            <div class="stat-item">
-              <span class="stat-label">Low Stock</span>
-              <span class="stat-value low-stock">{{ lowStockCount }}</span>
-            </div>
-            <div class="stat-item">
-              <span class="stat-label">Out of Stock</span>
-              <span class="stat-value out-stock">{{ outOfStockCount }}</span>
-            </div>
-            <div class="stat-item">
-              <span class="stat-label">Total Value</span>
-              <span class="stat-value">₱{{ formatPrice(totalInventoryValue) }}</span>
-            </div>
-          </div>
-
-          <div v-if="lowStockItems.length > 0" class="alert-card">
-            <h3>
-              <i class="bi bi-exclamation-triangle"></i>
-              Low Stock Alert
-            </h3>
-            <div class="alert-list">
-              <div 
-                v-for="item in lowStockItems.slice(0, 5)" 
-                :key="item.id"
-                class="alert-item"
-              >
-                <span class="item-name">{{ item.name }}</span>
-                <span class="stock-level">{{ item.qty_on_hand }} left</span>
-              </div>
-            </div>
-            <button v-if="lowStockItems.length > 5" class="view-all-btn">
-              View all {{ lowStockItems.length }} items
-            </button>
-          </div>
+      </div>
+      <div class="header-right">
+        <button class="action-btn" @click="showAddItemModal = true">
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+            <path d="M7.5 2v11M2 7.5h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          Add Item
+        </button>
+        <button v-if="canBulkImport" class="action-btn" @click="showImportModal = true">
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+            <path d="M7.5 2v8M4 7l3.5 3.5L11 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M2 12h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          Import CSV
+        </button>
+        <div v-else class="upgrade-hint" title="Upgrade to Growth plan for CSV import">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+            <rect x="3" y="6" width="7" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M4.5 6V4.5a2 2 0 014 0V6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+          </svg>
+          Import CSV
+          <span class="plan-badge">Growth</span>
         </div>
       </div>
     </div>
 
-    <!-- Add/Edit Item Modal -->
-    <div v-if="showAddItemModal || showEditItemModal" class="modal-overlay" @click="closeModals">
-      <div class="modal" @click.stop>
-        <div class="modal-header">
-          <h2>{{ showEditItemModal ? 'Edit Item' : 'Add New Item' }}</h2>
-          <button class="btn-close" @click="closeModals">
-            <i class="bi bi-x"></i>
+    <!-- Loading -->
+    <div v-if="isLoading" class="loading-state">
+      <div class="loading-spinner"></div>
+      <span>Loading inventory...</span>
+    </div>
+
+    <template v-else>
+
+      <!-- ── KPI Strip ── -->
+      <div class="kpi-strip">
+        <div class="kpi-card" @click="activeFilter = 'all'" style="cursor:pointer">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap" style="background: rgba(30,58,138,0.08)">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <rect x="2" y="5" width="14" height="10" rx="2" stroke="#1e3a8a" stroke-width="1.5"/>
+                <path d="M5 5V3.5A1.5 1.5 0 016.5 2h5A1.5 1.5 0 0113 3.5V5" stroke="#1e3a8a" stroke-width="1.5"/>
+              </svg>
+            </div>
+            <div class="kpi-trend trend-neutral">total</div>
+          </div>
+          <div class="kpi-value">{{ inventory.length }}</div>
+          <div class="kpi-label">Total Items</div>
+        </div>
+
+        <div class="kpi-card" @click="activeFilter = 'low_stock'" style="cursor:pointer">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap" style="background: rgba(245,158,11,0.1)">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <path d="M9 2L2 14h14L9 2z" stroke="#f59e0b" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M9 8v3M9 13h.01" stroke="#f59e0b" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="kpi-trend" :class="lowStockCount > 0 ? 'trend-down' : 'trend-up'">
+              {{ lowStockCount > 0 ? 'needs restock' : 'healthy' }}
+            </div>
+          </div>
+          <div class="kpi-value">{{ lowStockCount }}</div>
+          <div class="kpi-label">Low Stock</div>
+        </div>
+
+        <div class="kpi-card" @click="activeFilter = 'out_of_stock'" style="cursor:pointer">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap" style="background: rgba(239,68,68,0.1)">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <rect x="2" y="5" width="14" height="10" rx="2" stroke="#ef4444" stroke-width="1.5"/>
+                <line x1="4" y1="4" x2="14" y2="14" stroke="#ef4444" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="kpi-trend" :class="outOfStockCount > 0 ? 'trend-down' : 'trend-up'">
+              {{ outOfStockCount > 0 ? 'critical' : 'all stocked' }}
+            </div>
+          </div>
+          <div class="kpi-value">{{ outOfStockCount }}</div>
+          <div class="kpi-label">Out of Stock</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap" style="background: rgba(16,185,129,0.1)">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <circle cx="9" cy="9" r="7" stroke="#10b981" stroke-width="1.5"/>
+                <path d="M9 5v1.5M9 11.5V13M6.5 8C6.5 7 7.5 6.5 9 6.5s2.5.8 2.5 2-1 2-2.5 2-2.5.8-2.5 2 1 1.5 2.5 1.5 2.5-.5 2.5-1.5" stroke="#10b981" stroke-width="1.3" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="kpi-trend trend-neutral">value</div>
+          </div>
+          <div class="kpi-value">₱{{ formatCurrency(totalInventoryValue) }}</div>
+          <div class="kpi-label">Total Value</div>
+        </div>
+      </div>
+
+      <!-- ── Low Stock Alert ── -->
+      <div v-if="lowStockItems.length > 0" class="alert-banner">
+        <div class="alert-banner-icon">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <path d="M8 1.5L1 13h14L8 1.5z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>
+            <path d="M8 7v3M8 12h.01" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <span>{{ lowStockItems.length }} item{{ lowStockItems.length > 1 ? 's' : '' }} running low:</span>
+        <strong>{{ lowStockItems.slice(0, 3).map(i => i.name).join(', ') }}</strong>
+        <span v-if="lowStockItems.length > 3"> +{{ lowStockItems.length - 3 }} more</span>
+        <button class="alert-action" @click="activeFilter = 'low_stock'">View all →</button>
+      </div>
+
+      <!-- ── Main Content Card ── -->
+      <div class="content-card">
+        <div class="card-toolbar">
+          <!-- Filter Chips -->
+          <div class="chips">
+            <button class="chip" :class="{ active: activeFilter === 'all' }" @click="activeFilter = 'all'">
+              All <span class="chip-count">{{ inventory.length }}</span>
+            </button>
+            <button class="chip" :class="{ active: activeFilter === 'new' }" @click="activeFilter = 'new'">
+              New this month
+            </button>
+            <button class="chip" :class="{ active: activeFilter === 'low_stock' }" @click="activeFilter = 'low_stock'">
+              Low stock <span v-if="lowStockCount > 0" class="chip-count warn">{{ lowStockCount }}</span>
+            </button>
+            <button class="chip" :class="{ active: activeFilter === 'out_of_stock' }" @click="activeFilter = 'out_of_stock'">
+              Out of stock <span v-if="outOfStockCount > 0" class="chip-count danger">{{ outOfStockCount }}</span>
+            </button>
+            <button class="chip" :class="{ active: activeFilter === 'services' }" @click="activeFilter = 'services'">
+              Services
+            </button>
+          </div>
+
+          <!-- Search -->
+          <div class="search-box">
+            <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+              <circle cx="6.5" cy="6.5" r="4.5" stroke="#9ca3af" stroke-width="1.4"/>
+              <path d="M10 10l3 3" stroke="#9ca3af" stroke-width="1.4" stroke-linecap="round"/>
+            </svg>
+            <input v-model="searchQuery" placeholder="Search items..." @input="debouncedSearch" />
+          </div>
+        </div>
+
+        <!-- Error State -->
+        <div v-if="error" class="empty-state">
+          <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+            <circle cx="18" cy="18" r="15" stroke="#ef4444" stroke-width="1.5" opacity="0.4"/>
+            <path d="M18 12v8M18 24h.01" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <p>{{ error }}</p>
+          <button class="action-btn" @click="loadInventory">Retry</button>
+        </div>
+
+        <!-- Empty State -->
+        <div v-else-if="filteredInventory.length === 0 && !searchQuery && activeFilter === 'all'" class="empty-state">
+          <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
+            <rect x="8" y="14" width="28" height="20" rx="3" stroke="#d1d5db" stroke-width="1.5"/>
+            <path d="M14 14v-4a3 3 0 013-3h10a3 3 0 013 3v4" stroke="#d1d5db" stroke-width="1.5"/>
+          </svg>
+          <h3>No inventory items yet</h3>
+          <p>Start by adding your first product or service</p>
+          <button class="action-btn accent" @click="showAddItemModal = true">
+            <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+              <path d="M7.5 2v11M2 7.5h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            Add Item
           </button>
         </div>
 
+        <!-- Search/Filter Empty -->
+        <div v-else-if="filteredInventory.length === 0" class="empty-state">
+          <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+            <circle cx="16" cy="16" r="10" stroke="#d1d5db" stroke-width="1.5"/>
+            <path d="M24 24l6 6" stroke="#d1d5db" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <h3>No items found</h3>
+          <p>Try adjusting your search or filter</p>
+        </div>
+
+        <!-- ── Inventory Table ── -->
+        <div v-else class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Category</th>
+                <th>Stock</th>
+                <th>Price</th>
+                <th>Status</th>
+                <th class="actions-th">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in filteredInventory" :key="item.id">
+                <td class="name-cell">
+                  <div>{{ item.name }}</div>
+                  <div v-if="item.sku" class="meta-sub">SKU: {{ item.sku }}</div>
+                </td>
+                <td class="meta-cell">{{ item.category || '—' }}</td>
+                <td>
+                  <span class="stock-value" :class="{ zero: item.qty_on_hand <= 0 }">{{ item.qty_on_hand }}</span>
+                  <span v-if="item.unit" class="unit-text">{{ item.unit }}</span>
+                </td>
+                <td class="amount-cell">₱{{ formatPrice(item.catalog_price) }}</td>
+                <td>
+                  <span class="status-badge" :class="'badge-' + getStockStatusClass(item)">
+                    {{ getStockStatus(item) }}
+                  </span>
+                </td>
+                <td>
+                  <div class="row-actions">
+                    <button class="row-btn" @click="viewItem(item)" title="View Details">
+                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                        <path d="M1 7s2.5-4.5 6-4.5S13 7 13 7s-2.5 4.5-6 4.5S1 7 1 7z" stroke="currentColor" stroke-width="1.2"/>
+                        <circle cx="7" cy="7" r="2" stroke="currentColor" stroke-width="1.2"/>
+                      </svg>
+                    </button>
+                    <button class="row-btn" @click="editItem(item)" title="Edit">
+                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                        <path d="M10.5 1.5l2 2-8.5 8.5H2v-2l8.5-8.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+                      </svg>
+                    </button>
+                    <button class="row-btn" @click="adjustStock(item)" title="Adjust Stock">
+                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                        <rect x="2" y="4" width="10" height="8" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+                        <path d="M5 4V2.5A2 2 0 017 .5v0a2 2 0 012 2V4" stroke="currentColor" stroke-width="1.2"/>
+                        <path d="M7 7v3M5.5 8.5h3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                      </svg>
+                    </button>
+                    <button class="row-btn danger" @click="confirmDelete(item)" title="Delete">
+                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                        <path d="M3 4h8l-.75 8.25a1 1 0 01-1 .75H4.75a1 1 0 01-1-.75L3 4z" stroke="currentColor" stroke-width="1.2"/>
+                        <path d="M1.5 4h11M5.5 2h3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </template>
+
+    <!-- ═══════════════════════════════════════ -->
+    <!-- ──           MODALS                 ── -->
+    <!-- ═══════════════════════════════════════ -->
+
+    <!-- Add/Edit Item Modal -->
+    <div v-if="showAddItemModal || showEditItemModal" class="modal-overlay" @click="closeModals">
+      <div class="gs-modal" @click.stop>
+        <div class="modal-header">
+          <h2>{{ showEditItemModal ? 'Edit Item' : 'Add New Item' }}</h2>
+          <button class="modal-close" @click="closeModals">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+              <path d="M5 5l8 8M13 5l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
         <form @submit.prevent="submitItemForm" class="modal-body">
           <div class="form-grid">
             <div class="field">
               <label for="itemName">Item Name *</label>
-              <input
-                id="itemName"
-                v-model="itemForm.name"
-                type="text"
-                placeholder="Enter item name"
-                required
-                :disabled="isSubmitting"
-              />
-              <div v-if="itemFormErrors.name" class="error-message">
-                {{ itemFormErrors.name }}
-              </div>
+              <input id="itemName" v-model="itemForm.name" type="text" placeholder="Enter item name" required :disabled="isSubmitting" />
+              <div v-if="itemFormErrors.name" class="field-error">{{ itemFormErrors.name }}</div>
             </div>
-
             <div class="field">
               <label for="itemSku">SKU</label>
-              <input
-                id="itemSku"
-                v-model="itemForm.sku"
-                type="text"
-                placeholder="Enter SKU"
-                :disabled="isSubmitting"
-              />
+              <input id="itemSku" v-model="itemForm.sku" type="text" placeholder="Enter SKU" :disabled="isSubmitting" />
             </div>
-
             <div class="field">
               <label for="itemCategory">Category</label>
-              <input
-                id="itemCategory"
-                v-model="itemForm.category"
-                type="text"
-                placeholder="Enter category"
-                :disabled="isSubmitting"
-              />
+              <input id="itemCategory" v-model="itemForm.category" type="text" placeholder="Enter category" :disabled="isSubmitting" />
             </div>
-
             <div class="field">
               <label for="itemUnit">Unit</label>
-              <select
-                id="itemUnit"
-                v-model="itemForm.unit"
-                :disabled="isSubmitting"
-              >
+              <select id="itemUnit" v-model="itemForm.unit" :disabled="isSubmitting">
                 <option value="">Select unit</option>
                 <option value="Piece">Piece</option>
                 <option value="Hour">Hour</option>
@@ -297,66 +303,27 @@
                 <option value="Package">Package</option>
               </select>
             </div>
-
             <div class="field">
               <label for="itemPrice">Catalog Price *</label>
-              <input
-                id="itemPrice"
-                v-model="itemForm.catalog_price"
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="0.00"
-                required
-                :disabled="isSubmitting"
-              />
-              <div v-if="itemFormErrors.catalog_price" class="error-message">
-                {{ itemFormErrors.catalog_price }}
-              </div>
+              <input id="itemPrice" v-model="itemForm.catalog_price" type="number" step="0.01" min="0" placeholder="0.00" required :disabled="isSubmitting" />
+              <div v-if="itemFormErrors.catalog_price" class="field-error">{{ itemFormErrors.catalog_price }}</div>
             </div>
-
             <div class="field">
               <label for="itemStock">Stock Quantity *</label>
-              <input
-                id="itemStock"
-                v-model="itemForm.qty_on_hand"
-                type="number"
-                min="0"
-                placeholder="0"
-                required
-                :disabled="isSubmitting"
-              />
-              <div v-if="itemFormErrors.qty_on_hand" class="error-message">
-                {{ itemFormErrors.qty_on_hand }}
-              </div>
+              <input id="itemStock" v-model="itemForm.qty_on_hand" type="number" min="0" placeholder="0" required :disabled="isSubmitting" />
+              <div v-if="itemFormErrors.qty_on_hand" class="field-error">{{ itemFormErrors.qty_on_hand }}</div>
             </div>
-
             <div class="field">
               <label for="itemReorder">Reorder Level</label>
-              <input
-                id="itemReorder"
-                v-model="itemForm.reorder_level"
-                type="number"
-                min="0"
-                placeholder="0"
-                :disabled="isSubmitting"
-              />
+              <input id="itemReorder" v-model="itemForm.reorder_level" type="number" min="0" placeholder="0" :disabled="isSubmitting" />
               <small class="field-help">Alert when stock falls below this level</small>
             </div>
           </div>
         </form>
-
         <div class="modal-footer">
-          <button type="button" class="btn secondary" @click="closeModals" :disabled="isSubmitting">
-            Cancel
-          </button>
-          <button 
-            type="submit" 
-            class="btn primary" 
-            @click="submitItemForm"
-            :disabled="isSubmitting || !itemForm.name || !itemForm.catalog_price"
-          >
-            <span v-if="isSubmitting" class="spinner"></span>
+          <button type="button" class="modal-btn secondary" @click="closeModals" :disabled="isSubmitting">Cancel</button>
+          <button type="submit" class="modal-btn primary" @click="submitItemForm" :disabled="isSubmitting || !itemForm.name || !itemForm.catalog_price">
+            <span v-if="isSubmitting" class="btn-spinner"></span>
             {{ showEditItemModal ? 'Update Item' : 'Add Item' }}
           </button>
         </div>
@@ -365,61 +332,36 @@
 
     <!-- Stock Adjustment Modal -->
     <div v-if="showStockModal" class="modal-overlay" @click="closeModals">
-      <div class="modal" @click.stop>
+      <div class="gs-modal" @click.stop>
         <div class="modal-header">
-          <h2>Adjust Stock - {{ selectedItem?.name }}</h2>
-          <button class="btn-close" @click="closeModals">
-            <i class="bi bi-x"></i>
+          <h2>Adjust Stock — {{ selectedItem?.name }}</h2>
+          <button class="modal-close" @click="closeModals">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+              <path d="M5 5l8 8M13 5l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
           </button>
         </div>
-
         <form @submit.prevent="submitStockAdjustment" class="modal-body">
-          <div class="current-stock">
+          <div class="stock-current">
             <label>Current Stock</label>
-            <div class="stock-display">
-              {{ selectedItem?.qty_on_hand || 0 }} {{ selectedItem?.unit || 'units' }}
-            </div>
+            <div class="stock-current-value">{{ selectedItem?.qty_on_hand || 0 }} {{ selectedItem?.unit || 'units' }}</div>
           </div>
-
           <div class="field">
             <label for="adjustmentType">Adjustment Type</label>
-            <select
-              id="adjustmentType"
-              v-model="stockForm.adjustment_type"
-              required
-              :disabled="isSubmitting"
-            >
+            <select id="adjustmentType" v-model="stockForm.adjustment_type" required :disabled="isSubmitting">
               <option value="">Select adjustment type</option>
               <option value="add">Add Stock</option>
               <option value="deduct">Deduct Stock</option>
               <option value="set">Set Stock Level</option>
             </select>
           </div>
-
           <div class="field">
-            <label for="adjustmentQuantity">
-              {{ stockForm.adjustment_type === 'set' ? 'New Stock Level' : 'Quantity' }} *
-            </label>
-            <input
-              id="adjustmentQuantity"
-              v-model="stockForm.quantity"
-              type="number"
-              min="0"
-              step="1"
-              placeholder="0"
-              required
-              :disabled="isSubmitting"
-            />
+            <label for="adjustmentQuantity">{{ stockForm.adjustment_type === 'set' ? 'New Stock Level' : 'Quantity' }} *</label>
+            <input id="adjustmentQuantity" v-model="stockForm.quantity" type="number" min="0" step="1" placeholder="0" required :disabled="isSubmitting" />
           </div>
-
           <div class="field">
             <label for="adjustmentReason">Reason *</label>
-            <select
-              id="adjustmentReason"
-              v-model="stockForm.reason"
-              required
-              :disabled="isSubmitting"
-            >
+            <select id="adjustmentReason" v-model="stockForm.reason" required :disabled="isSubmitting">
               <option value="">Select reason</option>
               <option value="Stock received">Stock received</option>
               <option value="Stock damaged">Stock damaged</option>
@@ -429,40 +371,30 @@
               <option value="Other">Other</option>
             </select>
           </div>
-
           <div class="field">
             <label for="adjustmentNotes">Notes</label>
-            <textarea
-              id="adjustmentNotes"
-              v-model="stockForm.notes"
-              placeholder="Additional notes (optional)"
-              rows="3"
-              :disabled="isSubmitting"
-            ></textarea>
+            <textarea id="adjustmentNotes" v-model="stockForm.notes" placeholder="Additional notes (optional)" rows="3" :disabled="isSubmitting"></textarea>
           </div>
-
-          <div v-if="stockForm.adjustment_type && stockForm.quantity" class="preview-adjustment">
-            <div class="preview-label">Preview:</div>
-            <div class="preview-calculation">
-              <span class="old-stock">{{ selectedItem?.qty_on_hand || 0 }}</span>
-              <i class="bi bi-arrow-right"></i>
-              <span class="new-stock">{{ calculateNewStock() }}</span>
-              <span class="units">{{ selectedItem?.unit || 'units' }}</span>
+          <div v-if="stockForm.adjustment_type && stockForm.quantity" class="stock-preview">
+            <div class="preview-label">Preview</div>
+            <div class="preview-calc">
+              <span class="old">{{ selectedItem?.qty_on_hand || 0 }}</span>
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M3 8h10M10 5l3 3-3 3" stroke="#6b7280" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span class="new" :class="{ 'negative': stockForm.adjustment_type === 'deduct' && parseFloat(stockForm.quantity) > (selectedItem?.qty_on_hand || 0) }">{{ calculateNewStock() }}</span>
+              <span class="unit-label">{{ selectedItem?.unit || 'units' }}</span>
+            </div>
+            <div v-if="stockForm.adjustment_type === 'deduct' && parseFloat(stockForm.quantity) > (selectedItem?.qty_on_hand || 0)" class="stock-warning">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1L1 13h12L7 1z" stroke="#dc2626" stroke-width="1.2" stroke-linejoin="round"/><path d="M7 5.5V8.5M7 10v.5" stroke="#dc2626" stroke-width="1.2" stroke-linecap="round"/></svg>
+              Cannot deduct more than current stock
             </div>
           </div>
         </form>
-
         <div class="modal-footer">
-          <button type="button" class="btn secondary" @click="closeModals" :disabled="isSubmitting">
-            Cancel
-          </button>
-          <button 
-            type="submit" 
-            class="btn primary" 
-            @click="submitStockAdjustment"
-            :disabled="isSubmitting || !stockForm.adjustment_type || !stockForm.quantity || !stockForm.reason"
-          >
-            <span v-if="isSubmitting" class="spinner"></span>
+          <button type="button" class="modal-btn secondary" @click="closeModals" :disabled="isSubmitting">Cancel</button>
+          <button type="submit" class="modal-btn primary" @click="submitStockAdjustment" :disabled="isSubmitting || !stockForm.adjustment_type || !stockForm.quantity || !stockForm.reason || (stockForm.adjustment_type === 'deduct' && parseFloat(stockForm.quantity) > (selectedItem?.qty_on_hand || 0))">
+            <span v-if="isSubmitting" class="btn-spinner"></span>
             Adjust Stock
           </button>
         </div>
@@ -471,16 +403,17 @@
 
     <!-- Item Details Modal -->
     <div v-if="showItemDetailsModal" class="modal-overlay" @click="closeModals">
-      <div class="modal large" @click.stop>
+      <div class="gs-modal wide" @click.stop>
         <div class="modal-header">
           <h2>{{ selectedItem?.name }}</h2>
-          <button class="btn-close" @click="closeModals">
-            <i class="bi bi-x"></i>
+          <button class="modal-close" @click="closeModals">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+              <path d="M5 5l8 8M13 5l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
           </button>
         </div>
-
         <div class="modal-body">
-          <div class="item-details">
+          <div class="detail-sections">
             <div class="detail-section">
               <h3>Product Information</h3>
               <div class="detail-grid">
@@ -502,7 +435,6 @@
                 </div>
               </div>
             </div>
-
             <div class="detail-section">
               <h3>Stock Information</h3>
               <div class="detail-grid">
@@ -515,13 +447,8 @@
                   <span>{{ selectedItem?.reorder_level || 0 }} {{ selectedItem?.unit || 'units' }}</span>
                 </div>
                 <div class="detail-item">
-                  <label>Stock Status</label>
-                  <span 
-                    class="badge" 
-                    :class="getStockStatusClass(selectedItem)"
-                  >
-                    {{ getStockStatus(selectedItem) }}
-                  </span>
+                  <label>Status</label>
+                  <span class="status-badge" :class="'badge-' + getStockStatusClass(selectedItem)">{{ getStockStatus(selectedItem) }}</span>
                 </div>
                 <div class="detail-item">
                   <label>Stock Value</label>
@@ -529,1943 +456,1491 @@
                 </div>
               </div>
             </div>
-
             <div class="detail-section">
               <h3>Recent Activity</h3>
-              <div v-if="itemMovements.length === 0" class="empty-message">
-                No recent stock movements
+              <div v-if="itemMovements.length === 0" class="empty-state small">
+                <p>No recent stock movements</p>
               </div>
               <div v-else class="activity-list">
-                <div 
-                  v-for="movement in itemMovements.slice(0, 10)" 
-                  :key="movement.id"
-                  class="activity-item"
-                >
-                  <div class="activity-content">
+                <div v-for="movement in itemMovements.slice(0, 10)" :key="movement.id" class="activity-row">
+                  <div class="activity-info">
                     <strong>{{ movement.type }}</strong>
-                    <div class="activity-meta">
-                      {{ formatDate(movement.created_at) }} • 
-                      {{ movement.quantity > 0 ? '+' : '' }}{{ movement.quantity }} {{ selectedItem?.unit || 'units' }}
-                    </div>
+                    <div class="activity-meta">{{ formatDate(movement.created_at) }} · {{ movement.quantity > 0 ? '+' : '' }}{{ movement.quantity }} {{ selectedItem?.unit || 'units' }}</div>
                     <div v-if="movement.reason" class="activity-reason">{{ movement.reason }}</div>
                   </div>
-                  <div class="activity-impact" :class="movement.quantity > 0 ? 'positive' : 'negative'">
+                  <span class="activity-badge" :class="movement.quantity > 0 ? 'positive' : 'negative'">
                     {{ movement.quantity > 0 ? '+' : '' }}{{ movement.quantity }}
-                  </div>
+                  </span>
                 </div>
               </div>
             </div>
           </div>
         </div>
-
         <div class="modal-footer">
-          <button class="btn secondary" @click="adjustStock(selectedItem)">
-            <i class="bi bi-box"></i>
-            Adjust Stock
-          </button>
-          <button class="btn secondary" @click="editItem(selectedItem)">
-            <i class="bi bi-pencil"></i>
-            Edit Item
-          </button>
-          <button class="btn primary" @click="closeModals">
-            Close
-          </button>
+          <button class="modal-btn secondary" @click="adjustStock(selectedItem)">Adjust Stock</button>
+          <button class="modal-btn secondary" @click="editItem(selectedItem)">Edit Item</button>
+          <button class="modal-btn primary" @click="closeModals">Close</button>
         </div>
       </div>
     </div>
 
     <!-- CSV Import Modal -->
     <div v-if="showImportModal" class="modal-overlay" @click="closeImportModal">
-      <div class="modal import-modal" @click.stop>
+      <div class="gs-modal import-modal" @click.stop>
         <div class="modal-header">
           <h2>Import Inventory from CSV</h2>
-          <button class="btn-close" @click="closeImportModal">
-            <i class="bi bi-x"></i>
+          <button class="modal-close" @click="closeImportModal">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+              <path d="M5 5l8 8M13 5l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
           </button>
         </div>
-        
         <div class="modal-body">
           <!-- Step 1: Upload -->
           <div v-if="importStep === 'upload'" class="import-step">
             <div class="import-instructions">
               <h3>Upload your CSV file</h3>
               <p>Your CSV file should include columns for product information. Download our template to see the expected format.</p>
-              
-              <a 
-                :href="apiBaseUrl + '/import/template/inventory'"
-                class="btn secondary download-template-btn"
-                download
-              >
-                <i class="bi bi-download"></i>
+              <a :href="apiBaseUrl + '/import/template/inventory'" class="modal-btn secondary" download>
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                  <path d="M7 2v8M4 7l3 3 3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M2 11h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+                </svg>
                 Download Template
               </a>
             </div>
-            
-            <div 
-              class="file-drop-zone"
-              :class="{ 'drag-over': isDragOver }"
-              @dragover.prevent="isDragOver = true"
-              @dragleave.prevent="isDragOver = false"
-              @drop.prevent="handleFileDrop"
-            >
-              <i class="bi bi-cloud-upload"></i>
+            <div class="file-drop-zone" :class="{ 'drag-over': isDragOver }" @dragover.prevent="isDragOver = true" @dragleave.prevent="isDragOver = false" @drop.prevent="handleFileDrop">
+              <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+                <path d="M18 22V6M12 12l6-6 6 6" stroke="#9ca3af" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M6 26h24" stroke="#9ca3af" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
               <p>Drag and drop your CSV file here, or</p>
               <label class="file-input-label">
-                <input 
-                  type="file" 
-                  accept=".csv,.txt"
-                  @change="handleFileSelect"
-                  ref="fileInput"
-                />
-                <span class="btn primary">Choose File</span>
+                <input type="file" accept=".csv,.txt" @change="handleFileSelect" />
+                <span class="modal-btn primary">Choose File</span>
               </label>
-              <p v-if="importFile" class="selected-file">
-                <i class="bi bi-file-earmark-text"></i>
-                {{ importFile.name }}
-              </p>
+              <p v-if="importFile" class="selected-file">{{ importFile.name }}</p>
             </div>
-            
             <div v-if="importFile" class="import-actions">
-              <button class="btn secondary" @click="importFile = null">Clear</button>
-              <button class="btn primary" @click="previewImport" :disabled="isImporting">
-                <span v-if="isImporting" class="spinner-small"></span>
+              <button class="modal-btn secondary" @click="importFile = null">Clear</button>
+              <button class="modal-btn primary" @click="previewImport" :disabled="isImporting">
+                <span v-if="isImporting" class="btn-spinner"></span>
                 Preview Import
               </button>
             </div>
           </div>
-          
           <!-- Step 2: Preview -->
           <div v-if="importStep === 'preview'" class="import-step">
             <div class="import-preview-header">
               <h3>Preview Import</h3>
               <p>{{ importPreviewData.total_count }} records found. Showing first {{ importPreviewData.preview_count }}.</p>
             </div>
-            
             <div class="preview-table-wrapper">
               <table class="preview-table">
                 <thead>
                   <tr>
-                    <th v-for="header in importPreviewData.headers" :key="header">
-                      {{ header }}
-                    </th>
+                    <th v-for="header in importPreviewData.headers" :key="header">{{ header }}</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr v-for="(record, index) in importPreviewData.records" :key="index">
-                    <td v-for="header in importPreviewData.headers" :key="header">
-                      {{ record[header] || '—' }}
-                    </td>
+                    <td v-for="header in importPreviewData.headers" :key="header">{{ record[header] || '—' }}</td>
                   </tr>
                 </tbody>
               </table>
             </div>
-            
             <div class="import-actions">
-              <button class="btn secondary" @click="importStep = 'upload'">Back</button>
-              <button class="btn primary" @click="executeImport" :disabled="isImporting">
-                <span v-if="isImporting" class="spinner-small"></span>
+              <button class="modal-btn secondary" @click="importStep = 'upload'">Back</button>
+              <button class="modal-btn primary" @click="executeImport" :disabled="isImporting">
+                <span v-if="isImporting" class="btn-spinner"></span>
                 Import {{ importPreviewData.total_count }} Items
               </button>
             </div>
           </div>
-          
           <!-- Step 3: Results -->
           <div v-if="importStep === 'results'" class="import-step">
             <div class="import-results">
               <div class="result-icon" :class="importResults.success ? 'success' : 'error'">
-                <i :class="importResults.success ? 'bi bi-check-circle' : 'bi bi-x-circle'"></i>
+                <svg v-if="importResults.success" width="32" height="32" viewBox="0 0 32 32" fill="none">
+                  <circle cx="16" cy="16" r="14" stroke="currentColor" stroke-width="2"/>
+                  <path d="M10 16l4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <svg v-else width="32" height="32" viewBox="0 0 32 32" fill="none">
+                  <circle cx="16" cy="16" r="14" stroke="currentColor" stroke-width="2"/>
+                  <path d="M11 11l10 10M21 11l-10 10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                </svg>
               </div>
-              
               <h3>{{ importResults.success ? 'Import Complete!' : 'Import Failed' }}</h3>
               <p>{{ importResults.message }}</p>
-              
               <div v-if="importResults.data" class="result-stats">
-                <div class="stat">
-                  <span class="stat-number success">{{ importResults.data.imported }}</span>
-                  <span class="stat-label">Imported</span>
+                <div class="result-stat">
+                  <span class="result-num success">{{ importResults.data.imported }}</span>
+                  <span class="result-label">Imported</span>
                 </div>
-                <div class="stat">
-                  <span class="stat-number warning">{{ importResults.data.skipped }}</span>
-                  <span class="stat-label">Skipped</span>
+                <div class="result-stat">
+                  <span class="result-num warning">{{ importResults.data.skipped }}</span>
+                  <span class="result-label">Skipped</span>
                 </div>
               </div>
-              
               <div v-if="importResults.data?.errors?.length" class="import-errors">
                 <h4>Errors:</h4>
                 <ul>
-                  <li v-for="(err, index) in importResults.data.errors.slice(0, 10)" :key="index">
-                    {{ err }}
-                  </li>
+                  <li v-for="(err, index) in importResults.data.errors.slice(0, 10)" :key="index">{{ err }}</li>
                 </ul>
               </div>
             </div>
-            
             <div class="import-actions">
-              <button class="btn primary" @click="finishImport">Done</button>
+              <button class="modal-btn primary" @click="finishImport">Done</button>
             </div>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Success/Error Messages -->
-    <div v-if="successMessage" class="alert success">
-      <i class="bi bi-check-circle"></i>
-      {{ successMessage }}
-    </div>
+    <!-- Delete Confirmation Modal -->
+    <Transition name="fade">
+      <div v-if="showDeleteConfirm" class="modal-overlay" @click="showDeleteConfirm = false">
+        <div class="gs-modal confirm-modal" @click.stop>
+          <div class="confirm-icon">
+            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+              <path d="M6 8h16l-1.5 16.5a2 2 0 01-2 1.5H9.5a2 2 0 01-2-1.5L6 8z" stroke="#dc2626" stroke-width="1.6"/>
+              <path d="M3 8h22M10 4h8" stroke="#dc2626" stroke-width="1.6" stroke-linecap="round"/>
+              <path d="M11 12v8M14 12v8M17 12v8" stroke="#dc2626" stroke-width="1.3" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <h2>Delete Item</h2>
+          <p>Are you sure you want to delete <strong>"{{ itemToDelete?.name }}"</strong>? This action cannot be undone.</p>
+          <div class="confirm-actions">
+            <button class="modal-btn secondary" @click="showDeleteConfirm = false">Cancel</button>
+            <button class="modal-btn danger" @click="executeDelete">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M3 4h8l-.75 8.25a1 1 0 01-1 .75H4.75a1 1 0 01-1-.75L3 4z" stroke="currentColor" stroke-width="1.2"/>
+                <path d="M1.5 4h11M5.5 2h3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              </svg>
+              Delete
+            </button>
+          </div>
+        </div>
+      </div>
+    </Transition>
 
-    <div v-if="errorMessage" class="alert error">
-      <i class="bi bi-exclamation-triangle"></i>
-      {{ errorMessage }}
-    </div>
+    <!-- ── Toast Alerts ── -->
+    <Transition name="toast">
+      <div v-if="successMessage" class="toast success">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M5.5 8l2 2 3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        {{ successMessage }}
+      </div>
+    </Transition>
+    <Transition name="toast">
+      <div v-if="errorMessage" class="toast error">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M8 5v3.5M8 11h.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+        {{ errorMessage }}
+      </div>
+    </Transition>
   </div>
 </template>
 
-<script>
+<script setup>
 import { ref, computed, onMounted } from 'vue'
 import ApiService from '../services/api.js'
 import { useOrganizationStore } from '../stores/organization.js'
+const orgStore = useOrganizationStore()
+const canBulkImport = computed(() => orgStore.canBulkImport)
 
-export default {
-  name: 'Inventory',
-  setup() {
-    // Organization store for plan gating
-    const orgStore = useOrganizationStore()
-    const canBulkImport = computed(() => orgStore.canBulkImport)
-    
-    // Reactive state
-    const inventory = ref([])
-    const isLoading = ref(false)
-    const error = ref('')
-    const successMessage = ref('')
-    const errorMessage = ref('')
-    const searchQuery = ref('')
-    const activeFilter = ref('all')
-    
-    // Modal states
-    const showAddItemModal = ref(false)
-    const showEditItemModal = ref(false)
-    const showItemDetailsModal = ref(false)
-    const showStockModal = ref(false)
-    const showImportModal = ref(false)
-    const selectedItem = ref(null)
-    const isSubmitting = ref(false)
-    
-    // Import state
-    const importStep = ref('upload') // upload, preview, results
-    const importFile = ref(null)
-    const importPreviewData = ref({ headers: [], records: [], total_count: 0, preview_count: 0 })
-    const importResults = ref({ success: false, message: '', data: null })
-    const isImporting = ref(false)
-    const isDragOver = ref(false)
-    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
-    
-    // Form data
-    const itemForm = ref({
-      name: '',
-      sku: '',
-      category: '',
-      unit: '',
-      catalog_price: '',
-      qty_on_hand: '',
-      reorder_level: ''
+const inventory = ref([])
+const isLoading = ref(false)
+const error = ref('')
+const successMessage = ref('')
+const errorMessage = ref('')
+const searchQuery = ref('')
+const activeFilter = ref('all')
+
+const showAddItemModal = ref(false)
+const showEditItemModal = ref(false)
+const showItemDetailsModal = ref(false)
+const showStockModal = ref(false)
+const showImportModal = ref(false)
+const selectedItem = ref(null)
+const isSubmitting = ref(false)
+
+const importStep = ref('upload')
+const importFile = ref(null)
+const importPreviewData = ref({ headers: [], records: [], total_count: 0, preview_count: 0 })
+const importResults = ref({ success: false, message: '', data: null })
+const isImporting = ref(false)
+const isDragOver = ref(false)
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
+
+const itemForm = ref({
+  name: '', sku: '', category: '', unit: '',
+  catalog_price: '', qty_on_hand: '', reorder_level: ''
+})
+const itemFormErrors = ref({})
+
+const stockForm = ref({
+  adjustment_type: '', quantity: '', reason: '', notes: ''
+})
+
+const topProduct = ref(null)
+const itemMovements = ref([])
+const showDeleteConfirm = ref(false)
+const itemToDelete = ref(null)
+
+// ── Computed ──
+const filteredInventory = computed(() => {
+  let filtered = inventory.value
+
+  if (searchQuery.value) {
+    const query = searchQuery.value.toLowerCase()
+    filtered = filtered.filter(item =>
+      item.name.toLowerCase().includes(query) ||
+      (item.sku && item.sku.toLowerCase().includes(query)) ||
+      (item.category && item.category.toLowerCase().includes(query))
+    )
+  }
+
+  if (activeFilter.value === 'new') {
+    const oneMonthAgo = new Date()
+    oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1)
+    filtered = filtered.filter(item => new Date(item.created_at) > oneMonthAgo)
+  } else if (activeFilter.value === 'low_stock') {
+    filtered = filtered.filter(item => {
+      const qty = parseInt(item.qty_on_hand) || 0
+      const reorderLevel = parseInt(item.reorder_level) || 0
+      return qty > 0 && qty <= reorderLevel
     })
-    const itemFormErrors = ref({})
-    
-    const stockForm = ref({
-      adjustment_type: '',
-      quantity: '',
-      reason: '',
-      notes: ''
+  } else if (activeFilter.value === 'out_of_stock') {
+    filtered = filtered.filter(item => {
+      const qty = parseInt(item.qty_on_hand) || 0
+      return qty <= 0
     })
-    
-    // Additional data
-    const topProduct = ref(null)
-    const itemMovements = ref([])
-    
-    // Computed properties
-    const filteredInventory = computed(() => {
-      let filtered = inventory.value
-      
-      // Apply search filter
-      if (searchQuery.value) {
-        const query = searchQuery.value.toLowerCase()
-        filtered = filtered.filter(item => 
-          item.name.toLowerCase().includes(query) ||
-          (item.sku && item.sku.toLowerCase().includes(query)) ||
-          (item.category && item.category.toLowerCase().includes(query))
-        )
-      }
-      
-      // Apply category/status filters
-      if (activeFilter.value === 'new') {
-        const oneMonthAgo = new Date()
-        oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1)
-        filtered = filtered.filter(item => 
-          new Date(item.created_at) > oneMonthAgo
-        )
-      } else if (activeFilter.value === 'low_stock') {
-        // Low stock: has some stock but below reorder level (excludes out of stock)
-        filtered = filtered.filter(item => {
-          const qty = parseInt(item.qty_on_hand) || 0
-          const reorderLevel = parseInt(item.reorder_level) || 0
-          return qty > 0 && qty <= reorderLevel
-        })
-      } else if (activeFilter.value === 'out_of_stock') {
-        // Out of stock: quantity is zero or less
-        filtered = filtered.filter(item => {
-          const qty = parseInt(item.qty_on_hand) || 0
-          return qty <= 0
-        })
-      } else if (activeFilter.value === 'services') {
-        // Filter for services only - NOT by qty_on_hand === 0
-        filtered = filtered.filter(item => 
-          item.unit === 'Service' || item.unit === 'Hour' ||
-          item.category === 'Services' || item.category === 'Service'
-        )
-      }
-      
-      return filtered.sort((a, b) => a.name.localeCompare(b.name))
-    })
-    
-    const lowStockItems = computed(() => {
-      return inventory.value.filter(item => {
-        const qty = parseInt(item.qty_on_hand) || 0
-        const reorderLevel = parseInt(item.reorder_level) || 0
-        return qty > 0 && qty <= reorderLevel
-      })
-    })
-    
-    const lowStockCount = computed(() => lowStockItems.value.length)
-    
-    const outOfStockCount = computed(() => {
-      return inventory.value.filter(item => {
-        const qty = parseInt(item.qty_on_hand) || 0
-        return qty <= 0
-      }).length
-    })
-    
-    const totalInventoryValue = computed(() => {
-      return inventory.value.reduce((total, item) => {
-        return total + (item.qty_on_hand * item.catalog_price)
-      }, 0)
-    })
-    
-    // Methods
-    const loadInventory = async () => {
-      isLoading.value = true
-      error.value = ''
-      
-      try {
-        const response = await ApiService.getInventory()
-        inventory.value = response.data || []
-        await loadTopProduct()
-      } catch (err) {
-        console.error('Error loading inventory:', err)
-        error.value = err.response?.data?.message || 'Failed to load inventory'
-      } finally {
-        isLoading.value = false
-      }
-    }
-    
-    const loadTopProduct = async () => {
-      try {
-        // Call API to get actual top selling product
-        const response = await ApiService.getTopProducts({ limit: 1, days: 30 })
-        if (response && response.length > 0) {
-          topProduct.value = {
-            name: response[0].product_name,
-            total_sold: response[0].total_sold,
-            total_revenue: response[0].total_revenue
-          }
-        } else {
-          // Fallback if no sales data
-          topProduct.value = null
-        }
-      } catch (err) {
-        console.error('Error loading top product:', err)
-        topProduct.value = null
-      }
-    }
-    
-    const resetItemForm = () => {
-      itemForm.value = {
-        name: '',
-        sku: '',
-        category: '',
-        unit: '',
-        catalog_price: '',
-        qty_on_hand: '',
-        reorder_level: ''
-      }
-      itemFormErrors.value = {}
-    }
-    
-    const resetStockForm = () => {
-      stockForm.value = {
-        adjustment_type: '',
-        quantity: '',
-        reason: '',
-        notes: ''
-      }
-    }
-    
-    const validateItemForm = () => {
-      const errors = {}
-      
-      if (!itemForm.value.name?.trim()) {
-        errors.name = 'Item name is required'
-      }
-      
-      if (!itemForm.value.catalog_price || itemForm.value.catalog_price < 0) {
-        errors.catalog_price = 'Catalog price is required and must be positive'
-      }
-      
-      if (itemForm.value.qty_on_hand === '' || itemForm.value.qty_on_hand < 0) {
-        errors.qty_on_hand = 'Stock quantity is required and must be non-negative'
-      }
-      
-      itemFormErrors.value = errors
-      return Object.keys(errors).length === 0
-    }
-    
-    const submitItemForm = async () => {
-      if (!validateItemForm()) return
-      
-      isSubmitting.value = true
-      errorMessage.value = ''
-      
-      try {
-        const itemData = {
-          name: itemForm.value.name.trim(),
-          sku: itemForm.value.sku?.trim() || null,
-          category: itemForm.value.category?.trim() || null,
-          unit: itemForm.value.unit || null,
-          catalog_price: parseFloat(itemForm.value.catalog_price),
-          qty_on_hand: parseInt(itemForm.value.qty_on_hand),
-          reorder_level: parseInt(itemForm.value.reorder_level) || 0
-        }
-        
-        let response
-        if (showEditItemModal.value) {
-          response = await ApiService.updateInventoryItem(selectedItem.value.id, itemData)
-          successMessage.value = 'Item updated successfully'
-          
-          // Update the item in the list
-          const index = inventory.value.findIndex(i => i.id === selectedItem.value.id)
-          if (index !== -1) {
-            inventory.value[index] = response.data
-          }
-        } else {
-          response = await ApiService.createInventoryItem(itemData)
-          successMessage.value = 'Item added successfully'
-          inventory.value.push(response.data)
-        }
-        
-        closeModals()
-        setTimeout(() => {
-          successMessage.value = ''
-        }, 3000)
-        
-        await loadTopProduct() // Refresh top product
-        
-      } catch (err) {
-        console.error('Error saving item:', err)
-        errorMessage.value = err.response?.data?.message || 'Failed to save item'
-        setTimeout(() => {
-          errorMessage.value = ''
-        }, 5000)
-      } finally {
-        isSubmitting.value = false
-      }
-    }
-    
-    const submitStockAdjustment = async () => {
-      if (!stockForm.value.adjustment_type || !stockForm.value.quantity || !stockForm.value.reason) {
-        return
-      }
-      
-      isSubmitting.value = true
-      errorMessage.value = ''
-      
-      try {
-        const adjustmentData = {
-          adjustment_type: stockForm.value.adjustment_type,
-          quantity: parseFloat(stockForm.value.quantity),
-          reason: stockForm.value.reason,
-          notes: stockForm.value.notes?.trim() || null
-        }
-        
-        const response = await ApiService.adjustStock(selectedItem.value.id, adjustmentData)
-        successMessage.value = 'Stock adjusted successfully'
-        
-        // Update the item in the list
-        const index = inventory.value.findIndex(i => i.id === selectedItem.value.id)
-        if (index !== -1) {
-          inventory.value[index] = response.inventory
-        }
-        
-        closeModals()
-        setTimeout(() => {
-          successMessage.value = ''
-        }, 3000)
-        
-      } catch (err) {
-        console.error('Error adjusting stock:', err)
-        errorMessage.value = err.response?.data?.message || 'Failed to adjust stock'
-        setTimeout(() => {
-          errorMessage.value = ''
-        }, 5000)
-      } finally {
-        isSubmitting.value = false
-      }
-    }
-    
-    const editItem = (item) => {
-      selectedItem.value = item
-      itemForm.value = {
-        name: item.name,
-        sku: item.sku || '',
-        category: item.category || '',
-        unit: item.unit || '',
-        catalog_price: item.catalog_price,
-        qty_on_hand: item.qty_on_hand,
-        reorder_level: item.reorder_level
-      }
-      showItemDetailsModal.value = false
-      showEditItemModal.value = true
-    }
-    
-    const viewItem = async (item) => {
-      selectedItem.value = item
-      showItemDetailsModal.value = true
-      
-      // Load item movements
-      try {
-        const response = await ApiService.getInventoryMovements(item.id)
-        itemMovements.value = response.movements || []
-      } catch (err) {
-        console.error('Error loading item movements:', err)
-        itemMovements.value = []
-      }
-    }
-    
-    const adjustStock = (item) => {
-      selectedItem.value = item
-      showItemDetailsModal.value = false
-      showStockModal.value = true
-      resetStockForm()
-    }
-    
-    const deleteItem = async (item) => {
-      if (!confirm(`Are you sure you want to delete "₱{item.name}"? This action cannot be undone.`)) {
-        return
-      }
-      
-      try {
-        await ApiService.deleteInventoryItem(item.id)
-        inventory.value = inventory.value.filter(i => i.id !== item.id)
-        successMessage.value = 'Item deleted successfully'
-        setTimeout(() => {
-          successMessage.value = ''
-        }, 3000)
-        
-        await loadTopProduct() // Refresh top product
-        
-      } catch (err) {
-        console.error('Error deleting item:', err)
-        errorMessage.value = err.response?.data?.message || 'Failed to delete item'
-        setTimeout(() => {
-          errorMessage.value = ''
-        }, 5000)
-      }
-    }
-    
-    const closeModals = () => {
-      showAddItemModal.value = false
-      showEditItemModal.value = false
-      showItemDetailsModal.value = false
-      showStockModal.value = false
-      selectedItem.value = null
-      itemMovements.value = []
-      resetItemForm()
-      resetStockForm()
-    }
-    
-    // Import methods
-    const closeImportModal = () => {
-      showImportModal.value = false
-      importStep.value = 'upload'
-      importFile.value = null
-      importPreviewData.value = { headers: [], records: [], total_count: 0, preview_count: 0 }
-      importResults.value = { success: false, message: '', data: null }
-      isDragOver.value = false
-    }
-    
-    const handleFileSelect = (event) => {
-      const file = event.target.files[0]
-      if (file) {
-        importFile.value = file
-      }
-    }
-    
-    const handleFileDrop = (event) => {
-      isDragOver.value = false
-      const file = event.dataTransfer.files[0]
-      if (file && (file.type === 'text/csv' || file.name.endsWith('.csv') || file.name.endsWith('.txt'))) {
-        importFile.value = file
-      } else {
-        errorMessage.value = 'Please upload a CSV file'
-        setTimeout(() => errorMessage.value = '', 3000)
-      }
-    }
-    
-    const previewImport = async () => {
-      if (!importFile.value) return
-      
-      isImporting.value = true
-      
-      try {
-        const formData = new FormData()
-        formData.append('file', importFile.value)
-        formData.append('type', 'inventory')
-        
-        const response = await ApiService.previewCsvImport(formData)
-        
-        if (response.success) {
-          importPreviewData.value = response.data
-          importStep.value = 'preview'
-        } else {
-          errorMessage.value = response.message || 'Failed to preview CSV'
-          setTimeout(() => errorMessage.value = '', 5000)
-        }
-      } catch (err) {
-        console.error('Preview error:', err)
-        errorMessage.value = err.response?.data?.message || 'Failed to preview CSV file'
-        setTimeout(() => errorMessage.value = '', 5000)
-      } finally {
-        isImporting.value = false
-      }
-    }
-    
-    const executeImport = async () => {
-      if (!importFile.value) return
-      
-      isImporting.value = true
-      
-      try {
-        const formData = new FormData()
-        formData.append('file', importFile.value)
-        
-        const response = await ApiService.importInventory(formData)
-        
-        importResults.value = {
-          success: response.success,
-          message: response.message,
-          data: response.data
-        }
-        importStep.value = 'results'
-        
-        // Refresh inventory list
-        if (response.success) {
-          await loadInventory()
-        }
-      } catch (err) {
-        console.error('Import error:', err)
-        importResults.value = {
-          success: false,
-          message: err.response?.data?.message || 'Import failed',
-          data: null
-        }
-        importStep.value = 'results'
-      } finally {
-        isImporting.value = false
-      }
-    }
-    
-    const finishImport = () => {
-      closeImportModal()
-    }
-    
-    const getStockStatus = (item) => {
-      if (item.qty_on_hand === 0) return 'Out of Stock'
-      if (item.qty_on_hand <= item.reorder_level) return 'Low Stock'
-      return 'In Stock'
-    }
-    
-    const getStockStatusClass = (item) => {
-      if (item.qty_on_hand === 0) return 'out-stock'
-      if (item.qty_on_hand <= item.reorder_level) return 'low'
-      return 'active'
-    }
-    
-    const calculateNewStock = () => {
-      if (!stockForm.value.adjustment_type || !stockForm.value.quantity || !selectedItem.value) {
-        return selectedItem.value?.qty_on_hand || 0
-      }
-      
-      const currentStock = selectedItem.value.qty_on_hand
-      const quantity = parseFloat(stockForm.value.quantity)
-      
-      switch (stockForm.value.adjustment_type) {
-        case 'add':
-          return currentStock + quantity
-        case 'deduct':
-          return Math.max(0, currentStock - quantity)
-        case 'set':
-          return quantity
-        default:
-          return currentStock
-      }
-    }
-    
-    const formatPrice = (price) => {
-      return parseFloat(price || 0).toFixed(2)
-    }
-    
-    const formatDate = (dateString) => {
-      if (!dateString) return '—'
-      return new Date(dateString).toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      })
-    }
-    
-    // Debounced search
-    let searchTimeout = null
-    const debouncedSearch = () => {
-      clearTimeout(searchTimeout)
-      searchTimeout = setTimeout(() => {
-        // Search is handled by computed property, no additional action needed
-      }, 300)
-    }
-    
-    // Lifecycle
-    onMounted(() => {
-      loadInventory()
-    })
-    
-    return {
-      // State
-      inventory,
-      isLoading,
-      error,
-      successMessage,
-      errorMessage,
-      searchQuery,
-      activeFilter,
-      
-      // Modal states
-      showAddItemModal,
-      showEditItemModal,
-      showItemDetailsModal,
-      showStockModal,
-      showImportModal,
-      selectedItem,
-      isSubmitting,
-      
-      // Import state
-      importStep,
-      importFile,
-      importPreviewData,
-      importResults,
-      isImporting,
-      isDragOver,
-      apiBaseUrl,
-      
-      // Form data
-      itemForm,
-      itemFormErrors,
-      stockForm,
-      topProduct,
-      itemMovements,
-      
-      // Computed
-      filteredInventory,
-      lowStockItems,
-      lowStockCount,
-      outOfStockCount,
-      totalInventoryValue,
-      canBulkImport,
-      
-      // Methods
-      loadInventory,
-      submitItemForm,
-      submitStockAdjustment,
-      editItem,
-      viewItem,
-      adjustStock,
-      deleteItem,
-      closeModals,
-      closeImportModal,
-      handleFileSelect,
-      handleFileDrop,
-      previewImport,
-      executeImport,
-      finishImport,
-      getStockStatus,
-      getStockStatusClass,
-      calculateNewStock,
-      formatPrice,
-      formatDate,
-      debouncedSearch
-    }
+  } else if (activeFilter.value === 'services') {
+    filtered = filtered.filter(item =>
+      item.unit === 'Service' || item.unit === 'Hour' ||
+      item.category === 'Services' || item.category === 'Service'
+    )
+  }
+
+  return filtered.sort((a, b) => a.name.localeCompare(b.name))
+})
+
+const lowStockItems = computed(() => {
+  return inventory.value.filter(item => {
+    const qty = parseInt(item.qty_on_hand) || 0
+    const reorderLevel = parseInt(item.reorder_level) || 0
+    return qty > 0 && qty <= reorderLevel
+  })
+})
+
+const lowStockCount = computed(() => lowStockItems.value.length)
+
+const outOfStockCount = computed(() => {
+  return inventory.value.filter(item => {
+    const qty = parseInt(item.qty_on_hand) || 0
+    return qty <= 0
+  }).length
+})
+
+const totalInventoryValue = computed(() => {
+  return inventory.value.reduce((total, item) => {
+    return total + (item.qty_on_hand * item.catalog_price)
+  }, 0)
+})
+
+// ── Methods ──
+const loadInventory = async () => {
+  isLoading.value = true
+  error.value = ''
+  try {
+    const response = await ApiService.getInventory()
+    inventory.value = response.data || []
+    await loadTopProduct()
+  } catch (err) {
+    console.error('Error loading inventory:', err)
+    error.value = err.response?.data?.message || 'Failed to load inventory'
+  } finally {
+    isLoading.value = false
   }
 }
+
+const loadTopProduct = async () => {
+  try {
+    const response = await ApiService.getTopProducts({ limit: 1, days: 30 })
+    if (response && response.length > 0) {
+      topProduct.value = {
+        name: response[0].product_name,
+        total_sold: response[0].total_sold,
+        total_revenue: response[0].total_revenue
+      }
+    } else {
+      topProduct.value = null
+    }
+  } catch (err) {
+    console.error('Error loading top product:', err)
+    topProduct.value = null
+  }
+}
+
+const resetItemForm = () => {
+  itemForm.value = { name: '', sku: '', category: '', unit: '', catalog_price: '', qty_on_hand: '', reorder_level: '' }
+  itemFormErrors.value = {}
+}
+
+const resetStockForm = () => {
+  stockForm.value = { adjustment_type: '', quantity: '', reason: '', notes: '' }
+}
+
+const validateItemForm = () => {
+  const errors = {}
+  if (!itemForm.value.name?.trim()) errors.name = 'Item name is required'
+  if (!itemForm.value.catalog_price || itemForm.value.catalog_price < 0) errors.catalog_price = 'Catalog price is required and must be positive'
+  if (itemForm.value.qty_on_hand === '' || itemForm.value.qty_on_hand < 0) errors.qty_on_hand = 'Stock quantity is required and must be non-negative'
+  itemFormErrors.value = errors
+  return Object.keys(errors).length === 0
+}
+
+const submitItemForm = async () => {
+  if (!validateItemForm()) return
+  isSubmitting.value = true
+  errorMessage.value = ''
+  try {
+    const itemData = {
+      name: itemForm.value.name.trim(),
+      sku: itemForm.value.sku?.trim() || null,
+      category: itemForm.value.category?.trim() || null,
+      unit: itemForm.value.unit || null,
+      catalog_price: parseFloat(itemForm.value.catalog_price),
+      qty_on_hand: parseInt(itemForm.value.qty_on_hand),
+      reorder_level: parseInt(itemForm.value.reorder_level) || 0
+    }
+    let response
+    if (showEditItemModal.value) {
+      response = await ApiService.updateInventoryItem(selectedItem.value.id, itemData)
+      successMessage.value = 'Item updated successfully'
+      const index = inventory.value.findIndex(i => i.id === selectedItem.value.id)
+      if (index !== -1) inventory.value[index] = response.data
+    } else {
+      response = await ApiService.createInventoryItem(itemData)
+      successMessage.value = 'Item added successfully'
+      inventory.value.push(response.data)
+    }
+    closeModals()
+    setTimeout(() => { successMessage.value = '' }, 3000)
+    await loadTopProduct()
+  } catch (err) {
+    console.error('Error saving item:', err)
+    errorMessage.value = err.response?.data?.message || 'Failed to save item'
+    setTimeout(() => { errorMessage.value = '' }, 5000)
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
+const submitStockAdjustment = async () => {
+  if (!stockForm.value.adjustment_type || !stockForm.value.quantity || !stockForm.value.reason) return
+  
+  // Prevent deducting more than current stock
+  const quantity = parseFloat(stockForm.value.quantity)
+  const currentStock = selectedItem.value?.qty_on_hand || 0
+  if (stockForm.value.adjustment_type === 'deduct' && quantity > currentStock) {
+    errorMessage.value = `Cannot deduct ${quantity} — only ${currentStock} ${selectedItem.value?.unit || 'units'} in stock`
+    setTimeout(() => { errorMessage.value = '' }, 5000)
+    return
+  }
+  
+  isSubmitting.value = true
+  errorMessage.value = ''
+  try {
+    const adjustmentData = {
+      adjustment_type: stockForm.value.adjustment_type,
+      quantity: parseFloat(stockForm.value.quantity),
+      reason: stockForm.value.reason,
+      notes: stockForm.value.notes?.trim() || null
+    }
+    const response = await ApiService.adjustStock(selectedItem.value.id, adjustmentData)
+    successMessage.value = 'Stock adjusted successfully'
+    const index = inventory.value.findIndex(i => i.id === selectedItem.value.id)
+    if (index !== -1) inventory.value[index] = response.inventory
+    closeModals()
+    setTimeout(() => { successMessage.value = '' }, 3000)
+  } catch (err) {
+    console.error('Error adjusting stock:', err)
+    errorMessage.value = err.response?.data?.message || 'Failed to adjust stock'
+    setTimeout(() => { errorMessage.value = '' }, 5000)
+  } finally {
+    isSubmitting.value = false
+  }
+}
+
+const editItem = (item) => {
+  selectedItem.value = item
+  itemForm.value = {
+    name: item.name, sku: item.sku || '', category: item.category || '',
+    unit: item.unit || '', catalog_price: item.catalog_price,
+    qty_on_hand: item.qty_on_hand, reorder_level: item.reorder_level
+  }
+  showItemDetailsModal.value = false
+  showEditItemModal.value = true
+}
+
+const viewItem = async (item) => {
+  selectedItem.value = item
+  showItemDetailsModal.value = true
+  try {
+    const response = await ApiService.getInventoryMovements(item.id)
+    itemMovements.value = response.movements || []
+  } catch (err) {
+    console.error('Error loading item movements:', err)
+    itemMovements.value = []
+  }
+}
+
+const adjustStock = (item) => {
+  selectedItem.value = item
+  showItemDetailsModal.value = false
+  showStockModal.value = true
+  resetStockForm()
+}
+
+const confirmDelete = (item) => {
+  itemToDelete.value = item
+  showDeleteConfirm.value = true
+}
+
+const executeDelete = async () => {
+  const item = itemToDelete.value
+  if (!item) return
+  showDeleteConfirm.value = false
+  try {
+    await ApiService.deleteInventoryItem(item.id)
+    inventory.value = inventory.value.filter(i => i.id !== item.id)
+    successMessage.value = 'Item deleted successfully'
+    setTimeout(() => { successMessage.value = '' }, 3000)
+    await loadTopProduct()
+  } catch (err) {
+    console.error('Error deleting item:', err)
+    errorMessage.value = err.response?.data?.message || 'Failed to delete item'
+    setTimeout(() => { errorMessage.value = '' }, 5000)
+  } finally {
+    itemToDelete.value = null
+  }
+}
+
+const closeModals = () => {
+  showAddItemModal.value = false
+  showEditItemModal.value = false
+  showItemDetailsModal.value = false
+  showStockModal.value = false
+  selectedItem.value = null
+  itemMovements.value = []
+  resetItemForm()
+  resetStockForm()
+}
+
+const closeImportModal = () => {
+  showImportModal.value = false
+  importStep.value = 'upload'
+  importFile.value = null
+  importPreviewData.value = { headers: [], records: [], total_count: 0, preview_count: 0 }
+  importResults.value = { success: false, message: '', data: null }
+  isDragOver.value = false
+}
+
+const handleFileSelect = (event) => {
+  const file = event.target.files[0]
+  if (file) importFile.value = file
+}
+
+const handleFileDrop = (event) => {
+  isDragOver.value = false
+  const file = event.dataTransfer.files[0]
+  if (file && (file.type === 'text/csv' || file.name.endsWith('.csv') || file.name.endsWith('.txt'))) {
+    importFile.value = file
+  } else {
+    errorMessage.value = 'Please upload a CSV file'
+    setTimeout(() => errorMessage.value = '', 3000)
+  }
+}
+
+const previewImport = async () => {
+  if (!importFile.value) return
+  isImporting.value = true
+  try {
+    const formData = new FormData()
+    formData.append('file', importFile.value)
+    formData.append('type', 'inventory')
+    const response = await ApiService.previewCsvImport(formData)
+    if (response.success) {
+      importPreviewData.value = response.data
+      importStep.value = 'preview'
+    } else {
+      errorMessage.value = response.message || 'Failed to preview CSV'
+      setTimeout(() => errorMessage.value = '', 5000)
+    }
+  } catch (err) {
+    console.error('Preview error:', err)
+    errorMessage.value = err.response?.data?.message || 'Failed to preview CSV file'
+    setTimeout(() => errorMessage.value = '', 5000)
+  } finally {
+    isImporting.value = false
+  }
+}
+
+const executeImport = async () => {
+  if (!importFile.value) return
+  isImporting.value = true
+  try {
+    const formData = new FormData()
+    formData.append('file', importFile.value)
+    const response = await ApiService.importInventory(formData)
+    importResults.value = { success: response.success, message: response.message, data: response.data }
+    importStep.value = 'results'
+    if (response.success) await loadInventory()
+  } catch (err) {
+    console.error('Import error:', err)
+    importResults.value = { success: false, message: err.response?.data?.message || 'Import failed', data: null }
+    importStep.value = 'results'
+  } finally {
+    isImporting.value = false
+  }
+}
+
+const finishImport = () => { closeImportModal() }
+
+const getStockStatus = (item) => {
+  if (item.qty_on_hand === 0) return 'Out of Stock'
+  if (item.qty_on_hand <= item.reorder_level) return 'Low Stock'
+  return 'In Stock'
+}
+
+const getStockStatusClass = (item) => {
+  if (item.qty_on_hand === 0) return 'danger'
+  if (item.qty_on_hand <= item.reorder_level) return 'warning'
+  return 'success'
+}
+
+const calculateNewStock = () => {
+  if (!stockForm.value.adjustment_type || !stockForm.value.quantity || !selectedItem.value) {
+    return selectedItem.value?.qty_on_hand || 0
+  }
+  const currentStock = selectedItem.value.qty_on_hand
+  const quantity = parseFloat(stockForm.value.quantity)
+  switch (stockForm.value.adjustment_type) {
+    case 'add': return currentStock + quantity
+    case 'deduct': return Math.max(0, currentStock - quantity)
+    case 'set': return quantity
+    default: return currentStock
+  }
+}
+
+const formatPrice = (price) => parseFloat(price || 0).toFixed(2)
+
+const formatCurrency = (value) => {
+  const num = parseFloat(value) || 0
+  return num.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+const formatDate = (dateString) => {
+  if (!dateString) return '—'
+  return new Date(dateString).toLocaleDateString('en-US', {
+    year: 'numeric', month: 'short', day: 'numeric',
+    hour: '2-digit', minute: '2-digit'
+  })
+}
+
+let searchTimeout = null
+const debouncedSearch = () => {
+  clearTimeout(searchTimeout)
+  searchTimeout = setTimeout(() => {}, 300)
+}
+
+onMounted(() => { loadInventory() })
+
 </script>
 
 <style scoped>
-.page {
-  width: 100%;
-  padding: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background: transparent;
+/* ─── Base ─── */
+.inventory-page {
+  padding: 28px 32px 48px;
+  background: #f4f6fa;
   min-height: 100vh;
-  color: #1f2937;
-  /* Override global grid layout */
-  display: block !important;
-  grid-template-columns: none !important;
-}/* Header */
+  font-family: 'DM Sans', -apple-system, sans-serif;
+}
+
+/* ─── Page Header ─── */
 .page-header {
-  background: #ffffff;
-  border-radius: 0;
-  padding: 2rem;
-  box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.1);
-  margin: 0 0 1rem 0;
-  border: none;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.page-header h1 {
-  margin: 0 0 2rem;
-  font-size: 2rem;
-  font-weight: 700;
-  color: #1f2937;
-}
-
-.split {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 2rem;
-  align-items: start;
-}
-
-.main-content {
-  background: #ffffff;
-  border-radius: 0;
-  padding: 2rem;
-  box-shadow: none;
-  border: none;
-  margin: 0;
-}
-
-.toolbar {
   display: flex;
+  align-items: flex-end;
   justify-content: space-between;
-  align-items: center;
-  gap: 2rem;
-  flex-wrap: wrap;
-  margin-bottom: 2rem;
+  margin-bottom: 24px;
 }
-
-.top-product-card {
-  background: linear-gradient(135deg, #ff6b5f 0%, #ff5a4d 100%);
-  color: #ffffff;
-  padding: 1.5rem;
-  border-radius: 12px;
-  max-width: 320px;
-  flex-shrink: 0;
-  box-shadow: 0 4px 12px rgba(255, 107, 95, 0.2);
-}
-
-.top-product-card .card-label {
-  font-size: 0.875rem;
-  opacity: 0.9;
-  margin-bottom: 0.25rem;
-}
-
-.top-product-card h2 {
-  margin: 0;
-  font-size: 1.25rem;
+.header-left { flex: 1; }
+.page-eyebrow {
+  font-size: 11px;
   font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #e8674a;
+  margin-bottom: 4px;
+}
+.page-title {
+  font-size: 28px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.5px;
+  margin: 0;
 }
 
-.search {
-  flex: 1;
-  min-width: 220px;
+/* ─── Title Row with Top Product Badge ─── */
+.title-row {
   display: flex;
   align-items: center;
-  border: 1px solid #d1d5db;
-  background: #ffffff;
-  border-radius: 8px;
-  padding: 10px 12px;
-  gap: 10px;
-}
-
-.search input {
-  border: 0;
-  outline: 0;
-  flex: 1;
-  font-size: 15px;
-  background: transparent;
-  color: #1f2937;
-}
-
-.search input::placeholder {
-  color: #9ca3af;
-}
-
-.search i {
-  color: #9ca3af;
-  font-size: 16px;
-}
-
-.chips {
-  display: flex;
-  gap: 0.5rem;
+  gap: 16px;
   flex-wrap: wrap;
-  margin-bottom: 2rem;
 }
-
-.chip {
-  background: #f3f4f6;
-  border: 1px solid #d1d5db;
-  padding: 0.5rem 0.75rem;
-  border-radius: 6px;
-  font-weight: 500;
-  color: #374151;
-  cursor: pointer;
-  transition: all 0.2s;
-  font-size: 0.875rem;
-}
-
-.chip:hover {
-  border-color: #ff6b5f;
-  background: #f9fafb;
-}
-
-.chip.active {
-  background: #ff6b5f;
-  color: white;
-  border-color: #ff6b5f;
-  box-shadow: 0 2px 4px rgba(255, 107, 95, 0.2);
-}
-
-.section h2 {
-  margin: 0 0 1.5rem;
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: #1f2937;
-}
-
-/* Buttons */
-.btn {
+.top-product-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.5rem;
-  border: none;
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-  text-decoration: none;
-  font-size: 0.875rem;
-}
-
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.btn.primary {
-  background: #ff6b5f;
-  color: white;
-}
-
-.btn.primary:hover:not(:disabled) {
-  background: #ff5a4d;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(255, 107, 95, 0.3);
-}
-
-.btn.secondary {
-  background: #f3f4f6;
-  color: #374151;
-}
-
-.btn.secondary:hover:not(:disabled) {
-  background: #e5e7eb;
-}
-
-.btn.danger {
-  background: #ef4444;
-  color: white;
-}
-
-.btn.danger:hover:not(:disabled) {
-  background: #dc2626;
-}
-
-.btn.small {
-  padding: 0.5rem 1rem;
-  font-size: 0.75rem;
-}
-
-/* Table */
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-bottom: 1rem;
-  table-layout: auto;
-}
-
-.table th {
-  text-align: left;
-  padding: 1rem;
-  font-weight: 600;
-  color: #374151;
-  border-bottom: 2px solid #e5e7eb;
-  background: #f9fafb;
-}
-
-.table td {
-  padding: 1rem;
-  border-bottom: 1px solid #e5e7eb;
-  vertical-align: middle;
-}
-
-.table tbody tr:hover {
-  background: #f9fafb;
-}
-
-.item-info strong {
-  display: block;
-  color: #1f2937;
-  margin-bottom: 0.125rem;
-  font-weight: 600;
-}
-
-.item-sku {
-  font-size: 0.8125rem;
-  color: #6b7280;
-}
-
-.stock-info {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.stock-quantity {
-  font-weight: 600;
-  color: #1f2937;
-}
-
-.stock-unit {
-  font-size: 0.8125rem;
-  color: #6b7280;
-}
-
-/* Badges */
-.badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.375rem 0.75rem;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  text-transform: capitalize;
-}
-
-.badge.active {
-  background: #d1fae5;
-  color: #065f46;
-}
-
-.badge.low {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.badge.out-stock {
-  background: #fee2e2;
-  color: #991b1b;
-}
-
-.actions {
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-}
-
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  background-color: white;
-}
-
-.add-item-btn {
-  width: 100%;
-  justify-content: center;
-  background: #f3f4f6 !important;
-  color: #374151 !important;
-  border: 1px solid #e5e7eb;
-}
-
-.add-item-btn:hover {
-  background: #e5e7eb !important;
-  border-color: #ff6b5f;
-}
-
-/* Upgrade hint badge for locked features */
-.upgrade-hint-badge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
   gap: 8px;
-  width: 100%;
-  padding: 10px 16px;
-  background: #f9fafb;
-  color: #9ca3af;
-  border: 1px dashed #d1d5db;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: not-allowed;
+  padding: 6px 16px 6px 12px;
+  background: linear-gradient(135deg, #fff7ed 0%, #ffedd5 100%);
+  border: 1.5px solid #fed7aa;
+  border-radius: 100px;
+  color: #c2410c;
+  animation: badgePulse 2s ease-in-out infinite;
+}
+@keyframes badgePulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(232,103,74,0.15); }
+  50% { box-shadow: 0 0 0 6px rgba(232,103,74,0); }
+}
+.top-product-badge svg {
+  color: #ea580c;
+  flex-shrink: 0;
+}
+.top-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #ea580c;
+}
+.top-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #9a3412;
+  max-width: 200px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.upgrade-hint-badge .badge-text {
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.action-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  background: #fff;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #374151;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-decoration: none;
+  white-space: nowrap;
+  font-family: inherit;
+}
+.action-btn:hover { border-color: #9ca3af; background: #f9fafb; }
+.action-btn.accent { background: #0f172a; border-color: #0f172a; color: #fff; }
+.action-btn.accent:hover { background: #1e293b; }
+
+.upgrade-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  background: #f9fafb;
+  border: 1.5px dashed #d1d5db;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #9ca3af;
+  cursor: not-allowed;
+  white-space: nowrap;
+}
+.plan-badge {
   background: #dbeafe;
   color: #1e40af;
   padding: 2px 8px;
   border-radius: 10px;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 10px;
+  font-weight: 700;
   text-transform: uppercase;
 }
 
-.stats-card {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  padding: 1.5rem;
-  box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.1);
-}
-
-.stats-card h3 {
-  margin: 0 0 1rem;
-  font-size: 1.125rem;
-  font-weight: 600;
-  color: #1f2937;
-}
-
-.stat-item {
+/* ─── Loading ─── */
+.loading-state {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid #f3f4f6;
-}
-
-.stat-item:last-child {
-  border-bottom: none;
-}
-
-.stat-label {
+  justify-content: center;
+  gap: 12px;
+  height: 300px;
   color: #6b7280;
-  font-size: 0.875rem;
+  font-size: 15px;
 }
-
-.stat-value {
-  font-weight: 600;
-  color: #1f2937;
+.loading-spinner {
+  width: 22px;
+  height: 22px;
+  border: 2.5px solid #e5e7eb;
+  border-top-color: #1e3a8a;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
 }
+@keyframes spin { to { transform: rotate(360deg); } }
 
-.stat-value.low-stock {
-  color: #f59e0b;
+/* ─── KPI Strip ─── */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 14px;
 }
-
-.stat-value.out-stock {
-  color: #ef4444;
+.kpi-card {
+  background: #fff;
+  border: 1px solid #e9edf4;
+  border-radius: 14px;
+  padding: 18px;
+  transition: box-shadow 0.2s, transform 0.2s;
 }
-
-.alert-card {
-  background: #fef3c7;
-  border: 1px solid #fcd34d;
-  border-radius: 12px;
-  padding: 1.5rem;
+.kpi-card:hover {
+  box-shadow: 0 6px 24px rgba(15,23,42,0.08);
+  transform: translateY(-2px);
 }
-
-.alert-card h3 {
-  margin: 0 0 1rem;
-  font-size: 1rem;
-  font-weight: 600;
-  color: #92400e;
+.kpi-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.kpi-icon-wrap {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: center;
+}
+.kpi-trend {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 20px;
+}
+.kpi-trend.trend-up { background: #dcfce7; color: #166534; }
+.kpi-trend.trend-down { background: #fee2e2; color: #991b1b; }
+.kpi-trend.trend-neutral { background: #f1f5f9; color: #64748b; }
+.kpi-value {
+  font-size: 28px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.8px;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+.kpi-label {
+  font-size: 12.5px;
+  color: #6b7280;
+  font-weight: 500;
 }
 
-.alert-list {
+/* ─── Quick Stats / Top Product ─── */
+.quick-stats {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  background: #fff;
+  border: 1px solid #e9edf4;
+  border-radius: 14px;
+  padding: 14px 24px;
+  margin-bottom: 14px;
+}
+.quick-stat { display: flex; align-items: center; gap: 8px; }
+.quick-label { font-size: 12.5px; color: #9ca3af; font-weight: 500; }
+.quick-value { font-size: 13.5px; font-weight: 700; color: #0f172a; }
+.quick-divider { width: 1px; height: 20px; background: #e9edf4; }
+
+/* ─── Alert Banner ─── */
+.alert-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-left: 3px solid #f59e0b;
+  border-radius: 10px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  font-size: 13.5px;
+  color: #92400e;
+  flex-wrap: wrap;
+}
+.alert-banner-icon { color: #f59e0b; flex-shrink: 0; }
+.alert-banner strong { font-weight: 700; }
+.alert-action {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: #92400e;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+  font-family: inherit;
+}
+.alert-action:hover { color: #78350f; }
+
+/* ─── Content Card ─── */
+.content-card {
+  background: #fff;
+  border: 1px solid #e9edf4;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.card-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px;
+  gap: 16px;
+  border-bottom: 1px solid #f1f5f9;
+  flex-wrap: wrap;
+}
+
+/* ─── Chips ─── */
+.chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  background: #f8fafc;
+  border: 1px solid #e9edf4;
+  border-radius: 20px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: inherit;
+}
+.chip:hover { border-color: #cbd5e1; color: #374151; }
+.chip.active {
+  background: #0f172a;
+  color: #fff;
+  border-color: #0f172a;
+}
+.chip-count {
+  background: rgba(100,116,139,0.15);
+  padding: 1px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.chip.active .chip-count { background: rgba(255,255,255,0.2); }
+.chip-count.warn { background: #fef3c7; color: #92400e; }
+.chip-count.danger { background: #fee2e2; color: #991b1b; }
+.chip.active .chip-count.warn,
+.chip.active .chip-count.danger { background: rgba(255,255,255,0.2); color: #fff; }
+
+/* ─── Search ─── */
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: #f8fafc;
+  border: 1px solid #e9edf4;
+  border-radius: 10px;
+  min-width: 220px;
+}
+.search-box input {
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 13.5px;
+  color: #0f172a;
+  width: 100%;
+  font-family: inherit;
+}
+.search-box input::placeholder { color: #9ca3af; }
+
+/* ─── Table ─── */
+.table-wrap { overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; }
+.data-table thead th {
+  background: #f8fafc;
+  padding: 11px 16px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #374151;
+  text-align: left;
+  border-bottom: 1px solid #e9edf4;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.data-table tbody td {
+  padding: 12px 16px;
+  font-size: 13.5px;
+  color: #374151;
+  border-bottom: 1px solid #f4f6fa;
+  transition: background 0.1s;
+}
+.data-table tbody tr:last-child td { border-bottom: none; }
+.data-table tbody tr:hover td { background: #f8fafc; }
+.name-cell { font-weight: 600; color: #0f172a; }
+.meta-sub { font-size: 12px; color: #9ca3af; margin-top: 2px; font-weight: 400; }
+.meta-cell { color: #6b7280; }
+.amount-cell { font-weight: 700; color: #0f172a; }
+.stock-value { font-weight: 700; color: #0f172a; }
+.stock-value.zero { color: #dc2626; }
+.unit-text { font-size: 12px; color: #9ca3af; margin-left: 3px; }
+
+/* ─── Status Badges ─── */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.badge-success { background: #dcfce7; color: #166534; }
+.badge-warning { background: #fef3c7; color: #92400e; }
+.badge-danger { background: #fee2e2; color: #991b1b; }
+
+/* ─── Row Actions ─── */
+.row-actions {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+}
+.actions-th {
+  text-align: center;
+}
+.row-btn {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #6b7280;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.row-btn:hover {
+  background: #f1f5f9;
+  border-color: #e9edf4;
+  color: #0f172a;
+}
+.row-btn.danger:hover {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #dc2626;
+}
+
+/* ─── Empty State ─── */
+.empty-state {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-}
-
-.alert-item {
-  display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding: 0.5rem 0;
-  border-bottom: 1px dashed rgba(146, 64, 14, 0.3);
-}
-
-.alert-item:last-child {
-  border-bottom: none;
-}
-
-.item-name {
-  font-weight: 600;
-  color: #92400e;
-}
-
-.stock-level {
-  font-size: 0.8125rem;
-  color: #92400e;
-  opacity: 0.8;
-}
-
-.view-all-btn {
-  background: transparent;
-  border: 1px dashed #92400e;
-  color: #92400e;
-  padding: 0.5rem 0.75rem;
-  border-radius: 8px;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  cursor: pointer;
-  margin-top: 0.5rem;
-  width: 100%;
-}
-
-/* Loading, Error, Empty States */
-.loading-state, .error-state, .empty-state {
+  justify-content: center;
+  gap: 10px;
+  padding: 48px 24px;
   text-align: center;
-  padding: 4rem 2rem;
-  color: #6b7280;
 }
-
-.loading-state .spinner {
-  width: 3rem;
-  height: 3rem;
-  margin: 0 auto 1rem;
-  border: 3px solid #f3f4f6;
-  border-top: 3px solid #ff6b5f;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-}
-
-.error-state i {
-  font-size: 3rem;
-  color: #ef4444;
-  margin-bottom: 1rem;
-}
-
-.empty-state i {
-  font-size: 4rem;
-  color: #d1d5db;
-  margin-bottom: 1rem;
-}
-
+.empty-state.small { padding: 24px 16px; }
 .empty-state h3 {
-  margin: 0 0 0.5rem;
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: #374151;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
 }
-
 .empty-state p {
-  margin: 0 0 2rem;
-  color: #6b7280;
+  font-size: 13.5px;
+  color: #9ca3af;
+  margin: 0;
 }
 
-/* Animations */
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.spinner {
-  width: 1rem;
-  height: 1rem;
-  border: 2px solid transparent;
-  border-top: 2px solid currentColor;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-}
-
-/* Modals */
+/* ─── Modals ─── */
 .modal-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
+  inset: 0;
+  background: rgba(15,23,42,0.4);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
   padding: 1rem;
 }
-
-.modal {
-  background: #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+.gs-modal {
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 20px 40px rgba(15,23,42,0.15);
   max-width: 600px;
   width: 100%;
   max-height: 90vh;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  color: #1f2937;
-  border: 1px solid #e5e7eb;
 }
-
-.modal.large {
-  max-width: 900px;
-}
-
+.gs-modal.wide { max-width: 900px; }
+.gs-modal.import-modal { max-width: 700px; }
 .modal-header {
-  padding: 1.5rem 2rem;
-  border-bottom: 1px solid #e5e7eb;
+  padding: 20px 24px;
+  border-bottom: 1px solid #f1f5f9;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
 }
-
 .modal-header h2 {
   margin: 0;
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: #1f2937;
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
 }
-
-.btn-close {
-  width: 2.5rem;
-  height: 2.5rem;
-  border: none;
-  border-radius: 6px;
-  background: #f3f4f6;
-  color: #6b7280;
-  cursor: pointer;
-  transition: all 0.2s;
+.modal-close {
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.25rem;
+  border: none;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #6b7280;
+  cursor: pointer;
+  transition: all 0.15s;
 }
-
-.btn-close:hover {
-  background: #e5e7eb;
-  color: #374151;
-}
-
+.modal-close:hover { background: #f1f5f9; color: #0f172a; }
 .modal-body {
-  padding: 2rem;
+  padding: 24px;
   overflow-y: auto;
   flex: 1;
 }
-
 .modal-footer {
-  padding: 1.5rem 2rem;
-  border-top: 1px solid #e5e7eb;
+  padding: 16px 24px;
+  border-top: 1px solid #f1f5f9;
   display: flex;
-  gap: 1rem;
+  gap: 10px;
   justify-content: flex-end;
   flex-shrink: 0;
 }
 
+/* ─── Form ─── */
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1.5rem;
+  gap: 16px;
 }
-
-.field {
-  margin-bottom: 1.5rem;
-}
-
-.field.full-width {
-  grid-column: 1 / -1;
-}
-
+.field { display: flex; flex-direction: column; gap: 6px; }
 .field label {
-  display: block;
-  margin-bottom: 0.5rem;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 600;
   color: #374151;
-  font-size: 0.875rem;
 }
-
 .field input,
 .field textarea,
 .field select {
   width: 100%;
-  border: 1px solid #d1d5db;
-  background: #ffffff;
-  padding: 0.75rem;
-  border-radius: 8px;
-  font-size: 1rem;
-  color: #1f2937;
-  transition: all 0.2s;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: #0f172a;
+  transition: all 0.15s;
+  font-family: inherit;
 }
-
 .field input:focus,
 .field textarea:focus,
 .field select:focus {
   outline: none;
-  border-color: #ff6b5f;
-  box-shadow: 0 0 0 3px rgba(255, 107, 95, 0.1);
+  border-color: #1e3a8a;
+  box-shadow: 0 0 0 3px rgba(30,58,138,0.08);
 }
-
 .field input::placeholder,
-.field textarea::placeholder {
-  color: #9ca3af;
-}
+.field textarea::placeholder { color: #9ca3af; }
+.field-error { color: #dc2626; font-size: 12.5px; }
+.field-help { color: #9ca3af; font-size: 12px; }
 
-.field-help {
-  font-size: 0.8125rem;
-  color: #6b7280;
-  margin-top: 0.25rem;
-}
-
-.error-message {
-  color: #ef4444;
-  font-size: 0.875rem;
-  margin-top: 0.25rem;
-}
-
-.current-stock {
-  margin-bottom: 1.5rem;
-  padding: 1rem;
-  background: #f9fafb;
-  border-radius: 8px;
-  border: 1px solid #f3f4f6;
-}
-
-.current-stock label {
-  font-size: 0.8125rem;
-  color: #6b7280;
+/* ─── Modal Buttons ─── */
+.modal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 10px;
+  font-size: 13.5px;
   font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-decoration: none;
+  font-family: inherit;
+}
+.modal-btn.secondary {
+  background: #fff;
+  color: #374151;
+}
+.modal-btn.secondary:hover { background: #f8fafc; border-color: #9ca3af; }
+.modal-btn.primary {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #fff;
+}
+.modal-btn.primary:hover { background: #1e293b; }
+.modal-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  display: inline-block;
+}
+
+/* ─── Stock Adjustment ─── */
+.stock-current {
+  padding: 14px 16px;
+  background: #f8fafc;
+  border-radius: 10px;
+  border: 1px solid #e9edf4;
+  margin-bottom: 16px;
+}
+.stock-current label {
+  font-size: 11px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 0.25rem;
+  letter-spacing: 0.08em;
+  color: #6b7280;
+  margin-bottom: 4px;
   display: block;
 }
-
-.stock-display {
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: #1f2937;
+.stock-current-value {
+  font-size: 18px;
+  font-weight: 800;
+  color: #0f172a;
 }
-
-.preview-adjustment {
-  margin-top: 1.5rem;
-  padding: 1rem;
-  background: #dbeafe;
-  border-radius: 8px;
+.stock-preview {
+  padding: 14px 16px;
+  background: #eff6ff;
   border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  margin-top: 16px;
 }
-
 .preview-label {
-  font-size: 0.8125rem;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   color: #1e40af;
-  font-weight: 600;
-  margin-bottom: 0.5rem;
+  margin-bottom: 8px;
 }
-
-.preview-calculation {
+.preview-calc {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  font-size: 1rem;
-  font-weight: 600;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 700;
 }
-
-.old-stock {
-  color: #6b7280;
-}
-
-.new-stock {
-  color: #1f2937;
-}
-
-.units {
-  color: #6b7280;
-  font-size: 0.875rem;
-}
-
-.item-details {
+.preview-calc .old { color: #6b7280; }
+.preview-calc .new { color: #0f172a; }
+.preview-calc .new.negative { color: #dc2626; }
+.preview-calc .unit-label { color: #6b7280; font-size: 13px; font-weight: 500; }
+.stock-warning {
   display: flex;
-  flex-direction: column;
-  gap: 2rem;
-}
-
-.detail-section h3 {
-  margin: 0 0 1rem;
-  font-size: 1.25rem;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  color: #dc2626;
+  font-size: 12.5px;
   font-weight: 600;
-  color: #1f2937;
 }
 
+/* ─── Detail Sections ─── */
+.detail-sections { display: flex; flex-direction: column; gap: 24px; }
+.detail-section h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+}
 .detail-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 16px;
 }
-
-.detail-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
+.detail-item { display: flex; flex-direction: column; gap: 4px; }
 .detail-item label {
-  font-weight: 500;
-  color: #6b7280;
-  font-size: 0.875rem;
+  font-size: 11px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
+  color: #6b7280;
 }
+.detail-item span { font-size: 14px; font-weight: 500; color: #0f172a; }
 
-.detail-item span {
-  font-weight: 500;
-  color: #1f2937;
-}
-
-.activity-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.activity-item {
+/* ─── Activity List ─── */
+.activity-list { display: flex; flex-direction: column; gap: 8px; }
+.activity-row {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  padding: 0.75rem;
-  background: #f9fafb;
-  border-radius: 8px;
+  padding: 10px 14px;
+  background: #f8fafc;
+  border-radius: 10px;
 }
-
-.activity-content {
-  flex: 1;
-}
-
-.activity-content strong {
-  display: block;
-  color: #1f2937;
-  margin-bottom: 0.125rem;
-}
-
-.activity-meta {
-  font-size: 0.8125rem;
-  color: #6b7280;
-  margin-bottom: 0.125rem;
-}
-
-.activity-reason {
-  font-size: 0.8125rem;
-  color: #6b7280;
-  font-style: italic;
-}
-
-.activity-impact {
+.activity-info strong { display: block; font-size: 13.5px; color: #0f172a; }
+.activity-meta { font-size: 12px; color: #6b7280; margin-top: 2px; }
+.activity-reason { font-size: 12px; color: #6b7280; font-style: italic; margin-top: 2px; }
+.activity-badge {
   font-weight: 700;
-  font-size: 0.875rem;
-  padding: 0.25rem 0.5rem;
-  border-radius: 4px;
+  font-size: 13px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  flex-shrink: 0;
 }
+.activity-badge.positive { background: #dcfce7; color: #166534; }
+.activity-badge.negative { background: #fef3c7; color: #92400e; }
 
-.activity-impact.positive {
-  background: #d1fae5;
-  color: #065f46;
-}
-
-.activity-impact.negative {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.empty-message {
-  text-align: center;
-  color: #6b7280;
-  font-style: italic;
-  padding: 2rem;
-}
-
-/* Alerts */
-.alert {
-  position: fixed;
-  top: 2rem;
-  right: 2rem;
-  padding: 1rem 1.5rem;
-  border-radius: 8px;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-  z-index: 1001;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  max-width: 400px;
-  font-weight: 500;
-}
-
-.alert.success {
-  background: #d1fae5;
-  color: #065f46;
-  border: 1px solid #a7f3d0;
-}
-
-.alert.error {
-  background: #fee2e2;
-  color: #991b1b;
-  border: 1px solid #fca5a5;
-}
-
-.alert i {
-  font-size: 1.25rem;
-}
-
-/* Responsive */
-@media (max-width: 768px) {
-  .page-header {
-    padding: 1.5rem;
-  }
-  
-  .main-content {
-    padding: 1.5rem;
-  }
-  
-  .toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  
-  .top-product-card {
-    max-width: none;
-  }
-  
-  .search {
-    min-width: auto;
-  }
-  
-  .split {
-    grid-template-columns: 1fr;
-    gap: 1.5rem;
-  }
-  
-  .sidebar {
-    order: -1;
-  }
-  
-  .modal {
-    margin: 1rem;
-    max-width: calc(100vw - 2rem);
-  }
-  
-  .modal-footer {
-    flex-wrap: wrap;
-  }
-  
-  .detail-grid {
-    grid-template-columns: 1fr;
-  }
-  
-  .form-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 480px) {
-  .chips {
-    overflow-x: auto;
-    flex-wrap: nowrap;
-    padding-bottom: 0.5rem;
-  }
-  
-  .chip {
-    flex-shrink: 0;
-  }
-  
-  .actions {
-    flex-wrap: wrap;
-  }
-  
-  .table {
-    font-size: 0.875rem;
-  }
-  
-  .table th,
-  .table td {
-    padding: 0.75rem 0.5rem;
-  }
-}
-
-/* Import Modal Styles */
-.import-modal {
-  max-width: 700px;
-  width: 90vw;
-}
-
-.import-step {
-  min-height: 300px;
-}
-
-.import-instructions {
-  text-align: center;
-  margin-bottom: 2rem;
-}
-
-.import-instructions h3 {
-  margin: 0 0 0.5rem;
-  color: #1f2937;
-}
-
-.import-instructions p {
-  color: #6b7280;
-  margin-bottom: 1rem;
-}
-
-.download-template-btn {
-  margin-top: 0.5rem;
-}
-
+/* ─── Import Modal ─── */
+.import-step { min-height: 280px; }
+.import-instructions { text-align: center; margin-bottom: 24px; }
+.import-instructions h3 { margin: 0 0 6px; font-size: 16px; font-weight: 700; color: #0f172a; }
+.import-instructions p { color: #6b7280; font-size: 13.5px; margin-bottom: 12px; }
 .file-drop-zone {
   border: 2px dashed #d1d5db;
-  border-radius: 12px;
-  padding: 3rem 2rem;
+  border-radius: 14px;
+  padding: 40px 24px;
   text-align: center;
   transition: all 0.2s;
-  background: #fafafa;
+  background: #fafbfd;
 }
-
-.file-drop-zone.drag-over {
-  border-color: #ff6b5f;
-  background: #fff5f4;
-}
-
-.file-drop-zone i {
-  font-size: 3rem;
-  color: #9ca3af;
-  margin-bottom: 1rem;
-  display: block;
-}
-
-.file-drop-zone p {
-  color: #6b7280;
-  margin: 0.5rem 0;
-}
-
-.file-input-label {
-  cursor: pointer;
-}
-
-.file-input-label input {
-  display: none;
-}
-
+.file-drop-zone.drag-over { border-color: #1e3a8a; background: #eff6ff; }
+.file-drop-zone p { color: #6b7280; margin: 8px 0; font-size: 13.5px; }
+.file-input-label { cursor: pointer; }
+.file-input-label input { display: none; }
 .selected-file {
-  margin-top: 1rem;
-  padding: 0.75rem 1rem;
-  background: #e7f5e8;
+  margin-top: 12px;
+  padding: 8px 14px;
+  background: #dcfce7;
   border-radius: 8px;
   color: #166534;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
+  font-weight: 600;
+  font-size: 13px;
+  display: inline-block;
 }
-
 .import-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 1rem;
-  margin-top: 2rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid #e5e7eb;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #f1f5f9;
 }
-
-.import-preview-header {
-  margin-bottom: 1.5rem;
-}
-
-.import-preview-header h3 {
-  margin: 0 0 0.25rem;
-  color: #1f2937;
-}
-
-.import-preview-header p {
-  margin: 0;
-  color: #6b7280;
-  font-size: 0.875rem;
-}
-
+.import-preview-header { margin-bottom: 16px; }
+.import-preview-header h3 { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: #0f172a; }
+.import-preview-header p { margin: 0; color: #6b7280; font-size: 13px; }
 .preview-table-wrapper {
   overflow-x: auto;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
+  border: 1px solid #e9edf4;
+  border-radius: 10px;
   max-height: 300px;
   overflow-y: auto;
 }
-
-.preview-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.875rem;
-}
-
+.preview-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .preview-table th {
-  background: #f9fafb;
-  padding: 0.75rem;
+  background: #f8fafc;
+  padding: 10px 12px;
   text-align: left;
-  font-weight: 600;
+  font-weight: 700;
   color: #374151;
-  border-bottom: 1px solid #e5e7eb;
+  border-bottom: 1px solid #e9edf4;
   position: sticky;
   top: 0;
   white-space: nowrap;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
-
 .preview-table td {
-  padding: 0.75rem;
-  border-bottom: 1px solid #f3f4f6;
-  color: #1f2937;
+  padding: 10px 12px;
+  border-bottom: 1px solid #f4f6fa;
+  color: #374151;
   max-width: 200px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.preview-table tr:last-child td {
-  border-bottom: none;
-}
-
-.import-results {
-  text-align: center;
-  padding: 2rem;
-}
-
+.preview-table tr:last-child td { border-bottom: none; }
+.import-results { text-align: center; padding: 24px; }
 .result-icon {
-  width: 80px;
-  height: 80px;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0 auto 1.5rem;
+  margin: 0 auto 16px;
 }
-
-.result-icon i {
-  font-size: 2.5rem;
-}
-
-.result-icon.success {
-  background: #d1fae5;
-  color: #059669;
-}
-
-.result-icon.error {
-  background: #fee2e2;
-  color: #dc2626;
-}
-
-.import-results h3 {
-  margin: 0 0 0.5rem;
-  color: #1f2937;
-}
-
-.import-results > p {
-  color: #6b7280;
-  margin-bottom: 1.5rem;
-}
-
-.result-stats {
-  display: flex;
-  justify-content: center;
-  gap: 3rem;
-  margin-bottom: 1.5rem;
-}
-
-.result-stats .stat {
-  text-align: center;
-}
-
-.result-stats .stat-number {
-  display: block;
-  font-size: 2rem;
-  font-weight: 700;
-}
-
-.result-stats .stat-number.success {
-  color: #059669;
-}
-
-.result-stats .stat-number.warning {
-  color: #d97706;
-}
-
-.result-stats .stat-label {
-  color: #6b7280;
-  font-size: 0.875rem;
-}
-
+.result-icon.success { background: #dcfce7; color: #059669; }
+.result-icon.error { background: #fee2e2; color: #dc2626; }
+.import-results h3 { margin: 0 0 6px; font-size: 18px; font-weight: 700; color: #0f172a; }
+.import-results > p { color: #6b7280; font-size: 13.5px; margin-bottom: 16px; }
+.result-stats { display: flex; justify-content: center; gap: 40px; margin-bottom: 16px; }
+.result-stat { text-align: center; }
+.result-num { display: block; font-size: 28px; font-weight: 800; }
+.result-num.success { color: #059669; }
+.result-num.warning { color: #d97706; }
+.result-label { color: #6b7280; font-size: 13px; }
 .import-errors {
   text-align: left;
   background: #fef2f2;
   border: 1px solid #fecaca;
-  border-radius: 8px;
-  padding: 1rem;
+  border-radius: 10px;
+  padding: 14px;
   max-height: 150px;
   overflow-y: auto;
 }
+.import-errors h4 { margin: 0 0 6px; color: #991b1b; font-size: 13px; }
+.import-errors ul { margin: 0; padding-left: 18px; }
+.import-errors li { color: #b91c1c; font-size: 12.5px; margin-bottom: 3px; }
 
-.import-errors h4 {
-  margin: 0 0 0.5rem;
-  color: #991b1b;
-  font-size: 0.875rem;
+/* ─── Delete Confirmation Modal ─── */
+.confirm-modal {
+  max-width: 400px;
+  text-align: center;
+  padding: 32px 28px 24px;
+  display: block;
+  margin: 0 auto;
 }
-
-.import-errors ul {
-  margin: 0;
-  padding-left: 1.25rem;
-}
-
-.import-errors li {
-  color: #b91c1c;
-  font-size: 0.8125rem;
-  margin-bottom: 0.25rem;
-}
-
-.spinner-small {
-  width: 14px;
-  height: 14px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: white;
+.confirm-icon {
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-  display: inline-block;
-  margin-right: 0.5rem;
+  background: #fee2e2;
+  color: #dc2626;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto 16px;
+}
+.confirm-modal h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.confirm-modal p {
+  margin: 0 0 24px;
+  font-size: 14px;
+  color: #6b7280;
+  line-height: 1.5;
+}
+.confirm-modal strong {
+  color: #0f172a;
+}
+.confirm-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.modal-btn.danger {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #fff;
+}
+.modal-btn.danger:hover {
+  background: #b91c1c;
+  border-color: #b91c1c;
 }
 
-@keyframes spin {
-  to { transform: rotate(360deg); }
+/* ─── Fade Transition ─── */
+.fade-enter-active { transition: opacity 0.2s ease; }
+.fade-leave-active { transition: opacity 0.15s ease; }
+.fade-enter-from,
+.fade-leave-to { opacity: 0; }
+
+/* ─── Toasts ─── */
+.toast {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(15,23,42,0.12);
+  z-index: 1001;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  max-width: 400px;
+}
+.toast.success { background: #dcfce7; color: #166534; border: 1px solid #a7f3d0; }
+.toast.error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+.toast-enter-active { transition: all 0.3s ease; }
+.toast-leave-active { transition: all 0.2s ease; }
+.toast-enter-from { opacity: 0; transform: translateY(-12px) scale(0.95); }
+.toast-leave-to { opacity: 0; transform: translateY(-8px); }
+
+/* ─── Responsive ─── */
+@media (max-width: 1100px) {
+  .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 768px) {
+  .inventory-page { padding: 20px 16px 40px; }
+  .page-header { flex-direction: column; align-items: flex-start; gap: 14px; }
+  .header-right { flex-wrap: wrap; }
+  .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+  .quick-stats { flex-wrap: wrap; gap: 14px; }
+  .quick-divider { display: none; }
+  .card-toolbar { flex-direction: column; align-items: stretch; }
+  .search-box { min-width: auto; }
+  .chips { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; }
+  .chip { flex-shrink: 0; }
+  .form-grid { grid-template-columns: 1fr; }
+  .modal { max-width: calc(100vw - 2rem); }
+  .detail-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .kpi-strip { grid-template-columns: 1fr; }
+  .row-actions { gap: 2px; }
+  .row-btn { width: 28px; height: 28px; }
+  .data-table thead th,
+  .data-table tbody td { padding: 10px 10px; font-size: 12.5px; }
 }
 </style>

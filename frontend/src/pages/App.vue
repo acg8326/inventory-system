@@ -157,7 +157,7 @@
   </div>
 </template>
 
-<script>
+<script setup>
 import { computed, onMounted, ref } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
@@ -168,86 +168,61 @@ import ExpiredTrialOverlay from '../components/common/ExpiredTrialOverlay.vue'
 import NotificationBell from '../components/common/NotificationBell.vue'
 import { getInitials, getAvatarColor } from '../utils/formatters.js'
 import { useTheme } from '../composables/useTheme.js'
+const router = useRouter()
+const route = useRoute()
+const authStore = useAuthStore()
+const orgStore = useOrganizationStore()
 
-export default {
-  name: 'App',
-  components: {
-    LoadingSpinner,
-    TrialBanner,
-    ExpiredTrialOverlay,
-    NotificationBell
-  },
-  setup() {
-    const router = useRouter()
-    const route = useRoute()
-    const authStore = useAuthStore()
-    const orgStore = useOrganizationStore()
-    
-    const isInitializing = ref(true)
-    const globalError = ref('')
-    const { isDark, initTheme, toggleTheme } = useTheme()
-    
-    // Auth pages that should have no navbar and full-screen layout
-    const AUTH_ROUTES = ['/login', '/register', '/forgot-password', '/reset-password']
-    
-    const isAuthPage = computed(() => 
-      AUTH_ROUTES.some(path => route.path.startsWith(path))
-    )
+const isInitializing = ref(true)
+const globalError = ref('')
+const { isDark, initTheme, toggleTheme } = useTheme()
 
-    // Computed properties
-    const userInitials = computed(() => getInitials(authStore.userName))
-    const avatarColor = computed(() => getAvatarColor(authStore.userName))
-    
-    // Methods
-    async function initializeApp() {
-      try {
-        authStore.initializeAuth()
-        if (authStore.isAuthenticated) {
-          await orgStore.initializeOrganization()
-        }
-      } catch (error) {
-        console.error('App initialization error:', error)
-        globalError.value = 'Failed to initialize application'
-      } finally {
-        isInitializing.value = false
-      }
+// Auth pages that should have no navbar and full-screen layout
+const AUTH_ROUTES = ['/login', '/register', '/forgot-password', '/reset-password']
+
+const isAuthPage = computed(() => 
+  AUTH_ROUTES.some(path => route.path.startsWith(path))
+)
+
+// Computed properties
+const userInitials = computed(() => getInitials(authStore.userName))
+const avatarColor = computed(() => getAvatarColor(authStore.userName))
+
+// Methods
+async function initializeApp() {
+  try {
+    authStore.initializeAuth()
+    if (authStore.isAuthenticated) {
+      await orgStore.initializeOrganization()
     }
-    
-    async function handleLogout() {
-      try {
-        await authStore.logout()
-        await new Promise(resolve => setTimeout(resolve, 100))
-        router.push('/login')
-      } catch (error) {
-        console.error('Logout error:', error)
-        globalError.value = 'Failed to logout properly'
-      }
-    }
-    
-    function clearGlobalError() {
-      globalError.value = ''
-    }
-    
-    onMounted(() => {
-      initTheme()
-      initializeApp()
-    })
-    
-    return {
-      authStore,
-      orgStore,
-      isInitializing,
-      globalError,
-      userInitials,
-      avatarColor,
-      isAuthPage,
-      handleLogout,
-      clearGlobalError,
-      isDark,
-      toggleTheme
-    }
+  } catch (error) {
+    console.error('App initialization error:', error)
+    globalError.value = 'Failed to initialize application'
+  } finally {
+    isInitializing.value = false
   }
 }
+
+async function handleLogout() {
+  try {
+    await authStore.logout()
+    await new Promise(resolve => setTimeout(resolve, 100))
+    router.push('/login')
+  } catch (error) {
+    console.error('Logout error:', error)
+    globalError.value = 'Failed to logout properly'
+  }
+}
+
+function clearGlobalError() {
+  globalError.value = ''
+}
+
+onMounted(() => {
+  initTheme()
+  initializeApp()
+})
+
 </script>
 
 <style scoped>

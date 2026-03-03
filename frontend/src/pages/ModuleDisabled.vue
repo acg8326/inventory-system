@@ -30,32 +30,23 @@
   </div>
 </template>
 
-<script>
+<script setup>
 import { computed } from 'vue'
 import { useRoute } from 'vue-router'
+const route = useRoute()
 
-export default {
-  name: 'ModuleDisabled',
-  setup() {
-    const route = useRoute()
-    
-    const moduleMap = {
-      'invoices_enabled': 'Invoices',
-      'customer_reports_enabled': 'Clients',
-      'invoice_customization_enabled': 'Invoice Customization',
-      'enhanced_reports_enabled': 'Enhanced Reports'
-    }
-    
-    const moduleName = computed(() => {
-      const moduleKey = route.query.module || sessionStorage.getItem('disabledModule')
-      return moduleMap[moduleKey] || 'This'
-    })
-    
-    return {
-      moduleName
-    }
-  }
+const moduleMap = {
+  'invoices_enabled': 'Invoices',
+  'customer_reports_enabled': 'Clients',
+  'invoice_customization_enabled': 'Invoice Customization',
+  'enhanced_reports_enabled': 'Enhanced Reports'
 }
+
+const moduleName = computed(() => {
+  const moduleKey = route.query.module || sessionStorage.getItem('disabledModule')
+  return moduleMap[moduleKey] || 'This'
+})
+
 </script>
 
 <style scoped>

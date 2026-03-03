@@ -20,88 +20,60 @@
   </div>
 </template>
 
-<script>
-export default {
-  name: 'AlertMessage',
-  props: {
-    type: {
-      type: String,
-      default: 'info',
-      validator: (value) => ['primary', 'secondary', 'success', 'danger', 'warning', 'info', 'light', 'dark'].includes(value)
-    },
-    title: {
-      type: String,
-      default: ''
-    },
-    message: {
-      type: String,
-      default: ''
-    },
-    errors: {
-      type: Array,
-      default: () => []
-    },
-    dismissible: {
-      type: Boolean,
-      default: true
-    },
-    show: {
-      type: Boolean,
-      default: true
-    },
-    autoDismiss: {
-      type: [Boolean, Number],
-      default: false
-    }
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+
+const props = defineProps({
+  type: {
+    type: String,
+    default: 'info',
+    validator: (value) => ['primary', 'secondary', 'success', 'danger', 'warning', 'info', 'light', 'dark'].includes(value)
   },
-  emits: ['dismiss'],
-  data() {
-    return {
-      visible: true
-    }
-  },
-  computed: {
-    alertClass() {
-      const classes = [`alert-${this.type}`]
-      
-      if (this.dismissible) {
-        classes.push('alert-dismissible')
-      }
-      
-      return classes
-    },
-    icon() {
-      const icons = {
-        success: 'bi-check-circle-fill',
-        danger: 'bi-exclamation-triangle-fill',
-        warning: 'bi-exclamation-triangle-fill',
-        info: 'bi-info-circle-fill',
-        primary: 'bi-info-circle-fill',
-        secondary: 'bi-info-circle-fill',
-        light: 'bi-info-circle-fill',
-        dark: 'bi-info-circle-fill'
-      }
-      return icons[this.type]
-    },
-    iconClass() {
-      return [this.icon]
-    }
-  },
-  mounted() {
-    if (this.autoDismiss) {
-      const delay = typeof this.autoDismiss === 'number' ? this.autoDismiss : 5000
-      setTimeout(() => {
-        this.dismiss()
-      }, delay)
-    }
-  },
-  methods: {
-    dismiss() {
-      this.visible = false
-      this.$emit('dismiss')
-    }
+  title: { type: String, default: '' },
+  message: { type: String, default: '' },
+  errors: { type: Array, default: () => [] },
+  dismissible: { type: Boolean, default: true },
+  show: { type: Boolean, default: true },
+  autoDismiss: { type: [Boolean, Number], default: false }
+})
+
+const emit = defineEmits(['dismiss'])
+
+const visible = ref(true)
+
+const alertClass = computed(() => {
+  const classes = [`alert-${props.type}`]
+  if (props.dismissible) classes.push('alert-dismissible')
+  return classes
+})
+
+const icon = computed(() => {
+  const icons = {
+    success: 'bi-check-circle-fill',
+    danger: 'bi-exclamation-triangle-fill',
+    warning: 'bi-exclamation-triangle-fill',
+    info: 'bi-info-circle-fill',
+    primary: 'bi-info-circle-fill',
+    secondary: 'bi-info-circle-fill',
+    light: 'bi-info-circle-fill',
+    dark: 'bi-info-circle-fill'
   }
+  return icons[props.type]
+})
+
+const iconClass = computed(() => [icon.value])
+
+function dismiss() {
+  visible.value = false
+  emit('dismiss')
 }
+
+onMounted(() => {
+  if (props.autoDismiss) {
+    const delay = typeof props.autoDismiss === 'number' ? props.autoDismiss : 5000
+    setTimeout(() => dismiss(), delay)
+  }
+})
 </script>
 
 <style scoped>

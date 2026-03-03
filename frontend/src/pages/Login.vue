@@ -203,123 +203,112 @@
   </div>
 </template>
 
-<script>
+<script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
 import { loginSchema, validateField as validateFieldUtil } from '../utils/validators.js'
+const router = useRouter()
+const route = useRoute()
+const authStore = useAuthStore()
 
-export default {
-  name: 'Login',
-  setup() {
-    const router = useRouter()
-    const route = useRoute()
-    const authStore = useAuthStore()
+const form = ref({ email: '', password: '', remember: false })
+const errors = ref({})
+const error = ref('')
+const isLoading = ref(false)
+const showPassword = ref(false)
+const focusedField = ref(null)
 
-    const form = ref({ email: '', password: '', remember: false })
-    const errors = ref({})
-    const error = ref('')
-    const isLoading = ref(false)
-    const showPassword = ref(false)
-    const focusedField = ref(null)
+const activeTestimonial = ref(0)
+const prevTestimonial = ref(null)
+let testimonialTimer = null
 
-    const activeTestimonial = ref(0)
-    const prevTestimonial = ref(null)
-    let testimonialTimer = null
+const testimonials = [
+  {
+    text: "GoSevia replaced three different tools we were using. Now everything is in one place and our team saves hours every week.",
+    name: "Maria Santos",
+    role: "Owner, Santos Merchandise · Quezon City",
+    initials: "MS"
+  },
+  {
+    text: "The invoicing alone is worth it. Our clients get professional-looking invoices and we always know what's paid or overdue.",
+    name: "Carlo Reyes",
+    role: "Founder, CR Auto Parts · Cebu City",
+    initials: "CR"
+  },
+  {
+    text: "Setup took 30 minutes. No IT person needed. The support team is incredibly responsive — they actually pick up.",
+    name: "Ana Flores",
+    role: "Manager, Flores General Store · Davao",
+    initials: "AF"
+  }
+]
 
-    const testimonials = [
-      {
-        text: "GoSevia replaced three different tools we were using. Now everything is in one place and our team saves hours every week.",
-        name: "Maria Santos",
-        role: "Owner, Santos Merchandise · Quezon City",
-        initials: "MS"
-      },
-      {
-        text: "The invoicing alone is worth it. Our clients get professional-looking invoices and we always know what's paid or overdue.",
-        name: "Carlo Reyes",
-        role: "Founder, CR Auto Parts · Cebu City",
-        initials: "CR"
-      },
-      {
-        text: "Setup took 30 minutes. No IT person needed. The support team is incredibly responsive — they actually pick up.",
-        name: "Ana Flores",
-        role: "Manager, Flores General Store · Davao",
-        initials: "AF"
-      }
-    ]
+function goToTestimonial(i) {
+  prevTestimonial.value = activeTestimonial.value
+  activeTestimonial.value = i
+  resetTimer()
+}
 
-    function goToTestimonial(i) {
-      prevTestimonial.value = activeTestimonial.value
-      activeTestimonial.value = i
-      resetTimer()
+function nextTestimonial() {
+  prevTestimonial.value = activeTestimonial.value
+  activeTestimonial.value = (activeTestimonial.value + 1) % testimonials.length
+}
+
+function resetTimer() {
+  clearInterval(testimonialTimer)
+  testimonialTimer = setInterval(nextTestimonial, 5000)
+}
+
+const isFormValid = computed(() =>
+  form.value.email && form.value.password && Object.keys(errors.value).length === 0
+)
+
+function validateField(field) {
+  const validation = validateFieldUtil(loginSchema, field, form.value[field])
+  if (validation.valid) delete errors.value[field]
+  else errors.value[field] = validation.error
+}
+
+function clearFieldError(field) {
+  if (errors.value[field]) delete errors.value[field]
+}
+
+async function handleLogin() {
+  error.value = ''
+  errors.value = {}
+  try {
+    await loginSchema.validate(form.value, { abortEarly: false })
+  } catch (ve) {
+    ve.inner.forEach(e => { errors.value[e.path] = e.message })
+    return
+  }
+  isLoading.value = true
+  try {
+    const result = await authStore.login({ email: form.value.email, password: form.value.password })
+    if (result.success) {
+      if (form.value.remember) localStorage.setItem('remember_email', form.value.email)
+      else localStorage.removeItem('remember_email')
+      await router.push(route.query.redirect || '/')
+    } else {
+      error.value = result.error
     }
-
-    function nextTestimonial() {
-      prevTestimonial.value = activeTestimonial.value
-      activeTestimonial.value = (activeTestimonial.value + 1) % testimonials.length
-    }
-
-    function resetTimer() {
-      clearInterval(testimonialTimer)
-      testimonialTimer = setInterval(nextTestimonial, 5000)
-    }
-
-    const isFormValid = computed(() =>
-      form.value.email && form.value.password && Object.keys(errors.value).length === 0
-    )
-
-    function validateField(field) {
-      const validation = validateFieldUtil(loginSchema, field, form.value[field])
-      if (validation.valid) delete errors.value[field]
-      else errors.value[field] = validation.error
-    }
-
-    function clearFieldError(field) {
-      if (errors.value[field]) delete errors.value[field]
-    }
-
-    async function handleLogin() {
-      error.value = ''
-      errors.value = {}
-      try {
-        await loginSchema.validate(form.value, { abortEarly: false })
-      } catch (ve) {
-        ve.inner.forEach(e => { errors.value[e.path] = e.message })
-        return
-      }
-      isLoading.value = true
-      try {
-        const result = await authStore.login({ email: form.value.email, password: form.value.password })
-        if (result.success) {
-          if (form.value.remember) localStorage.setItem('remember_email', form.value.email)
-          else localStorage.removeItem('remember_email')
-          await router.push(route.query.redirect || '/')
-        } else {
-          error.value = result.error
-        }
-      } catch (err) {
-        error.value = 'An unexpected error occurred. Please try again.'
-      } finally {
-        isLoading.value = false
-      }
-    }
-
-    onMounted(() => {
-      const saved = localStorage.getItem('remember_email')
-      if (saved) { form.value.email = saved; form.value.remember = true }
-      document.getElementById('email')?.focus()
-      testimonialTimer = setInterval(nextTestimonial, 5000)
-    })
-
-    onUnmounted(() => clearInterval(testimonialTimer))
-
-    return {
-      form, errors, error, isLoading, showPassword, focusedField,
-      testimonials, activeTestimonial, prevTestimonial,
-      isFormValid, validateField, clearFieldError, handleLogin, goToTestimonial
-    }
+  } catch (err) {
+    error.value = 'An unexpected error occurred. Please try again.'
+  } finally {
+    isLoading.value = false
   }
 }
+
+onMounted(() => {
+  const saved = localStorage.getItem('remember_email')
+  if (saved) { form.value.email = saved; form.value.remember = true }
+  document.getElementById('email')?.focus()
+  testimonialTimer = setInterval(nextTestimonial, 5000)
+})
+
+onUnmounted(() => clearInterval(testimonialTimer))
+
 </script>
 
 <style scoped>

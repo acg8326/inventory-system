@@ -1894,1333 +1894,1212 @@
   </div>
 </template>
 
-<script>
+<script setup>
 import { ref, computed, onMounted, watch } from 'vue'
 import { useAuthStore } from '../stores/auth.js'
 import { useOrganizationStore } from '../stores/organization.js'
 import ApiService from '../services/api.js'
 import { PLANS, PLAN_HIERARCHY, getPlanComparison, formatPlanPrice } from '../utils/plans.js'
 
-export default {
-  name: 'Settings',
-  setup() {
-    const authStore = useAuthStore()
-    const orgStore = useOrganizationStore()
-    
-    // Reactive data
-    const loading = ref(true)
-    const error = ref(null)
-    const successMessage = ref('')
-    const activeSection = ref('overview')
-    const showUpgradeModal = ref(false)
-    const switchingTier = ref(false)
-    const showOrgEditModal = ref(false)
-    const savingOrg = ref(false)
-    
-    // Subscription testing state
-    const testSubscriptionStatus = ref('trial')
-    const testTrialDays = ref(14)
-    const applyingSubscriptionStatus = ref(false)
+const authStore = useAuthStore()
+const orgStore = useOrganizationStore()
+const subscription = computed(() => orgStore.subscription)
 
-    // Billing & Subscription state
-    const billingHistory = ref([])
-    const billingLoading = ref(false)
-    const showCancelModal = ref(false)
-    const showRenewModal = ref(false)
-    const cancelling = ref(false)
-    const checkingOut = ref(false)
-    const renewPlan = ref('growth')
-    const renewMonths = ref(1)
+// Reactive data
+const loading = ref(true)
+const error = ref(null)
+const successMessage = ref('')
+const activeSection = ref('overview')
+const showUpgradeModal = ref(false)
+const switchingTier = ref(false)
+const showOrgEditModal = ref(false)
+const savingOrg = ref(false)
+
+// Subscription testing state
+const testSubscriptionStatus = ref('trial')
+const testTrialDays = ref(14)
+const applyingSubscriptionStatus = ref(false)
+
+// Billing & Subscription state
+const billingHistory = ref([])
+const billingLoading = ref(false)
+const showCancelModal = ref(false)
+const showRenewModal = ref(false)
+const cancelling = ref(false)
+const checkingOut = ref(false)
+const renewPlan = ref('growth')
+const renewMonths = ref(1)
+
+// User management state
+const users = ref([])
+const usersLoading = ref(false)
+const showUserModal = ref(false)
+const savingUser = ref(false)
+const userForm = ref({
+  name: '',
+  email: '',
+  role: 'staff',
+  password: ''
+})
+const editingUser = ref(null)
+const temporaryPassword = ref(null)
+
+// Role permissions state
+const rolePermissions = ref({
+  staff: {
+    inventory: true,
+    clients: true,
+    invoices: true,
+    reports: false
+  }
+})
+
+// Template state
+const templates = ref([])
+const activeTemplateId = ref('classic')
+const templatesLoading = ref(false)
+const showTemplateEditor = ref(false)
+const editingTemplate = ref(null)
+const savingTemplate = ref(false)
+const templateConfig = ref({
+  primary_color: '#1a365d',
+  secondary_color: '#2d3748',
+  accent_color: '#3182ce',
+  font_family: 'Inter, sans-serif',
+  table_style: 'bordered',
+  show_logo: true
+})
+
+// Organization edit form
+const orgEditForm = ref({
+  name: '',
+  address: '',
+  phone: '',
+  email: '',
+  tin: '',
+  website: '',
+  logo: null,
+  logo_preview: null
+})
+
+// Settings data - only include columns that exist in org_settings table
+const settings = ref({
+  // Core settings (from create_org_settings_table migration)
+  business_type: 'mixed',
+  invoices_enabled: true,
+  customer_reports_enabled: true,
+  invoice_customization_enabled: true,
+  default_pricing_mode: 'flex',
+  default_tax_rate: 12, // Philippine VAT default
+  // Inventory mode settings (from add_inventory_settings migration)
+  inventory_mode: 'invoice',
+  allow_stock_restoration: true,
+  require_void_approval: false,
+  void_time_limit_hours: 24,
+  stock_deduction_timing: 'final',
+  // Plan features (from add_plan_features migration)
+  editable_invoice_templates: false,
+  active_invoice_template: 'default',
+  bulk_import_enabled: false,
+  csv_export_enabled: false,
+  low_stock_alerts_enabled: true,
+  invoice_status_alerts_enabled: true,
+  due_date_reminders_enabled: false,
+  enhanced_reports_enabled: false
+})
+
+// UI-only settings (not persisted to database)
+const uiSettings = ref({
+  low_stock_threshold: 10,
+  invoice_template: 'classic',
+  default_payment_terms: 'net_30',
+  tax_percentage: 12,
+  default_report_period: 'monthly',
+  currency_display: 'PHP',
+  timezone: 'Asia/Manila'
+})
+
+// Support form
+const supportForm = ref({
+  email: '',
+  subject: '',
+  message: ''
+})
+const sendingSupport = ref(false)
+
+const organizationInfo = ref({
+  name: 'My Organization',
+  address: '',
+  logo: null
+})
+
+const userProfile = ref({
+  name: '',
+  email: ''
+})
+
+// Password change form
+const passwordForm = ref({
+  current_password: '',
+  password: '',
+  password_confirmation: ''
+})
+const passwordLoading = ref(false)
+const passwordError = ref('')
+const passwordSuccess = ref('')
+const showCurrentPassword = ref(false)
+const showNewPassword = ref(false)
+
+// Plan data
+const currentPlan = ref({
+  slug: 'basic',
+  name: 'Basic',
+  price: 2499,
+  tagline: 'Core Tools',
+  featureSummary: [
+    'Inventory (single location)',
+    'Client management',
+    'Invoice creation',
+    'Standard reports',
+    '1 user'
+  ]
+})
+
+const planUsage = ref({
+  users: {
+    current: 1,
+    limit: 1,
+    remaining: 0
+  },
+  invoices: {
+    current: 0,
+    limit: null, // null = unlimited
+    remaining: null
+  }
+})
+
+const upgradeAvailable = ref(null)
+const planComparisonData = ref(null)
+
+// Computed
+const availablePlans = computed(() => {
+  const plans = {}
+  for (const [slug, plan] of Object.entries(PLANS)) {
+    plans[slug] = {
+      name: plan.name,
+      price: plan.price,
+      tagline: plan.display.tagline,
+      highlight: plan.display.highlight,
+      featureSummary: plan.display.featureSummary
+    }
+  }
+  return plans
+})
+
+const canEditTemplates = computed(() => {
+  // Check if user has Growth plan or higher
+  return currentPlan.value.slug === 'growth' || PLAN_HIERARCHY[currentPlan.value.slug] >= PLAN_HIERARCHY['growth']
+})
+
+// Get current user ID from auth store
+const currentUserId = computed(() => authStore.user?.id || null)
+
+const featureCategories = computed(() => {
+  if (!planComparisonData.value) return []
+  const categories = new Set()
+  planComparisonData.value.features.forEach(f => categories.add(f.category))
+  return Array.from(categories)
+})
+
+// Methods
+async function loadSettingsData() {
+  try {
+    loading.value = true
+    error.value = null
     
-    // User management state
-    const users = ref([])
-    const usersLoading = ref(false)
-    const showUserModal = ref(false)
-    const savingUser = ref(false)
-    const userForm = ref({
-      name: '',
-      email: '',
-      role: 'staff',
-      password: ''
-    })
-    const editingUser = ref(null)
-    const temporaryPassword = ref(null)
+    console.log('Loading settings data...')
     
-    // Role permissions state
-    const rolePermissions = ref({
-      staff: {
-        inventory: true,
-        clients: true,
-        invoices: true,
-        reports: false
+    // Load settings, user profile, and plan data in parallel
+    const [settingsResponse, userResponse] = await Promise.all([
+      ApiService.getSettings(),
+      ApiService.getUser()
+    ])
+    
+    // Update settings - handle both wrapped and unwrapped response
+    const settingsData = settingsResponse?.data || settingsResponse
+    if (settingsData) {
+      console.log('Loaded settings from API:', settingsData)
+      settings.value = {
+        ...settings.value,
+        ...settingsData
       }
+    }
+    
+    // Update user profile
+    if (userResponse.data) {
+      userProfile.value = {
+        name: userResponse.data.name || '',
+        email: userResponse.data.email || ''
+      }
+    }
+    
+    // Try to load organization info
+    try {
+      const orgResponse = await ApiService.getOrganizations()
+      if (orgResponse.data) {
+        // Handle both array and object response
+        const orgData = Array.isArray(orgResponse.data) ? orgResponse.data[0] : orgResponse.data
+        if (orgData) {
+          organizationInfo.value = {
+            name: orgData.name || 'My Organization',
+            address: orgData.address || '',
+            phone: orgData.phone || '',
+            email: orgData.email || '',
+            tin: orgData.tin || '',
+            website: orgData.website || '',
+            logo_url: orgData.logo_url || null,
+            logo_path: orgData.logo_path || null
+          }
+        }
+      }
+    } catch (orgError) {
+      console.log('Organization data not available:', orgError.message)
+    }
+    
+    // Load plan data
+    await loadPlanData()
+    
+    // Load templates
+    await loadTemplates()
+    
+    // Load users (for team management)
+    await loadUsers()
+    
+    console.log('Settings data loaded successfully:', {
+      settings: settings.value,
+      userProfile: userProfile.value,
+      organizationInfo: organizationInfo.value
     })
     
-    // Template state
-    const templates = ref([])
-    const activeTemplateId = ref('classic')
-    const templatesLoading = ref(false)
-    const showTemplateEditor = ref(false)
-    const editingTemplate = ref(null)
-    const savingTemplate = ref(false)
-    const templateConfig = ref({
+  } catch (err) {
+    console.error('Settings loading error:', err)
+    error.value = err.response?.data?.message || err.message || 'Failed to load settings'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function updateSettings() {
+  try {
+    // Only send fields that exist in the org_settings database table
+    const dbSettings = {
+      business_type: settings.value.business_type,
+      invoices_enabled: settings.value.invoices_enabled,
+      customer_reports_enabled: settings.value.customer_reports_enabled,
+      invoice_customization_enabled: settings.value.invoice_customization_enabled,
+      default_pricing_mode: settings.value.default_pricing_mode,
+      default_tax_rate: settings.value.default_tax_rate,
+      inventory_mode: settings.value.inventory_mode,
+      allow_stock_restoration: settings.value.allow_stock_restoration,
+      require_void_approval: settings.value.require_void_approval,
+      void_time_limit_hours: settings.value.void_time_limit_hours,
+      stock_deduction_timing: settings.value.stock_deduction_timing,
+      editable_invoice_templates: settings.value.editable_invoice_templates,
+      active_invoice_template: settings.value.active_invoice_template,
+      bulk_import_enabled: settings.value.bulk_import_enabled,
+      csv_export_enabled: settings.value.csv_export_enabled,
+      low_stock_alerts_enabled: settings.value.low_stock_alerts_enabled,
+      invoice_status_alerts_enabled: settings.value.invoice_status_alerts_enabled,
+      due_date_reminders_enabled: settings.value.due_date_reminders_enabled,
+      enhanced_reports_enabled: settings.value.enhanced_reports_enabled
+    }
+    
+    const response = await ApiService.updateSettings(dbSettings)
+    console.log('Settings updated:', response)
+    
+    // Update the organization store so navigation reflects changes immediately
+    await orgStore.updateSettings(dbSettings)
+    
+    showSuccessMessage('Settings updated successfully')
+    
+  } catch (err) {
+    console.error('Settings update error:', err)
+    error.value = err.response?.data?.message || err.message || 'Failed to update settings'
+  }
+}
+
+async function updateProfile() {
+  try {
+    // Use authStore like Profile.vue does
+    const result = await authStore.updateProfile({
+      name: userProfile.value.name
+    })
+    
+    if (result.success) {
+      showSuccessMessage('Profile updated successfully')
+    } else {
+      error.value = result.error || 'Failed to update profile'
+    }
+  } catch (err) {
+    console.error('Profile update error:', err)
+    error.value = err.response?.data?.message || err.message || 'Failed to update profile'
+  }
+}
+
+// Password strength computed properties
+const passwordStrength = computed(() => {
+  const password = passwordForm.value.password
+  if (!password) return 0
+  
+  let strength = 0
+  if (password.length >= 8) strength += 25
+  if (password.length >= 12) strength += 10
+  if (/[a-z]/.test(password)) strength += 15
+  if (/[A-Z]/.test(password)) strength += 15
+  if (/[0-9]/.test(password)) strength += 15
+  if (/[^a-zA-Z0-9]/.test(password)) strength += 20
+  
+  return Math.min(strength, 100)
+})
+
+const passwordStrengthPercent = computed(() => passwordStrength.value)
+
+const passwordStrengthClass = computed(() => {
+  const strength = passwordStrength.value
+  if (strength < 30) return 'weak'
+  if (strength < 60) return 'fair'
+  if (strength < 80) return 'good'
+  return 'strong'
+})
+
+const passwordStrengthColor = computed(() => {
+  const strength = passwordStrength.value
+  if (strength < 30) return 'danger'
+  if (strength < 60) return 'warning'
+  if (strength < 80) return 'info'
+  return 'success'
+})
+
+const passwordStrengthText = computed(() => {
+  const strength = passwordStrength.value
+  if (strength < 30) return 'Weak - Add more characters'
+  if (strength < 60) return 'Fair - Add uppercase or symbols'
+  if (strength < 80) return 'Good - Almost there!'
+  return 'Strong password!'
+})
+
+const isPasswordFormValid = computed(() => {
+  return passwordForm.value.current_password.length > 0 &&
+         passwordForm.value.password.length >= 8 &&
+         passwordForm.value.password === passwordForm.value.password_confirmation
+})
+
+async function handleChangePassword() {
+  passwordError.value = ''
+  passwordSuccess.value = ''
+  passwordLoading.value = true
+  
+  try {
+    const response = await ApiService.changePassword({
+      current_password: passwordForm.value.current_password,
+      password: passwordForm.value.password,
+      password_confirmation: passwordForm.value.password_confirmation
+    })
+    
+    if (response.success) {
+      passwordSuccess.value = 'Password changed successfully!'
+      // Clear the form
+      passwordForm.value = {
+        current_password: '',
+        password: '',
+        password_confirmation: ''
+      }
+    } else {
+      passwordError.value = response.message || 'Failed to change password'
+    }
+  } catch (err) {
+    console.error('Change password error:', err)
+    passwordError.value = err.response?.data?.message || err.message || 'Failed to change password'
+  } finally {
+    passwordLoading.value = false
+  }
+}
+
+function showSuccessMessage(message) {
+  successMessage.value = message
+  setTimeout(() => {
+    successMessage.value = ''
+  }, 3000)
+}
+
+// Helper methods
+function formatBusinessType(type) {
+  const types = {
+    'service': 'Service-Based',
+    'product': 'Product-Based', 
+    'mixed': 'Mixed Business'
+  }
+  return types[type] || type
+}
+
+function formatPricingMode(mode) {
+  const modes = {
+    'fixed': 'Fixed Pricing',
+    'flex': 'Flexible Pricing'
+  }
+  return modes[mode] || mode
+}
+
+function getSectionTitle(section) {
+  const titles = {
+    'billing': 'Plan & Billing',
+    'users': 'User Management',
+    'password': 'Change Password',
+    'invoicing-settings': 'Invoicing Settings',
+    'reports-settings': 'Reports Settings',
+    'support': 'Contact Support'
+  }
+  return titles[section] || 'Settings'
+}
+
+// Action methods
+function editOrganization() {
+  // Populate the form with current organization data
+  orgEditForm.value = {
+    name: organizationInfo.value.name || '',
+    address: organizationInfo.value.address || '',
+    phone: organizationInfo.value.phone || '',
+    email: organizationInfo.value.email || '',
+    tin: organizationInfo.value.tin || '',
+    website: organizationInfo.value.website || '',
+    logo: organizationInfo.value.logo || null,
+    logo_preview: organizationInfo.value.logo_url || null
+  }
+  showOrgEditModal.value = true
+}
+
+function closeOrgEditModal() {
+  showOrgEditModal.value = false
+  // Reset form
+  orgEditForm.value = {
+    name: '',
+    address: '',
+    phone: '',
+    email: '',
+    tin: '',
+    website: '',
+    logo: null,
+    logo_preview: null
+  }
+}
+
+function handleLogoUpload(event) {
+  const file = event.target.files[0]
+  if (!file) return
+  
+  // Validate file size (2MB max)
+  if (file.size > 2 * 1024 * 1024) {
+    showErrorMessage('Logo file must be less than 2MB')
+    return
+  }
+  
+  // Validate file type
+  const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/gif', 'image/svg+xml']
+  if (!validTypes.includes(file.type)) {
+    showErrorMessage('Please upload a PNG, JPG, GIF, or SVG file')
+    return
+  }
+  
+  orgEditForm.value.logo = file
+  
+  // Create preview
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    orgEditForm.value.logo_preview = e.target.result
+  }
+  reader.readAsDataURL(file)
+}
+
+function removeLogo() {
+  orgEditForm.value.logo = null
+  orgEditForm.value.logo_preview = null
+}
+
+async function saveOrganization() {
+  if (!orgEditForm.value.name.trim()) {
+    showErrorMessage('Organization name is required')
+    return
+  }
+  
+  try {
+    savingOrg.value = true
+    
+    // Create FormData for file upload
+    const formData = new FormData()
+    formData.append('name', orgEditForm.value.name)
+    formData.append('address', orgEditForm.value.address || '')
+    formData.append('phone', orgEditForm.value.phone || '')
+    formData.append('email', orgEditForm.value.email || '')
+    formData.append('tin', orgEditForm.value.tin || '')
+    formData.append('website', orgEditForm.value.website || '')
+    
+    if (orgEditForm.value.logo instanceof File) {
+      formData.append('logo', orgEditForm.value.logo)
+    } else if (orgEditForm.value.logo_preview === null) {
+      // Logo was removed
+      formData.append('remove_logo', 'true')
+    }
+    
+    const response = await ApiService.updateOrganization(formData)
+    
+    if (response.success) {
+      // Update local organization info
+      organizationInfo.value = {
+        ...organizationInfo.value,
+        name: orgEditForm.value.name,
+        address: orgEditForm.value.address,
+        phone: orgEditForm.value.phone,
+        email: orgEditForm.value.email,
+        tin: orgEditForm.value.tin,
+        website: orgEditForm.value.website,
+        logo_url: response.data?.logo_url || orgEditForm.value.logo_preview
+      }
+      
+      showSuccessMessage('Organization updated successfully!')
+      closeOrgEditModal()
+    } else {
+      showErrorMessage(response.error || 'Failed to update organization')
+    }
+  } catch (err) {
+    console.error('Failed to save organization:', err)
+    showErrorMessage('Failed to save organization. Please try again.')
+  } finally {
+    savingOrg.value = false
+  }
+}
+
+function showErrorMessage(msg) {
+  error.value = msg
+  setTimeout(() => {
+    error.value = null
+  }, 5000)
+}
+
+// Template methods
+async function loadTemplates() {
+  try {
+    templatesLoading.value = true
+    const response = await ApiService.getInvoiceTemplates()
+    templates.value = response.templates || []
+    activeTemplateId.value = response.active_template || 'classic'
+  } catch (err) {
+    console.error('Failed to load templates:', err)
+    templates.value = []
+  } finally {
+    templatesLoading.value = false
+  }
+}
+
+function selectTemplate(template) {
+  if (canEditTemplates.value) {
+    openTemplateEditor(template)
+  }
+}
+
+function openTemplateEditor(template) {
+  editingTemplate.value = template
+  templateConfig.value = {
+    primary_color: template.config?.primary_color || '#1a365d',
+    secondary_color: template.config?.secondary_color || '#2d3748',
+    accent_color: template.config?.accent_color || '#3182ce',
+    font_family: template.config?.font_family || 'Inter, sans-serif',
+    table_style: template.config?.table_style || 'bordered',
+    show_logo: template.config?.show_logo !== false
+  }
+  showTemplateEditor.value = true
+}
+
+function closeTemplateEditor() {
+  showTemplateEditor.value = false
+  editingTemplate.value = null
+}
+
+async function activateTemplate(templateId) {
+  try {
+    await ApiService.activateInvoiceTemplate(templateId)
+    activeTemplateId.value = templateId
+    showSuccessMessage('Template activated!')
+  } catch (err) {
+    console.error('Failed to activate template:', err)
+    showErrorMessage('Failed to activate template')
+  }
+}
+
+async function saveTemplateConfig() {
+  if (!editingTemplate.value) return
+  
+  try {
+    savingTemplate.value = true
+    await ApiService.updateInvoiceTemplate(editingTemplate.value.id, templateConfig.value)
+    await loadTemplates()
+    closeTemplateEditor()
+    showSuccessMessage('Template saved successfully!')
+  } catch (err) {
+    console.error('Failed to save template:', err)
+    showErrorMessage('Failed to save template')
+  } finally {
+    savingTemplate.value = false
+  }
+}
+
+function resetTemplateConfig() {
+  if (!editingTemplate.value) return
+  
+  const defaults = {
+    classic: {
       primary_color: '#1a365d',
       secondary_color: '#2d3748',
       accent_color: '#3182ce',
       font_family: 'Inter, sans-serif',
       table_style: 'bordered',
       show_logo: true
-    })
-    
-    // Organization edit form
-    const orgEditForm = ref({
-      name: '',
-      address: '',
-      phone: '',
-      email: '',
-      tin: '',
-      website: '',
-      logo: null,
-      logo_preview: null
-    })
-    
-    // Settings data - only include columns that exist in org_settings table
-    const settings = ref({
-      // Core settings (from create_org_settings_table migration)
-      business_type: 'mixed',
-      invoices_enabled: true,
-      customer_reports_enabled: true,
-      invoice_customization_enabled: true,
-      default_pricing_mode: 'flex',
-      default_tax_rate: 12, // Philippine VAT default
-      // Inventory mode settings (from add_inventory_settings migration)
-      inventory_mode: 'invoice',
-      allow_stock_restoration: true,
-      require_void_approval: false,
-      void_time_limit_hours: 24,
-      stock_deduction_timing: 'final',
-      // Plan features (from add_plan_features migration)
-      editable_invoice_templates: false,
-      active_invoice_template: 'default',
-      bulk_import_enabled: false,
-      csv_export_enabled: false,
-      low_stock_alerts_enabled: true,
-      invoice_status_alerts_enabled: true,
-      due_date_reminders_enabled: false,
-      enhanced_reports_enabled: false
-    })
-    
-    // UI-only settings (not persisted to database)
-    const uiSettings = ref({
-      low_stock_threshold: 10,
-      invoice_template: 'classic',
-      default_payment_terms: 'net_30',
-      tax_percentage: 12,
-      default_report_period: 'monthly',
-      currency_display: 'PHP',
-      timezone: 'Asia/Manila'
-    })
-    
-    // Support form
-    const supportForm = ref({
-      email: '',
-      subject: '',
-      message: ''
-    })
-    const sendingSupport = ref(false)
-    
-    const organizationInfo = ref({
-      name: 'My Organization',
-      address: '',
-      logo: null
-    })
-    
-    const userProfile = ref({
-      name: '',
-      email: ''
-    })
-    
-    // Password change form
-    const passwordForm = ref({
-      current_password: '',
-      password: '',
-      password_confirmation: ''
-    })
-    const passwordLoading = ref(false)
-    const passwordError = ref('')
-    const passwordSuccess = ref('')
-    const showCurrentPassword = ref(false)
-    const showNewPassword = ref(false)
-    
-    // Plan data
-    const currentPlan = ref({
-      slug: 'basic',
-      name: 'Basic',
-      price: 2499,
-      tagline: 'Core Tools',
-      featureSummary: [
-        'Inventory (single location)',
-        'Client management',
-        'Invoice creation',
-        'Standard reports',
-        '1 user'
-      ]
-    })
-    
-    const planUsage = ref({
-      users: {
-        current: 1,
-        limit: 1,
-        remaining: 0
-      },
-      invoices: {
-        current: 0,
-        limit: null, // null = unlimited
-        remaining: null
-      }
-    })
-    
-    const upgradeAvailable = ref(null)
-    const planComparisonData = ref(null)
-    
-    // Computed
-    const availablePlans = computed(() => {
-      const plans = {}
-      for (const [slug, plan] of Object.entries(PLANS)) {
-        plans[slug] = {
-          name: plan.name,
-          price: plan.price,
-          tagline: plan.display.tagline,
-          highlight: plan.display.highlight,
-          featureSummary: plan.display.featureSummary
-        }
-      }
-      return plans
-    })
-    
-    const canEditTemplates = computed(() => {
-      // Check if user has Growth plan or higher
-      return currentPlan.value.slug === 'growth' || PLAN_HIERARCHY[currentPlan.value.slug] >= PLAN_HIERARCHY['growth']
-    })
-    
-    // Get current user ID from auth store
-    const currentUserId = computed(() => authStore.user?.id || null)
-    
-    const featureCategories = computed(() => {
-      if (!planComparisonData.value) return []
-      const categories = new Set()
-      planComparisonData.value.features.forEach(f => categories.add(f.category))
-      return Array.from(categories)
-    })
-    
-    // Methods
-    async function loadSettingsData() {
-      try {
-        loading.value = true
-        error.value = null
-        
-        console.log('Loading settings data...')
-        
-        // Load settings, user profile, and plan data in parallel
-        const [settingsResponse, userResponse] = await Promise.all([
-          ApiService.getSettings(),
-          ApiService.getUser()
-        ])
-        
-        // Update settings - handle both wrapped and unwrapped response
-        const settingsData = settingsResponse?.data || settingsResponse
-        if (settingsData) {
-          console.log('Loaded settings from API:', settingsData)
-          settings.value = {
-            ...settings.value,
-            ...settingsData
-          }
-        }
-        
-        // Update user profile
-        if (userResponse.data) {
-          userProfile.value = {
-            name: userResponse.data.name || '',
-            email: userResponse.data.email || ''
-          }
-        }
-        
-        // Try to load organization info
-        try {
-          const orgResponse = await ApiService.getOrganizations()
-          if (orgResponse.data) {
-            // Handle both array and object response
-            const orgData = Array.isArray(orgResponse.data) ? orgResponse.data[0] : orgResponse.data
-            if (orgData) {
-              organizationInfo.value = {
-                name: orgData.name || 'My Organization',
-                address: orgData.address || '',
-                phone: orgData.phone || '',
-                email: orgData.email || '',
-                tin: orgData.tin || '',
-                website: orgData.website || '',
-                logo_url: orgData.logo_url || null,
-                logo_path: orgData.logo_path || null
-              }
-            }
-          }
-        } catch (orgError) {
-          console.log('Organization data not available:', orgError.message)
-        }
-        
-        // Load plan data
-        await loadPlanData()
-        
-        // Load templates
-        await loadTemplates()
-        
-        // Load users (for team management)
-        await loadUsers()
-        
-        console.log('Settings data loaded successfully:', {
-          settings: settings.value,
-          userProfile: userProfile.value,
-          organizationInfo: organizationInfo.value
-        })
-        
-      } catch (err) {
-        console.error('Settings loading error:', err)
-        error.value = err.response?.data?.message || err.message || 'Failed to load settings'
-      } finally {
-        loading.value = false
-      }
+    },
+    modern: {
+      primary_color: '#6366f1',
+      secondary_color: '#4f46e5',
+      accent_color: '#818cf8',
+      font_family: 'Poppins, sans-serif',
+      table_style: 'minimal',
+      show_logo: true
     }
-    
-    async function updateSettings() {
-      try {
-        // Only send fields that exist in the org_settings database table
-        const dbSettings = {
-          business_type: settings.value.business_type,
-          invoices_enabled: settings.value.invoices_enabled,
-          customer_reports_enabled: settings.value.customer_reports_enabled,
-          invoice_customization_enabled: settings.value.invoice_customization_enabled,
-          default_pricing_mode: settings.value.default_pricing_mode,
-          default_tax_rate: settings.value.default_tax_rate,
-          inventory_mode: settings.value.inventory_mode,
-          allow_stock_restoration: settings.value.allow_stock_restoration,
-          require_void_approval: settings.value.require_void_approval,
-          void_time_limit_hours: settings.value.void_time_limit_hours,
-          stock_deduction_timing: settings.value.stock_deduction_timing,
-          editable_invoice_templates: settings.value.editable_invoice_templates,
-          active_invoice_template: settings.value.active_invoice_template,
-          bulk_import_enabled: settings.value.bulk_import_enabled,
-          csv_export_enabled: settings.value.csv_export_enabled,
-          low_stock_alerts_enabled: settings.value.low_stock_alerts_enabled,
-          invoice_status_alerts_enabled: settings.value.invoice_status_alerts_enabled,
-          due_date_reminders_enabled: settings.value.due_date_reminders_enabled,
-          enhanced_reports_enabled: settings.value.enhanced_reports_enabled
-        }
-        
-        const response = await ApiService.updateSettings(dbSettings)
-        console.log('Settings updated:', response)
-        
-        // Update the organization store so navigation reflects changes immediately
-        await orgStore.updateSettings(dbSettings)
-        
-        showSuccessMessage('Settings updated successfully')
-        
-      } catch (err) {
-        console.error('Settings update error:', err)
-        error.value = err.response?.data?.message || err.message || 'Failed to update settings'
-      }
-    }
-    
-    async function updateProfile() {
-      try {
-        // Use authStore like Profile.vue does
-        const result = await authStore.updateProfile({
-          name: userProfile.value.name
-        })
-        
-        if (result.success) {
-          showSuccessMessage('Profile updated successfully')
-        } else {
-          error.value = result.error || 'Failed to update profile'
-        }
-      } catch (err) {
-        console.error('Profile update error:', err)
-        error.value = err.response?.data?.message || err.message || 'Failed to update profile'
-      }
-    }
-    
-    // Password strength computed properties
-    const passwordStrength = computed(() => {
-      const password = passwordForm.value.password
-      if (!password) return 0
-      
-      let strength = 0
-      if (password.length >= 8) strength += 25
-      if (password.length >= 12) strength += 10
-      if (/[a-z]/.test(password)) strength += 15
-      if (/[A-Z]/.test(password)) strength += 15
-      if (/[0-9]/.test(password)) strength += 15
-      if (/[^a-zA-Z0-9]/.test(password)) strength += 20
-      
-      return Math.min(strength, 100)
-    })
-    
-    const passwordStrengthPercent = computed(() => passwordStrength.value)
-    
-    const passwordStrengthClass = computed(() => {
-      const strength = passwordStrength.value
-      if (strength < 30) return 'weak'
-      if (strength < 60) return 'fair'
-      if (strength < 80) return 'good'
-      return 'strong'
-    })
-    
-    const passwordStrengthColor = computed(() => {
-      const strength = passwordStrength.value
-      if (strength < 30) return 'danger'
-      if (strength < 60) return 'warning'
-      if (strength < 80) return 'info'
-      return 'success'
-    })
-    
-    const passwordStrengthText = computed(() => {
-      const strength = passwordStrength.value
-      if (strength < 30) return 'Weak - Add more characters'
-      if (strength < 60) return 'Fair - Add uppercase or symbols'
-      if (strength < 80) return 'Good - Almost there!'
-      return 'Strong password!'
-    })
-    
-    const isPasswordFormValid = computed(() => {
-      return passwordForm.value.current_password.length > 0 &&
-             passwordForm.value.password.length >= 8 &&
-             passwordForm.value.password === passwordForm.value.password_confirmation
-    })
-    
-    async function handleChangePassword() {
-      passwordError.value = ''
-      passwordSuccess.value = ''
-      passwordLoading.value = true
-      
-      try {
-        const response = await ApiService.changePassword({
-          current_password: passwordForm.value.current_password,
-          password: passwordForm.value.password,
-          password_confirmation: passwordForm.value.password_confirmation
-        })
-        
-        if (response.success) {
-          passwordSuccess.value = 'Password changed successfully!'
-          // Clear the form
-          passwordForm.value = {
-            current_password: '',
-            password: '',
-            password_confirmation: ''
-          }
-        } else {
-          passwordError.value = response.message || 'Failed to change password'
-        }
-      } catch (err) {
-        console.error('Change password error:', err)
-        passwordError.value = err.response?.data?.message || err.message || 'Failed to change password'
-      } finally {
-        passwordLoading.value = false
-      }
-    }
-    
-    function showSuccessMessage(message) {
-      successMessage.value = message
-      setTimeout(() => {
-        successMessage.value = ''
-      }, 3000)
-    }
-    
-    // Helper methods
-    function formatBusinessType(type) {
-      const types = {
-        'service': 'Service-Based',
-        'product': 'Product-Based', 
-        'mixed': 'Mixed Business'
-      }
-      return types[type] || type
-    }
-    
-    function formatPricingMode(mode) {
-      const modes = {
-        'fixed': 'Fixed Pricing',
-        'flex': 'Flexible Pricing'
-      }
-      return modes[mode] || mode
-    }
-    
-    function getSectionTitle(section) {
-      const titles = {
-        'billing': 'Plan & Billing',
-        'users': 'User Management',
-        'password': 'Change Password',
-        'invoicing-settings': 'Invoicing Settings',
-        'reports-settings': 'Reports Settings',
-        'support': 'Contact Support'
-      }
-      return titles[section] || 'Settings'
-    }
-    
-    // Action methods
-    function editOrganization() {
-      // Populate the form with current organization data
-      orgEditForm.value = {
-        name: organizationInfo.value.name || '',
-        address: organizationInfo.value.address || '',
-        phone: organizationInfo.value.phone || '',
-        email: organizationInfo.value.email || '',
-        tin: organizationInfo.value.tin || '',
-        website: organizationInfo.value.website || '',
-        logo: organizationInfo.value.logo || null,
-        logo_preview: organizationInfo.value.logo_url || null
-      }
-      showOrgEditModal.value = true
-    }
-    
-    function closeOrgEditModal() {
-      showOrgEditModal.value = false
-      // Reset form
-      orgEditForm.value = {
-        name: '',
-        address: '',
-        phone: '',
-        email: '',
-        tin: '',
-        website: '',
-        logo: null,
-        logo_preview: null
-      }
-    }
-    
-    function handleLogoUpload(event) {
-      const file = event.target.files[0]
-      if (!file) return
-      
-      // Validate file size (2MB max)
-      if (file.size > 2 * 1024 * 1024) {
-        showErrorMessage('Logo file must be less than 2MB')
-        return
-      }
-      
-      // Validate file type
-      const validTypes = ['image/png', 'image/jpeg', 'image/jpg', 'image/gif', 'image/svg+xml']
-      if (!validTypes.includes(file.type)) {
-        showErrorMessage('Please upload a PNG, JPG, GIF, or SVG file')
-        return
-      }
-      
-      orgEditForm.value.logo = file
-      
-      // Create preview
-      const reader = new FileReader()
-      reader.onload = (e) => {
-        orgEditForm.value.logo_preview = e.target.result
-      }
-      reader.readAsDataURL(file)
-    }
-    
-    function removeLogo() {
-      orgEditForm.value.logo = null
-      orgEditForm.value.logo_preview = null
-    }
-    
-    async function saveOrganization() {
-      if (!orgEditForm.value.name.trim()) {
-        showErrorMessage('Organization name is required')
-        return
-      }
-      
-      try {
-        savingOrg.value = true
-        
-        // Create FormData for file upload
-        const formData = new FormData()
-        formData.append('name', orgEditForm.value.name)
-        formData.append('address', orgEditForm.value.address || '')
-        formData.append('phone', orgEditForm.value.phone || '')
-        formData.append('email', orgEditForm.value.email || '')
-        formData.append('tin', orgEditForm.value.tin || '')
-        formData.append('website', orgEditForm.value.website || '')
-        
-        if (orgEditForm.value.logo instanceof File) {
-          formData.append('logo', orgEditForm.value.logo)
-        } else if (orgEditForm.value.logo_preview === null) {
-          // Logo was removed
-          formData.append('remove_logo', 'true')
-        }
-        
-        const response = await ApiService.updateOrganization(formData)
-        
-        if (response.success) {
-          // Update local organization info
-          organizationInfo.value = {
-            ...organizationInfo.value,
-            name: orgEditForm.value.name,
-            address: orgEditForm.value.address,
-            phone: orgEditForm.value.phone,
-            email: orgEditForm.value.email,
-            tin: orgEditForm.value.tin,
-            website: orgEditForm.value.website,
-            logo_url: response.data?.logo_url || orgEditForm.value.logo_preview
-          }
-          
-          showSuccessMessage('Organization updated successfully!')
-          closeOrgEditModal()
-        } else {
-          showErrorMessage(response.error || 'Failed to update organization')
-        }
-      } catch (err) {
-        console.error('Failed to save organization:', err)
-        showErrorMessage('Failed to save organization. Please try again.')
-      } finally {
-        savingOrg.value = false
-      }
-    }
-    
-    function showErrorMessage(msg) {
-      error.value = msg
-      setTimeout(() => {
-        error.value = null
-      }, 5000)
-    }
-    
-    // Template methods
-    async function loadTemplates() {
-      try {
-        templatesLoading.value = true
-        const response = await ApiService.getInvoiceTemplates()
-        templates.value = response.templates || []
-        activeTemplateId.value = response.active_template || 'classic'
-      } catch (err) {
-        console.error('Failed to load templates:', err)
-        templates.value = []
-      } finally {
-        templatesLoading.value = false
-      }
-    }
-    
-    function selectTemplate(template) {
-      if (canEditTemplates.value) {
-        openTemplateEditor(template)
-      }
-    }
-    
-    function openTemplateEditor(template) {
-      editingTemplate.value = template
-      templateConfig.value = {
-        primary_color: template.config?.primary_color || '#1a365d',
-        secondary_color: template.config?.secondary_color || '#2d3748',
-        accent_color: template.config?.accent_color || '#3182ce',
-        font_family: template.config?.font_family || 'Inter, sans-serif',
-        table_style: template.config?.table_style || 'bordered',
-        show_logo: template.config?.show_logo !== false
-      }
-      showTemplateEditor.value = true
-    }
-    
-    function closeTemplateEditor() {
-      showTemplateEditor.value = false
-      editingTemplate.value = null
-    }
-    
-    async function activateTemplate(templateId) {
-      try {
-        await ApiService.activateInvoiceTemplate(templateId)
-        activeTemplateId.value = templateId
-        showSuccessMessage('Template activated!')
-      } catch (err) {
-        console.error('Failed to activate template:', err)
-        showErrorMessage('Failed to activate template')
-      }
-    }
-    
-    async function saveTemplateConfig() {
-      if (!editingTemplate.value) return
-      
-      try {
-        savingTemplate.value = true
-        await ApiService.updateInvoiceTemplate(editingTemplate.value.id, templateConfig.value)
-        await loadTemplates()
-        closeTemplateEditor()
-        showSuccessMessage('Template saved successfully!')
-      } catch (err) {
-        console.error('Failed to save template:', err)
-        showErrorMessage('Failed to save template')
-      } finally {
-        savingTemplate.value = false
-      }
-    }
-    
-    function resetTemplateConfig() {
-      if (!editingTemplate.value) return
-      
-      const defaults = {
-        classic: {
-          primary_color: '#1a365d',
-          secondary_color: '#2d3748',
-          accent_color: '#3182ce',
-          font_family: 'Inter, sans-serif',
-          table_style: 'bordered',
-          show_logo: true
-        },
-        modern: {
-          primary_color: '#6366f1',
-          secondary_color: '#4f46e5',
-          accent_color: '#818cf8',
-          font_family: 'Poppins, sans-serif',
-          table_style: 'minimal',
-          show_logo: true
-        }
-      }
-      
-      templateConfig.value = { ...defaults[editingTemplate.value.id] || defaults.classic }
-    }
+  }
+  
+  templateConfig.value = { ...defaults[editingTemplate.value.id] || defaults.classic }
+}
 
-    function upgradePlan() {
-      // Navigate to Plan & Billing section
-      activeSection.value = 'billing'
+function upgradePlan() {
+  // Navigate to Plan & Billing section
+  activeSection.value = 'billing'
+}
+
+function viewAllPlans() {
+  // Navigate to Plan & Billing section
+  activeSection.value = 'billing'
+}
+
+function manageUsers() {
+  // Navigate to User Management section
+  activeSection.value = 'users'
+}
+
+function contactSupport() {
+  // Navigate to Contact Support section
+  activeSection.value = 'support'
+}
+
+// Billing & Subscription methods
+async function loadBillingHistory() {
+  try {
+    billingLoading.value = true
+    const response = await ApiService.getBillingHistory()
+    if (response.success) {
+      billingHistory.value = response.data || []
     }
+  } catch (err) {
+    console.error('Failed to load billing history:', err)
+  } finally {
+    billingLoading.value = false
+  }
+}
+
+function getRenewTotal() {
+  const prices = { basic: 2499, growth: 3999 }
+  const base = prices[renewPlan.value] || 2499
+  let total = base * renewMonths.value
+  // Apply discount for longer periods
+  if (renewMonths.value >= 12) total = Math.round(total * 0.9)
+  else if (renewMonths.value >= 6) total = Math.round(total * 0.95)
+  return total
+}
+
+async function handleCheckout() {
+  try {
+    checkingOut.value = true
+    const type = orgStore.subscriptionStatus === 'active' ? 'renewal' : 'new'
+    const response = await ApiService.checkoutSubscription(renewPlan.value, renewMonths.value, type)
     
-    function viewAllPlans() {
-      // Navigate to Plan & Billing section
-      activeSection.value = 'billing'
-    }
-    
-    function manageUsers() {
-      // Navigate to User Management section
-      activeSection.value = 'users'
-    }
-    
-    function contactSupport() {
-      // Navigate to Contact Support section
-      activeSection.value = 'support'
-    }
-
-    // Billing & Subscription methods
-    async function loadBillingHistory() {
-      try {
-        billingLoading.value = true
-        const response = await ApiService.getBillingHistory()
-        if (response.success) {
-          billingHistory.value = response.data || []
+    if (response.success && response.data) {
+      if (response.data.checkout_url) {
+        // Store invoice ID for verification after redirect
+        if (response.data.invoice_id) {
+          localStorage.setItem('gosevia_pending_invoice', response.data.invoice_id)
         }
-      } catch (err) {
-        console.error('Failed to load billing history:', err)
-      } finally {
-        billingLoading.value = false
+        // Redirect to Xendit checkout page
+        window.location.href = response.data.checkout_url
+      } else if (response.data.mode === 'manual') {
+        // Xendit not configured — show instructions
+        showRenewModal.value = false
+        showSuccessMessage(response.data.instructions || 'Please contact support to complete payment.')
       }
+    } else {
+      error.value = response.error || 'Failed to create checkout session'
     }
+  } catch (err) {
+    console.error('Checkout error:', err)
+    error.value = err.response?.data?.message || 'Failed to process payment. Please try again.'
+  } finally {
+    checkingOut.value = false
+  }
+}
 
-    function getRenewTotal() {
-      const prices = { basic: 2499, growth: 3999 }
-      const base = prices[renewPlan.value] || 2499
-      let total = base * renewMonths.value
-      // Apply discount for longer periods
-      if (renewMonths.value >= 12) total = Math.round(total * 0.9)
-      else if (renewMonths.value >= 6) total = Math.round(total * 0.95)
-      return total
+async function handleCancelSubscription() {
+  try {
+    cancelling.value = true
+    const response = await ApiService.cancelSubscription()
+    if (response.success) {
+      showCancelModal.value = false
+      showSuccessMessage(response.message || 'Subscription cancelled.')
+      // Refresh subscription status
+      await orgStore.loadSubscriptionStatus()
+    } else {
+      error.value = response.error || 'Failed to cancel subscription'
     }
+  } catch (err) {
+    console.error('Cancel error:', err)
+    error.value = 'Failed to cancel subscription. Please try again.'
+  } finally {
+    cancelling.value = false
+  }
+}
 
-    async function handleCheckout() {
-      try {
-        checkingOut.value = true
-        const type = orgStore.subscriptionStatus === 'active' ? 'renewal' : 'new'
-        const response = await ApiService.checkoutSubscription(renewPlan.value, renewMonths.value, type)
-        
-        if (response.success && response.data) {
-          if (response.data.checkout_url) {
-            // Store invoice ID for verification after redirect
-            if (response.data.invoice_id) {
-              localStorage.setItem('gosevia_pending_invoice', response.data.invoice_id)
-            }
-            // Redirect to Xendit checkout page
-            window.location.href = response.data.checkout_url
-          } else if (response.data.mode === 'manual') {
-            // Xendit not configured — show instructions
-            showRenewModal.value = false
-            showSuccessMessage(response.data.instructions || 'Please contact support to complete payment.')
-          }
-        } else {
-          error.value = response.error || 'Failed to create checkout session'
-        }
-      } catch (err) {
-        console.error('Checkout error:', err)
-        error.value = err.response?.data?.message || 'Failed to process payment. Please try again.'
-      } finally {
-        checkingOut.value = false
-      }
-    }
+async function checkPaymentReturn() {
+  // Check if user is returning from a payment checkout
+  const urlParams = new URLSearchParams(window.location.search)
+  const paymentStatus = urlParams.get('payment')
+  // Retrieve invoice ID stored before Xendit redirect
+  const invoiceId = localStorage.getItem('gosevia_pending_invoice')
 
-    async function handleCancelSubscription() {
-      try {
-        cancelling.value = true
-        const response = await ApiService.cancelSubscription()
-        if (response.success) {
-          showCancelModal.value = false
-          showSuccessMessage(response.message || 'Subscription cancelled.')
-          // Refresh subscription status
-          await orgStore.loadSubscriptionStatus()
-        } else {
-          error.value = response.error || 'Failed to cancel subscription'
-        }
-      } catch (err) {
-        console.error('Cancel error:', err)
-        error.value = 'Failed to cancel subscription. Please try again.'
-      } finally {
-        cancelling.value = false
-      }
-    }
-
-    async function checkPaymentReturn() {
-      // Check if user is returning from a payment checkout
-      const urlParams = new URLSearchParams(window.location.search)
-      const paymentStatus = urlParams.get('payment')
-      // Retrieve invoice ID stored before Xendit redirect
-      const invoiceId = localStorage.getItem('gosevia_pending_invoice')
-
-      if (paymentStatus === 'success' && invoiceId) {
-        activeSection.value = 'billing'
-        localStorage.removeItem('gosevia_pending_invoice')
-        try {
-          const response = await ApiService.verifyPayment(invoiceId)
-          if (response.success && response.data?.status === 'paid') {
-            showSuccessMessage('🎉 Payment successful! Your subscription is now active.')
-            await orgStore.loadSubscriptionStatus()
-            await orgStore.loadPlanData()
-            await loadBillingHistory()
-          } else if (response.data?.status === 'pending') {
-            showSuccessMessage('Payment is being processed. Your subscription will be activated shortly.')
-          }
-        } catch (err) {
-          console.error('Payment verification error:', err)
-        }
-        // Clean URL parameters
-        window.history.replaceState({}, '', window.location.pathname)
-      } else if (paymentStatus === 'success' && !invoiceId) {
-        // Xendit redirected but no stored invoice — just refresh status
-        activeSection.value = 'billing'
-        showSuccessMessage('Payment received! Refreshing your subscription status...')
+  if (paymentStatus === 'success' && invoiceId) {
+    activeSection.value = 'billing'
+    localStorage.removeItem('gosevia_pending_invoice')
+    try {
+      const response = await ApiService.verifyPayment(invoiceId)
+      if (response.success && response.data?.status === 'paid') {
+        showSuccessMessage('🎉 Payment successful! Your subscription is now active.')
         await orgStore.loadSubscriptionStatus()
         await orgStore.loadPlanData()
         await loadBillingHistory()
-        window.history.replaceState({}, '', window.location.pathname)
-      } else if (paymentStatus === 'failed' || paymentStatus === 'cancelled') {
-        activeSection.value = 'billing'
-        localStorage.removeItem('gosevia_pending_invoice')
-        error.value = 'Payment was not completed. You can try again anytime.'
-        window.history.replaceState({}, '', window.location.pathname)
+      } else if (response.data?.status === 'pending') {
+        showSuccessMessage('Payment is being processed. Your subscription will be activated shortly.')
       }
+    } catch (err) {
+      console.error('Payment verification error:', err)
     }
-
-    function formatPaymentMethod(method) {
-      if (!method) return '—'
-      const methods = {
-        // Xendit payment method/channel names
-        'CREDIT_CARD': '💳 Credit Card',
-        'DEBIT_CARD': '💳 Debit Card',
-        'GCASH': 'GCash',
-        'GRABPAY': 'GrabPay',
-        'PAYMAYA': 'Maya',
-        'SHOPEEPAY': 'ShopeePay',
-        'BANK_TRANSFER': '🏦 Bank Transfer',
-        'RETAIL_OUTLET': '🏪 OTC Payment',
-        // Lowercase fallbacks
-        'card': '💳 Card',
-        'gcash': 'GCash',
-        'grab_pay': 'GrabPay',
-        'paymaya': 'Maya',
-        'simulated': '🛠 Simulated',
-      }
-      return methods[method] || method
-    }
-
-    function formatDate(dateStr) {
-      if (!dateStr) return ''
-      return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-    }
-    
-    // Plan-related methods
-    async function loadPlanData() {
-      try {
-        // Try to load plan from API
-        const planResponse = await ApiService.getCurrentPlan()
-        
-        if (planResponse.success && planResponse.data) {
-          const plan = planResponse.data.plan
-          currentPlan.value = {
-            slug: plan.slug,
-            name: plan.name,
-            price: plan.price,
-            tagline: plan.display?.tagline || '',
-            featureSummary: plan.display?.feature_summary || []
-          }
-          
-          if (planResponse.data.usage) {
-            planUsage.value = planResponse.data.usage
-          }
-          
-          if (planResponse.data.upgrade_available) {
-            upgradeAvailable.value = planResponse.data.upgrade_available
-          }
-        }
-        
-        // Load plan comparison
-        planComparisonData.value = getPlanComparison()
-        
-      } catch (err) {
-        console.log('Plan data load error (using defaults):', err.message)
-        // Use default plan data from local config
-        planComparisonData.value = getPlanComparison()
-      }
-    }
-    
-    function formatPrice(price) {
-      if (typeof price === 'string') return price
-      return price.toLocaleString()
-    }
-    
-    function isPlanHigher(planA, planB) {
-      const levelA = PLAN_HIERARCHY[planA] || 0
-      const levelB = PLAN_HIERARCHY[planB] || 0
-      return levelA > levelB
-    }
-    
-    function getFeaturesByCategory(category) {
-      if (!planComparisonData.value) return []
-      return planComparisonData.value.features.filter(f => f.category === category)
-    }
-    
-    async function requestUpgrade(planSlug) {
-      try {
-        const response = await ApiService.requestPlanUpgrade(planSlug)
-        if (response.success) {
-          showSuccessMessage(response.message || 'Upgrade request submitted!')
-        } else {
-          error.value = response.error || 'Failed to request upgrade'
-        }
-      } catch (err) {
-        console.error('Upgrade request error:', err)
-        showSuccessMessage('Plan upgrade request received. Our team will contact you shortly.')
-      }
-    }
-    
-    // Temporary tier switch for development
-    async function switchTierTemporarily(planSlug) {
-      try {
-        switchingTier.value = true
-        
-        // Call backend API to switch tier
-        const response = await ApiService.switchTierDev(planSlug)
-        
-        if (response.success) {
-          // Update local state
-          currentPlan.value = {
-            slug: planSlug,
-            name: PLANS[planSlug].name,
-            price: PLANS[planSlug].price,
-            tagline: PLANS[planSlug].display.tagline,
-            featureSummary: PLANS[planSlug].display.featureSummary
-          }
-          
-          // Update usage limits
-          planUsage.value.users.limit = PLANS[planSlug].limits.users
-          planUsage.value.users.remaining = PLANS[planSlug].limits.users - planUsage.value.users.current
-          
-          // Update invoice limits
-          const invoiceLimit = PLANS[planSlug].limits.invoicesPerMonth
-          planUsage.value.invoices.limit = invoiceLimit
-          planUsage.value.invoices.remaining = invoiceLimit !== null 
-            ? invoiceLimit - planUsage.value.invoices.current 
-            : null
-          
-          showSuccessMessage(`Switched to ${PLANS[planSlug].name} plan! Refresh the page to see all changes.`)
-          
-          // Reload page after short delay to apply all changes
-          setTimeout(() => {
-            window.location.reload()
-          }, 1500)
-        } else {
-          error.value = response.error || 'Failed to switch tier'
-        }
-      } catch (err) {
-        console.error('Tier switch error:', err)
-        error.value = 'Failed to switch tier. Check console for details.'
-      } finally {
-        switchingTier.value = false
-      }
-    }
-    
-    // Apply test subscription status for development
-    async function applyTestSubscriptionStatus() {
-      try {
-        applyingSubscriptionStatus.value = true
-        
-        const response = await ApiService.simulateSubscriptionStatus(
-          testSubscriptionStatus.value,
-          testSubscriptionStatus.value === 'trial' ? testTrialDays.value : null
-        )
-        
-        if (response.success) {
-          showSuccessMessage(`Subscription status set to '${testSubscriptionStatus.value}'`)
-          
-          // Reload subscription status in store
-          await orgStore.loadSubscriptionStatus()
-          
-          // Reload page to show trial banner / expired overlay changes
-          setTimeout(() => {
-            window.location.reload()
-          }, 1500)
-        } else {
-          error.value = response.error || 'Failed to update subscription status'
-        }
-      } catch (err) {
-        console.error('Subscription status error:', err)
-        error.value = 'Failed to update subscription status. Check console for details.'
-      } finally {
-        applyingSubscriptionStatus.value = false
-      }
-    }
-    
-    // User Management Functions
-    async function loadUsers() {
-      try {
-        usersLoading.value = true
-        const response = await ApiService.getUsers()
-        
-        if (response.users) {
-          users.value = response.users
-          // Update usage from meta if available
-          if (response.meta) {
-            planUsage.value.users = {
-              current: response.meta.total,
-              limit: response.meta.limit,
-              remaining: response.meta.remaining
-            }
-          }
-        }
-      } catch (err) {
-        console.error('Failed to load users:', err)
-      } finally {
-        usersLoading.value = false
-      }
-    }
-    
-    function showAddUserModal() {
-      if (planUsage.value.users.remaining === 0) {
-        showSuccessMessage('User limit reached. Please upgrade your plan to add more users.')
-        return
-      }
-      // Reset form and errors
-      error.value = null
-      userForm.value = {
-        name: '',
-        email: '',
-        role: 'staff',
-        password: ''
-      }
-      editingUser.value = null
-      temporaryPassword.value = null
-      showUserModal.value = true
-    }
-    
-    function closeUserModal() {
-      showUserModal.value = false
-      editingUser.value = null
-      temporaryPassword.value = null
-      error.value = null
-      userForm.value = {
-        name: '',
-        email: '',
-        role: 'staff',
-        password: ''
-      }
-    }
-    
-    async function saveUser() {
-      try {
-        savingUser.value = true
-        error.value = null
-        
-        const userData = {
-          name: userForm.value.name,
-          email: userForm.value.email,
-          role: userForm.value.role
-        }
-        
-        // Only include password if provided
-        if (userForm.value.password) {
-          userData.password = userForm.value.password
-        }
-        
-        if (editingUser.value) {
-          // Update existing user
-          const response = await ApiService.updateUser(editingUser.value.id, userData)
-          showSuccessMessage('User updated successfully!')
-          closeUserModal()
-          await loadUsers()
-        } else {
-          // Create new user
-          const response = await ApiService.createUser(userData)
-          
-          if (response.temporary_password) {
-            temporaryPassword.value = response.temporary_password
-          } else {
-            showSuccessMessage('User created successfully!')
-            closeUserModal()
-          }
-          await loadUsers()
-        }
-      } catch (err) {
-        console.error('Failed to save user:', err)
-        error.value = err.response?.data?.message || err.response?.data?.error || 'Failed to save user'
-      } finally {
-        savingUser.value = false
-      }
-    }
-    
-    async function updateUserRole(user, newRole) {
-      try {
-        await ApiService.updateUser(user.id, { role: newRole })
-        // Update local state
-        const index = users.value.findIndex(u => u.id === user.id)
-        if (index !== -1) {
-          users.value[index].role = newRole
-          users.value[index].role_label = newRole === 'admin' ? 'Admin' : 'Staff'
-        }
-        showSuccessMessage(`${user.name}'s role updated to ${newRole}`)
-      } catch (err) {
-        console.error('Failed to update user role:', err)
-        error.value = err.response?.data?.message || 'Failed to update user role'
-        // Reload to revert
-        await loadUsers()
-      }
-    }
-    
-    async function confirmDeleteUser(user) {
-      if (!confirm(`Are you sure you want to remove ${user.name}? This action cannot be undone.`)) {
-        return
-      }
-      
-      try {
-        await ApiService.deleteUser(user.id)
-        showSuccessMessage(`${user.name} has been removed`)
-        await loadUsers()
-      } catch (err) {
-        console.error('Failed to delete user:', err)
-        error.value = err.response?.data?.message || 'Failed to remove user'
-      }
-    }
-    
-    function copyPassword() {
-      if (temporaryPassword.value) {
-        navigator.clipboard.writeText(temporaryPassword.value)
-        showSuccessMessage('Password copied to clipboard!')
-      }
-    }
-    
-    // Role Permissions Functions
-    async function loadRolePermissions() {
-      try {
-        const response = await ApiService.getSettings()
-        if (response.data?.role_permissions) {
-          rolePermissions.value = {
-            ...rolePermissions.value,
-            ...response.data.role_permissions
-          }
-        }
-      } catch (err) {
-        console.error('Failed to load role permissions:', err)
-      }
-    }
-    
-    async function saveRolePermissions() {
-      try {
-        await ApiService.updateSettings({
-          role_permissions: rolePermissions.value
-        })
-        showSuccessMessage('Role permissions updated!')
-      } catch (err) {
-        console.error('Failed to save role permissions:', err)
-        error.value = 'Failed to save role permissions'
-      }
-    }
-    
-    // Support form submission
-    async function submitSupportRequest() {
-      try {
-        sendingSupport.value = true
-        error.value = null
-        
-        // For now, open email client with pre-filled content
-        const subject = encodeURIComponent(`[${supportForm.value.subject}] Support Request`)
-        const body = encodeURIComponent(
-          `From: ${supportForm.value.email}\n\n` +
-          `Topic: ${supportForm.value.subject}\n\n` +
-          `Message:\n${supportForm.value.message}`
-        )
-        
-        window.location.href = `mailto:support@gosevia.com?subject=${subject}&body=${body}`
-        
-        // Reset form
-        supportForm.value = {
-          email: '',
-          subject: '',
-          message: ''
-        }
-        
-        showSuccessMessage('Opening your email client to send the support request...')
-      } catch (err) {
-        console.error('Failed to submit support request:', err)
-        error.value = 'Failed to submit support request. Please email us directly at support@gosevia.com'
-      } finally {
-        sendingSupport.value = false
-      }
-    }
-    
-    // Clear messages when section changes
-    watch(activeSection, () => {
-      error.value = null
-      successMessage.value = ''
-    })
-    
-    // Lifecycle
-    onMounted(() => {
-      loadSettingsData()
-      loadBillingHistory()
-      checkPaymentReturn()
-    })
-    
-    return {
-      loading,
-      error,
-      successMessage,
-      activeSection,
-      settings,
-      organizationInfo,
-      userProfile,
-      orgStore,
-      // Password change
-      passwordForm,
-      passwordLoading,
-      passwordError,
-      passwordSuccess,
-      showCurrentPassword,
-      showNewPassword,
-      passwordStrengthPercent,
-      passwordStrengthClass,
-      passwordStrengthColor,
-      passwordStrengthText,
-      isPasswordFormValid,
-      handleChangePassword,
-      // Plan data
-      currentPlan,
-      planUsage,
-      upgradeAvailable,
-      availablePlans,
-      featureCategories,
-      showUpgradeModal,
-      switchingTier,
-      showOrgEditModal,
-      savingOrg,
-      orgEditForm,
-      // User management state
-      users,
-      usersLoading,
-      showUserModal,
-      savingUser,
-      userForm,
-      editingUser,
-      temporaryPassword,
-      currentUserId,
-      // Template state
-      templates,
-      activeTemplateId,
-      templatesLoading,
-      showTemplateEditor,
-      editingTemplate,
-      savingTemplate,
-      templateConfig,
-      canEditTemplates,
-      // Methods
-      loadSettingsData,
-      updateSettings,
-      updateProfile,
-      formatBusinessType,
-      formatPricingMode,
-      getSectionTitle,
-      editOrganization,
-      closeOrgEditModal,
-      handleLogoUpload,
-      removeLogo,
-      saveOrganization,
-      // Template methods
-      loadTemplates,
-      selectTemplate,
-      openTemplateEditor,
-      closeTemplateEditor,
-      activateTemplate,
-      saveTemplateConfig,
-      resetTemplateConfig,
-      // User management methods
-      loadUsers,
-      showAddUserModal,
-      closeUserModal,
-      saveUser,
-      updateUserRole,
-      confirmDeleteUser,
-      copyPassword,
-      // Role permissions
-      rolePermissions,
-      saveRolePermissions,
-      // Support form
-      supportForm,
-      sendingSupport,
-      submitSupportRequest,
-      // Other methods
-      upgradePlan,
-      viewAllPlans,
-      manageUsers,
-      contactSupport,
-      formatPrice,
-      isPlanHigher,
-      getFeaturesByCategory,
-      requestUpgrade,
-      switchTierTemporarily,
-      // Subscription testing
-      testSubscriptionStatus,
-      testTrialDays,
-      applyingSubscriptionStatus,
-      applyTestSubscriptionStatus,
-      // Billing & Subscription
-      billingHistory,
-      billingLoading,
-      showCancelModal,
-      showRenewModal,
-      cancelling,
-      checkingOut,
-      renewPlan,
-      renewMonths,
-      getRenewTotal,
-      handleCheckout,
-      handleCancelSubscription,
-      loadBillingHistory,
-      formatPaymentMethod,
-      formatDate,
-      subscription: orgStore.subscription,
-    }
+    // Clean URL parameters
+    window.history.replaceState({}, '', window.location.pathname)
+  } else if (paymentStatus === 'success' && !invoiceId) {
+    // Xendit redirected but no stored invoice — just refresh status
+    activeSection.value = 'billing'
+    showSuccessMessage('Payment received! Refreshing your subscription status...')
+    await orgStore.loadSubscriptionStatus()
+    await orgStore.loadPlanData()
+    await loadBillingHistory()
+    window.history.replaceState({}, '', window.location.pathname)
+  } else if (paymentStatus === 'failed' || paymentStatus === 'cancelled') {
+    activeSection.value = 'billing'
+    localStorage.removeItem('gosevia_pending_invoice')
+    error.value = 'Payment was not completed. You can try again anytime.'
+    window.history.replaceState({}, '', window.location.pathname)
   }
 }
+
+function formatPaymentMethod(method) {
+  if (!method) return '—'
+  const methods = {
+    // Xendit payment method/channel names
+    'CREDIT_CARD': '💳 Credit Card',
+    'DEBIT_CARD': '💳 Debit Card',
+    'GCASH': 'GCash',
+    'GRABPAY': 'GrabPay',
+    'PAYMAYA': 'Maya',
+    'SHOPEEPAY': 'ShopeePay',
+    'BANK_TRANSFER': '🏦 Bank Transfer',
+    'RETAIL_OUTLET': '🏪 OTC Payment',
+    // Lowercase fallbacks
+    'card': '💳 Card',
+    'gcash': 'GCash',
+    'grab_pay': 'GrabPay',
+    'paymaya': 'Maya',
+    'simulated': '🛠 Simulated',
+  }
+  return methods[method] || method
+}
+
+function formatDate(dateStr) {
+  if (!dateStr) return ''
+  return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+// Plan-related methods
+async function loadPlanData() {
+  try {
+    // Try to load plan from API
+    const planResponse = await ApiService.getCurrentPlan()
+    
+    if (planResponse.success && planResponse.data) {
+      const plan = planResponse.data.plan
+      currentPlan.value = {
+        slug: plan.slug,
+        name: plan.name,
+        price: plan.price,
+        tagline: plan.display?.tagline || '',
+        featureSummary: plan.display?.feature_summary || []
+      }
+      
+      if (planResponse.data.usage) {
+        planUsage.value = planResponse.data.usage
+      }
+      
+      if (planResponse.data.upgrade_available) {
+        upgradeAvailable.value = planResponse.data.upgrade_available
+      }
+    }
+    
+    // Load plan comparison
+    planComparisonData.value = getPlanComparison()
+    
+  } catch (err) {
+    console.log('Plan data load error (using defaults):', err.message)
+    // Use default plan data from local config
+    planComparisonData.value = getPlanComparison()
+  }
+}
+
+function formatPrice(price) {
+  if (typeof price === 'string') return price
+  return price.toLocaleString()
+}
+
+function isPlanHigher(planA, planB) {
+  const levelA = PLAN_HIERARCHY[planA] || 0
+  const levelB = PLAN_HIERARCHY[planB] || 0
+  return levelA > levelB
+}
+
+function getFeaturesByCategory(category) {
+  if (!planComparisonData.value) return []
+  return planComparisonData.value.features.filter(f => f.category === category)
+}
+
+async function requestUpgrade(planSlug) {
+  try {
+    const response = await ApiService.requestPlanUpgrade(planSlug)
+    if (response.success) {
+      showSuccessMessage(response.message || 'Upgrade request submitted!')
+    } else {
+      error.value = response.error || 'Failed to request upgrade'
+    }
+  } catch (err) {
+    console.error('Upgrade request error:', err)
+    showSuccessMessage('Plan upgrade request received. Our team will contact you shortly.')
+  }
+}
+
+// Temporary tier switch for development
+async function switchTierTemporarily(planSlug) {
+  try {
+    switchingTier.value = true
+    
+    // Call backend API to switch tier
+    const response = await ApiService.switchTierDev(planSlug)
+    
+    if (response.success) {
+      // Update local state
+      currentPlan.value = {
+        slug: planSlug,
+        name: PLANS[planSlug].name,
+        price: PLANS[planSlug].price,
+        tagline: PLANS[planSlug].display.tagline,
+        featureSummary: PLANS[planSlug].display.featureSummary
+      }
+      
+      // Update usage limits
+      planUsage.value.users.limit = PLANS[planSlug].limits.users
+      planUsage.value.users.remaining = PLANS[planSlug].limits.users - planUsage.value.users.current
+      
+      // Update invoice limits
+      const invoiceLimit = PLANS[planSlug].limits.invoicesPerMonth
+      planUsage.value.invoices.limit = invoiceLimit
+      planUsage.value.invoices.remaining = invoiceLimit !== null 
+        ? invoiceLimit - planUsage.value.invoices.current 
+        : null
+      
+      showSuccessMessage(`Switched to ${PLANS[planSlug].name} plan! Refresh the page to see all changes.`)
+      
+      // Reload page after short delay to apply all changes
+      setTimeout(() => {
+        window.location.reload()
+      }, 1500)
+    } else {
+      error.value = response.error || 'Failed to switch tier'
+    }
+  } catch (err) {
+    console.error('Tier switch error:', err)
+    error.value = 'Failed to switch tier. Check console for details.'
+  } finally {
+    switchingTier.value = false
+  }
+}
+
+// Apply test subscription status for development
+async function applyTestSubscriptionStatus() {
+  try {
+    applyingSubscriptionStatus.value = true
+    
+    const response = await ApiService.simulateSubscriptionStatus(
+      testSubscriptionStatus.value,
+      testSubscriptionStatus.value === 'trial' ? testTrialDays.value : null
+    )
+    
+    if (response.success) {
+      showSuccessMessage(`Subscription status set to '${testSubscriptionStatus.value}'`)
+      
+      // Reload subscription status in store
+      await orgStore.loadSubscriptionStatus()
+      
+      // Reload page to show trial banner / expired overlay changes
+      setTimeout(() => {
+        window.location.reload()
+      }, 1500)
+    } else {
+      error.value = response.error || 'Failed to update subscription status'
+    }
+  } catch (err) {
+    console.error('Subscription status error:', err)
+    error.value = 'Failed to update subscription status. Check console for details.'
+  } finally {
+    applyingSubscriptionStatus.value = false
+  }
+}
+
+// User Management Functions
+async function loadUsers() {
+  try {
+    usersLoading.value = true
+    const response = await ApiService.getUsers()
+    
+    if (response.users) {
+      users.value = response.users
+      // Update usage from meta if available
+      if (response.meta) {
+        planUsage.value.users = {
+          current: response.meta.total,
+          limit: response.meta.limit,
+          remaining: response.meta.remaining
+        }
+      }
+    }
+  } catch (err) {
+    console.error('Failed to load users:', err)
+  } finally {
+    usersLoading.value = false
+  }
+}
+
+function showAddUserModal() {
+  if (planUsage.value.users.remaining === 0) {
+    showSuccessMessage('User limit reached. Please upgrade your plan to add more users.')
+    return
+  }
+  // Reset form and errors
+  error.value = null
+  userForm.value = {
+    name: '',
+    email: '',
+    role: 'staff',
+    password: ''
+  }
+  editingUser.value = null
+  temporaryPassword.value = null
+  showUserModal.value = true
+}
+
+function closeUserModal() {
+  showUserModal.value = false
+  editingUser.value = null
+  temporaryPassword.value = null
+  error.value = null
+  userForm.value = {
+    name: '',
+    email: '',
+    role: 'staff',
+    password: ''
+  }
+}
+
+async function saveUser() {
+  try {
+    savingUser.value = true
+    error.value = null
+    
+    const userData = {
+      name: userForm.value.name,
+      email: userForm.value.email,
+      role: userForm.value.role
+    }
+    
+    // Only include password if provided
+    if (userForm.value.password) {
+      userData.password = userForm.value.password
+    }
+    
+    if (editingUser.value) {
+      // Update existing user
+      const response = await ApiService.updateUser(editingUser.value.id, userData)
+      showSuccessMessage('User updated successfully!')
+      closeUserModal()
+      await loadUsers()
+    } else {
+      // Create new user
+      const response = await ApiService.createUser(userData)
+      
+      if (response.temporary_password) {
+        temporaryPassword.value = response.temporary_password
+      } else {
+        showSuccessMessage('User created successfully!')
+        closeUserModal()
+      }
+      await loadUsers()
+    }
+  } catch (err) {
+    console.error('Failed to save user:', err)
+    error.value = err.response?.data?.message || err.response?.data?.error || 'Failed to save user'
+  } finally {
+    savingUser.value = false
+  }
+}
+
+async function updateUserRole(user, newRole) {
+  try {
+    await ApiService.updateUser(user.id, { role: newRole })
+    // Update local state
+    const index = users.value.findIndex(u => u.id === user.id)
+    if (index !== -1) {
+      users.value[index].role = newRole
+      users.value[index].role_label = newRole === 'admin' ? 'Admin' : 'Staff'
+    }
+    showSuccessMessage(`${user.name}'s role updated to ${newRole}`)
+  } catch (err) {
+    console.error('Failed to update user role:', err)
+    error.value = err.response?.data?.message || 'Failed to update user role'
+    // Reload to revert
+    await loadUsers()
+  }
+}
+
+async function confirmDeleteUser(user) {
+  if (!confirm(`Are you sure you want to remove ${user.name}? This action cannot be undone.`)) {
+    return
+  }
+  
+  try {
+    await ApiService.deleteUser(user.id)
+    showSuccessMessage(`${user.name} has been removed`)
+    await loadUsers()
+  } catch (err) {
+    console.error('Failed to delete user:', err)
+    error.value = err.response?.data?.message || 'Failed to remove user'
+  }
+}
+
+function copyPassword() {
+  if (temporaryPassword.value) {
+    navigator.clipboard.writeText(temporaryPassword.value)
+    showSuccessMessage('Password copied to clipboard!')
+  }
+}
+
+// Role Permissions Functions
+async function loadRolePermissions() {
+  try {
+    const response = await ApiService.getSettings()
+    if (response.data?.role_permissions) {
+      rolePermissions.value = {
+        ...rolePermissions.value,
+        ...response.data.role_permissions
+      }
+    }
+  } catch (err) {
+    console.error('Failed to load role permissions:', err)
+  }
+}
+
+async function saveRolePermissions() {
+  try {
+    await ApiService.updateSettings({
+      role_permissions: rolePermissions.value
+    })
+    showSuccessMessage('Role permissions updated!')
+  } catch (err) {
+    console.error('Failed to save role permissions:', err)
+    error.value = 'Failed to save role permissions'
+  }
+}
+
+// Support form submission
+async function submitSupportRequest() {
+  try {
+    sendingSupport.value = true
+    error.value = null
+    
+    // For now, open email client with pre-filled content
+    const subject = encodeURIComponent(`[${supportForm.value.subject}] Support Request`)
+    const body = encodeURIComponent(
+      `From: ${supportForm.value.email}\n\n` +
+      `Topic: ${supportForm.value.subject}\n\n` +
+      `Message:\n${supportForm.value.message}`
+    )
+    
+    window.location.href = `mailto:support@gosevia.com?subject=${subject}&body=${body}`
+    
+    // Reset form
+    supportForm.value = {
+      email: '',
+      subject: '',
+      message: ''
+    }
+    
+    showSuccessMessage('Opening your email client to send the support request...')
+  } catch (err) {
+    console.error('Failed to submit support request:', err)
+    error.value = 'Failed to submit support request. Please email us directly at support@gosevia.com'
+  } finally {
+    sendingSupport.value = false
+  }
+}
+
+// Clear messages when section changes
+watch(activeSection, () => {
+  error.value = null
+  successMessage.value = ''
+})
+
+// Lifecycle
+onMounted(() => {
+  loadSettingsData()
+  loadBillingHistory()
+  checkPaymentReturn()
+})
+
 </script>
 
 <style scoped>
 /* Settings Container */
 .settings-container {
-  background: var(--gosevia-bg, #f8fafc);
+  background: #f4f6fa;
   min-height: 100vh;
   width: 100%;
+  font-family: 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
 }
 
 .main-content {
@@ -3232,16 +3111,16 @@ export default {
 /* Settings Layout */
 .settings-layout {
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: 270px 1fr;
   min-height: 100vh;
 }
 
 /* Settings Sidebar */
 .settings-sidebar {
-  background: #0e1a2a;
+  background: #0e1726;
   color: #dbe5f0;
   padding: 18px;
-  border-right: 1px solid #2b3a52;
+  border-right: 1px solid #1e2d42;
 }
 
 .brand-section {
@@ -3257,7 +3136,7 @@ export default {
 .brand-logo {
   width: 28px;
   height: 28px;
-  background: rgba(255, 107, 95, 0.2);
+  background: rgba(232, 103, 74, 0.2);
   border-radius: 8px;
   display: flex;
   align-items: center;
@@ -3293,7 +3172,7 @@ export default {
   display: block;
   background: transparent;
   color: #cbd5e1;
-  border: 1px solid #2b3a52;
+  border: 1px solid #1e2d42;
   padding: 8px 10px;
   border-radius: 10px;
   font-weight: 600;
@@ -3307,13 +3186,13 @@ export default {
 .nav-chip.active {
   background: #162435;
   color: #fff;
-  border-color: #3b4a67;
+  border-color: #2b3d56;
   text-decoration: none;
 }
 
 .nav-chip.active {
   background: #162435;
-  border-color: var(--gosevia-accent, #ff6b5f);
+  border-color: #e8674a;
 }
 
 /* Plan Card */
@@ -3333,7 +3212,7 @@ export default {
 }
 
 .plan-name {
-  color: var(--gosevia-accent, #ff7b6e);
+  color: #e8674a;
   font-size: 16px;
   font-weight: 700;
 }
@@ -3352,17 +3231,17 @@ export default {
   gap: 8px;
   margin-bottom: 10px;
   font-size: 14px;
-  color: var(--muted, #6b7280);
+  color: #6b7280;
 }
 
 .breadcrumb-link {
-  color: var(--gosevia-accent, #ff6b5f);
+  color: #e8674a;
   text-decoration: none;
   font-weight: 500;
 }
 
 .breadcrumb-separator {
-  color: var(--muted, #9ca3af);
+  color: #9ca3af;
 }
 
 /* Page Title */
@@ -3370,15 +3249,15 @@ h1 {
   margin: 0 0 24px;
   font-size: 28px;
   font-weight: 800;
-  color: var(--gosevia-dark, #0f172a);
+  color: #0f172a;
 }
 
 /* Settings Cards */
 .settings-card {
   background: #fff;
-  border: 1px solid var(--border, #e5e7eb);
+  border: 1px solid #e5e7eb;
   border-radius: 14px;
-  box-shadow: var(--shadow, 0 2px 8px rgba(17,24,39,.06));
+  box-shadow: 0 2px 8px rgba(17,24,39,.06);
   padding: 22px;
   margin-bottom: 18px;
 }
@@ -3387,11 +3266,11 @@ h1 {
   margin: 0 0 16px;
   font-size: 20px;
   font-weight: 700;
-  color: var(--gosevia-dark, #0f172a);
+  color: #0f172a;
 }
 
 .section-description {
-  color: var(--muted, #6b7280);
+  color: #6b7280;
   margin: 0 0 20px;
   font-size: 15px;
   line-height: 1.5;
@@ -3419,12 +3298,12 @@ h1 {
 
 .info-label {
   font-size: 14px;
-  color: var(--muted, #6b7280);
+  color: #6b7280;
   font-weight: 500;
 }
 
 .info-value {
-  color: var(--gosevia-dark, #122132);
+  color: #0f172a;
   font-weight: 600;
   font-size: 15px;
 }
@@ -3453,7 +3332,7 @@ h1 {
   width: 100%;
   display: grid;
   place-items: center;
-  border: 2px dashed var(--border, #d1d5db);
+  border: 2px dashed #d1d5db;
   border-radius: 12px;
   color: #9aa4b2;
   font-size: 48px;
@@ -3471,14 +3350,14 @@ h1 {
 .plan-price {
   font-size: 28px;
   font-weight: 800;
-  color: var(--gosevia-dark, #0f172a);
+  color: #0f172a;
   margin-bottom: 12px;
 }
 
 .plan-period {
   font-size: 14px;
   font-weight: 600;
-  color: var(--muted, #6b7280);
+  color: #6b7280;
 }
 
 .plan-features {
@@ -3488,7 +3367,7 @@ h1 {
 }
 
 .plan-features li {
-  color: var(--gosevia-dark, #374151);
+  color: #374151;
   margin-bottom: 4px;
   font-size: 14px;
 }
@@ -3505,18 +3384,18 @@ h1 {
 .plan-name-display {
   font-size: 18px;
   font-weight: 700;
-  color: var(--gosevia-dark, #0f172a);
+  color: #0f172a;
   margin-bottom: 4px;
 }
 
 .plan-price-display {
   font-size: 16px;
-  color: var(--muted, #6b7280);
+  color: #6b7280;
   margin-bottom: 8px;
 }
 
 .plan-link .link {
-  color: var(--gosevia-accent, #ff6b5f);
+  color: #e8674a;
   text-decoration: none;
   font-weight: 600;
   font-size: 14px;
@@ -3540,8 +3419,8 @@ h1 {
 
 .action-button {
   background: transparent;
-  border: 1px solid var(--border, #e5e7eb);
-  color: var(--gosevia-dark, #374151);
+  border: 1px solid #e5e7eb;
+  color: #374151;
   padding: 10px 16px;
   border-radius: 8px;
   cursor: pointer;
@@ -3551,9 +3430,9 @@ h1 {
 }
 
 .action-button:hover {
-  background: var(--gosevia-light, #f8f9fa);
-  border-color: var(--gosevia-accent, #ff6b5f);
-  color: var(--gosevia-accent, #ff6b5f);
+  background: #f4f6fa;
+  border-color: #e8674a;
+  color: #e8674a;
 }
 
 /* Module Toggles */
@@ -3565,7 +3444,7 @@ h1 {
 
 .toggle-item {
   padding: 16px;
-  border: 1px solid var(--border-light, #eef2f7);
+  border: 1px solid #eef2f7;
   border-radius: 12px;
   background: #fafbfc;
 }
@@ -3576,7 +3455,7 @@ h1 {
   gap: 12px;
   cursor: pointer;
   font-weight: 600;
-  color: var(--gosevia-dark, #0f172a);
+  color: #0f172a;
   margin-bottom: 8px;
 }
 
@@ -3609,7 +3488,7 @@ h1 {
 }
 
 .toggle-input:checked + .toggle-slider {
-  background-color: var(--gosevia-accent, #ff6b5f);
+  background-color: #e8674a;
 }
 
 .toggle-input:checked + .toggle-slider:before {
@@ -3618,7 +3497,7 @@ h1 {
 
 .toggle-description {
   font-size: 14px;
-  color: var(--muted, #6b7280);
+  color: #6b7280;
   margin: 0;
   line-height: 1.4;
 }
@@ -3631,7 +3510,7 @@ h1 {
 .form-label {
   display: block;
   font-weight: 600;
-  color: var(--gosevia-dark, #374151);
+  color: #374151;
   margin-bottom: 8px;
   font-size: 14px;
 }
@@ -3639,7 +3518,7 @@ h1 {
 .form-control {
   width: 100%;
   padding: 10px 14px;
-  border: 1px solid var(--border, #d1d5db);
+  border: 1px solid #d1d5db;
   border-radius: 8px;
   font-size: 15px;
   background: #fff;
@@ -3648,13 +3527,13 @@ h1 {
 
 .form-control:focus {
   outline: none;
-  border-color: var(--gosevia-accent, #ff6b5f);
-  box-shadow: 0 0 0 3px rgba(255, 107, 95, 0.1);
+  border-color: #e8674a;
+  box-shadow: 0 0 0 3px rgba(232, 103, 74, 0.1);
 }
 
 .form-control:read-only {
   background-color: #f8f9fa;
-  color: var(--muted, #6b7280);
+  color: #6b7280;
 }
 
 .form-control.is-invalid {
@@ -3678,7 +3557,7 @@ h1 {
 .tax-suffix {
   font-size: 16px;
   font-weight: 600;
-  color: var(--muted, #6b7280);
+  color: #6b7280;
 }
 
 /* Password Input Wrapper */
@@ -3697,7 +3576,7 @@ h1 {
   right: 12px;
   background: none;
   border: none;
-  color: var(--muted, #6b7280);
+  color: #6b7280;
   cursor: pointer;
   padding: 4px;
   display: flex;
@@ -3706,7 +3585,7 @@ h1 {
 }
 
 .password-toggle:hover {
-  color: var(--gosevia-dark, #1f2a44);
+  color: #1f2a44;
 }
 
 /* Password Strength Indicator */
@@ -3746,7 +3625,7 @@ h1 {
 
 .help-text {
   font-size: 13px;
-  color: var(--muted, #6b7280);
+  color: #6b7280;
   margin: 6px 0 0;
   line-height: 1.4;
 }
@@ -3757,35 +3636,36 @@ h1 {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: var(--gosevia-accent, #ff6b5f);
+  background: #e8674a;
   color: #fff;
   font-weight: 700;
   border: 0;
-  border-radius: 12px;
-  padding: 12px 16px;
+  border-radius: 10px;
+  padding: 10px 16px;
   text-decoration: none;
   cursor: pointer;
-  box-shadow: 0 8px 18px rgba(255,110,97,.35);
-  transition: all 0.2s ease;
+  font-family: inherit;
+  box-shadow: 0 4px 12px rgba(232,103,74,0.25);
+  transition: all 0.15s ease;
   font-size: 14px;
 }
 
 .btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 25px rgba(255,110,97,.4);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(232,103,74,0.35);
   color: #fff;
   text-decoration: none;
 }
 
 .btn.btn-primary {
-  background: var(--gosevia-accent, #ff6b5f);
+  background: #e8674a;
 }
 
 .btn.btn-secondary {
   background: #fff;
   color: #111827;
-  border: 1px solid var(--border, #e5e7eb);
-  box-shadow: var(--shadow, 0 2px 8px rgba(17,24,39,.06));
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 2px 8px rgba(17,24,39,.06);
 }
 
 .btn.btn-secondary:hover {
@@ -3797,7 +3677,7 @@ h1 {
 .form-actions {
   margin-top: 24px;
   padding-top: 16px;
-  border-top: 1px solid var(--border, #e5e7eb);
+  border-top: 1px solid #e5e7eb;
   display: flex;
   justify-content: flex-end;
 }
@@ -3811,7 +3691,7 @@ h1 {
 .empty-state {
   text-align: center;
   padding: 40px 20px;
-  color: var(--muted, #6b7280);
+  color: #6b7280;
 }
 
 .empty-state i {
@@ -3936,7 +3816,7 @@ h1 {
 
 .usage-bar {
   height: 100%;
-  background: #3b82f6;
+  background: #e8674a;
   border-radius: 4px;
   transition: width 0.3s ease;
 }
@@ -4023,7 +3903,7 @@ h1 {
 }
 
 .plan-card.current {
-  border-color: #3b82f6;
+  border-color: #e8674a;
 }
 
 .plan-card.highlight {
@@ -4198,7 +4078,7 @@ h1 {
 /* Responsive Design */
 @media (max-width: 1200px) {
   .settings-layout {
-    grid-template-columns: 250px 1fr;
+    grid-template-columns: 240px 1fr;
   }
   
   .org-info-card .card-content {
@@ -4306,7 +4186,7 @@ h1 {
 .user-avatar {
   width: 44px;
   height: 44px;
-  background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+  background: linear-gradient(135deg, #e8674a, #f09c7c);
   color: #fff;
   border-radius: 50%;
   display: flex;
@@ -4341,8 +4221,8 @@ h1 {
 }
 
 .user-badge {
-  background: #dbeafe;
-  color: #1e40af;
+  background: #fef4f2;
+  color: #e8674a;
   padding: 4px 10px;
   border-radius: 20px;
   font-size: 12px;
@@ -4359,7 +4239,7 @@ h1 {
 }
 
 .upgrade-hint a {
-  color: #3b82f6;
+  color: #e8674a;
   text-decoration: none;
 }
 
@@ -4504,8 +4384,8 @@ h1 {
 }
 
 .tier-switch-option.active {
-  border-color: #3b82f6;
-  background: #eff6ff;
+  border-color: #e8674a;
+  background: #fef4f2;
 }
 
 .tier-switch-option .tier-info h4 {
@@ -4721,8 +4601,8 @@ h1 {
 
 .form-control:focus {
   outline: none;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+  border-color: #e8674a;
+  box-shadow: 0 0 0 3px rgba(232, 103, 74, 0.1);
 }
 
 .form-control::placeholder {
@@ -4775,7 +4655,7 @@ textarea.form-control {
   width: 40px;
   height: 40px;
   border: 3px solid #e5e7eb;
-  border-top-color: #3b82f6;
+  border-top-color: #e8674a;
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
@@ -4801,8 +4681,8 @@ textarea.form-control {
 }
 
 .template-card:hover {
-  border-color: #3b82f6;
-  box-shadow: 0 4px 12px rgba(59, 130, 246, 0.15);
+  border-color: #e8674a;
+  box-shadow: 0 4px 12px rgba(232, 103, 74, 0.15);
 }
 
 .template-card.active {
@@ -5241,8 +5121,8 @@ textarea.form-control {
 
 .form-group input:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  border-color: #e8674a;
+  box-shadow: 0 0 0 3px rgba(232, 103, 74, 0.1);
 }
 
 .role-selector {
@@ -5276,12 +5156,12 @@ textarea.form-control {
 }
 
 .role-option input[type="radio"]:checked + .role-card {
-  border-color: #2563eb;
-  background: #eff6ff;
+  border-color: #e8674a;
+  background: #fef4f2;
 }
 
 .role-option input[type="radio"]:focus + .role-card {
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
+  box-shadow: 0 0 0 3px rgba(232, 103, 74, 0.2);
 }
 
 .role-icon {
@@ -5294,7 +5174,7 @@ textarea.form-control {
 }
 
 .role-option input[type="radio"]:checked + .role-card span:last-child {
-  color: #1d4ed8;
+  color: #e8674a;
 }
 
 .input-hint {
@@ -5304,19 +5184,22 @@ textarea.form-control {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  background: #e8674a;
   color: white;
   border: none;
   padding: 12px 24px;
-  border-radius: 8px;
+  border-radius: 10px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s;
+  font-family: inherit;
+  box-shadow: 0 4px 12px rgba(232,103,74,0.25);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, #1d4ed8 0%, #1e40af 100%);
+  background: #d4573c;
   transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(232,103,74,0.35);
 }
 
 .btn-primary:disabled {
@@ -5361,15 +5244,15 @@ textarea.form-control {
 }
 
 .user-item.current-user {
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
+  background: #fef4f2;
+  border: 1px solid #f9c4b8;
 }
 
 .user-avatar {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+  background: linear-gradient(135deg, #e8674a 0%, #f09c7c 100%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -5395,8 +5278,8 @@ textarea.form-control {
 
 .user-name .you-badge {
   font-size: 11px;
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: #fef4f2;
+  color: #e8674a;
   padding: 2px 8px;
   border-radius: 10px;
   font-weight: 500;
@@ -5419,8 +5302,8 @@ textarea.form-control {
 
 .user-role-select:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+  border-color: #e8674a;
+  box-shadow: 0 0 0 2px rgba(232, 103, 74, 0.1);
 }
 
 .user-role-select:disabled {
@@ -5478,8 +5361,8 @@ textarea.form-control {
 
 .role-select:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
+  border-color: #e8674a;
+  box-shadow: 0 0 0 2px rgba(232, 103, 74, 0.1);
 }
 
 .role-select:disabled {
@@ -5510,15 +5393,15 @@ textarea.form-control {
 }
 
 .you-tag {
-  color: #2563eb;
+  color: #e8674a;
   font-size: 12px;
   font-weight: 500;
   margin-left: 4px;
 }
 
 .user-badge {
-  background: #dbeafe;
-  color: #1d4ed8;
+  background: #fef4f2;
+  color: #e8674a;
   font-size: 11px;
   padding: 4px 10px;
   border-radius: 12px;
@@ -5552,7 +5435,7 @@ textarea.form-control {
 }
 
 .add-user-section .upgrade-hint a {
-  color: #2563eb;
+  color: #e8674a;
   text-decoration: none;
   font-weight: 500;
 }
@@ -5699,8 +5582,8 @@ textarea.form-control {
 
 .role-option.active .role-content,
 .role-option:has(input:checked) .role-content {
-  border-color: #2563eb;
-  background: #eff6ff;
+  border-color: #e8674a;
+  background: #fef4f2;
 }
 
 .role-icon {
@@ -5735,8 +5618,8 @@ textarea.form-control {
 
 .form-control:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  border-color: #e8674a;
+  box-shadow: 0 0 0 3px rgba(232, 103, 74, 0.1);
 }
 
 .form-control:disabled {
@@ -5815,7 +5698,7 @@ textarea.form-control {
 }
 
 .plan-badge {
-  background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
+  background: linear-gradient(135deg, #e8674a 0%, #f09c7c 100%);
   color: white;
   font-size: 11px;
   padding: 4px 10px;
@@ -5995,8 +5878,8 @@ textarea.form-control {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
-  border: 1px solid #93c5fd;
+  background: linear-gradient(135deg, #fef4f2 0%, #fde8e3 100%);
+  border: 1px solid #f9c4b8;
   border-radius: 12px;
   padding: 16px 24px;
 }
@@ -6021,7 +5904,7 @@ textarea.form-control {
 .email-link {
   font-size: 18px;
   font-weight: 600;
-  color: #1d4ed8;
+  color: #e8674a;
   text-decoration: none;
 }
 
@@ -6066,8 +5949,8 @@ textarea.form-control {
 
 .form-control:focus {
   outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+  border-color: #e8674a;
+  box-shadow: 0 0 0 3px rgba(232, 103, 74, 0.1);
 }
 
 .form-control:disabled {
@@ -6229,15 +6112,15 @@ textarea.form-control {
   transition: all 0.2s ease;
   position: relative;
 }
-.renew-plan-card:hover { border-color: #93c5fd; }
-.renew-plan-card.selected { border-color: #3b82f6; background: #eff6ff; }
-.renew-plan-card.highlight { border-color: #93c5fd; }
+.renew-plan-card:hover { border-color: #f9c4b8; }
+.renew-plan-card.selected { border-color: #e8674a; background: #fef4f2; }
+.renew-plan-card.highlight { border-color: #f9c4b8; }
 .renew-plan-card .popular-tag {
   position: absolute;
   top: -9px;
   left: 50%;
   transform: translateX(-50%);
-  background: #3b82f6;
+  background: #e8674a;
   color: white;
   font-size: 10px;
   font-weight: 600;
@@ -6279,8 +6162,8 @@ textarea.form-control {
   transition: all 0.15s ease;
   position: relative;
 }
-.month-option:hover { border-color: #93c5fd; }
-.month-option.active { border-color: #3b82f6; background: #eff6ff; color: #1d4ed8; }
+.month-option:hover { border-color: #f9c4b8; }
+.month-option.active { border-color: #e8674a; background: #fef4f2; color: #d4573c; }
 .save-badge {
   display: block;
   font-size: 10px;

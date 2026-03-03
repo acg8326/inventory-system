@@ -1,509 +1,316 @@
 <template>
-  <div class="page">
-    <div class="page-header">
-      <div class="header-content">
-        <h1>Invoice #INV-{{ String(invoice?.id).padStart(4, '0') }}</h1>
-        <div class="header-actions">
-          <span 
-            class="pill" 
-            :class="getStatusClass(invoice?.status)"
-          >
-            {{ formatStatus(invoice?.status) }}
-          </span>
-          <button 
-            class="btn secondary" 
-            @click="goBack"
-          >
-            <i class="bi bi-arrow-left"></i>
-            Back to Invoices
-          </button>
+  <div class="invoice-detail-page">
+    <!-- Toast Notification -->
+    <Transition name="toast">
+      <div v-if="successMessage" class="toast toast-success">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        {{ successMessage }}
+      </div>
+    </Transition>
+    <Transition name="toast">
+      <div v-if="errorMessage" class="toast toast-error">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+        {{ errorMessage }}
+      </div>
+    </Transition>
+
+    <!-- Eyebrow -->
+    <div class="eyebrow-label">Invoice Detail</div>
+
+    <!-- Header Row -->
+    <div class="detail-header">
+      <div class="header-left">
+        <h1>Invoice #INV-{{ String(invoice?.id || '').padStart(4, '0') }}</h1>
+        <span class="status-pill" :class="getStatusClass(invoice?.status)">
+          {{ formatStatus(invoice?.status) }}
+        </span>
+      </div>
+      <button class="btn-back" @click="goBack">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+        Back to Invoices
+      </button>
+    </div>
+
+    <!-- Loading State -->
+    <div v-if="isLoading" class="loading-state">
+      <div class="spinner"></div>
+      <p>Loading invoice...</p>
+    </div>
+
+    <!-- Error State -->
+    <div v-else-if="error" class="error-state">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <p>{{ error }}</p>
+      <button class="btn-secondary" @click="loadInvoice">Retry</button>
+    </div>
+
+    <!-- Invoice Content -->
+    <div v-else-if="invoice" class="invoice-body">
+      <!-- Info Grid Card -->
+      <div class="info-card">
+        <div class="info-grid">
+          <div class="info-block">
+            <span class="info-label">CLIENT</span>
+            <span class="info-value">{{ getClientName(invoice.client_id) }}</span>
+          </div>
+          <div class="info-block">
+            <span class="info-label">CREATED</span>
+            <span class="info-value">{{ formatDate(invoice.created_at) }}</span>
+          </div>
+          <div class="info-block">
+            <span class="info-label">DUE DATE</span>
+            <span class="info-value">{{ formatDate(invoice.due_date) || 'Not set' }}</span>
+          </div>
+          <div class="info-block">
+            <span class="info-label">STATUS</span>
+            <span class="status-badge" :class="getStatusClass(invoice.status)">
+              {{ formatStatus(invoice.status) }}
+            </span>
+          </div>
         </div>
       </div>
 
-      <!-- Loading State -->
-      <div v-if="isLoading" class="loading-state">
-        <div class="spinner"></div>
-        <p>Loading invoice...</p>
-      </div>
-
-      <!-- Error State -->
-      <div v-else-if="error" class="error-state">
-        <i class="bi bi-exclamation-triangle"></i>
-        <p>{{ error }}</p>
-        <button class="btn secondary" @click="loadInvoice">Retry</button>
-      </div>
-
-      <!-- Invoice Content -->
-      <div v-else-if="invoice" class="invoice-content">
-        <!-- Invoice Header Info -->
-        <div class="section">
-          <div class="invoice-info-grid">
-            <div class="info-item">
-              <label>Client</label>
-              <span>{{ getClientName(invoice.client_id) }}</span>
-            </div>
-            <div class="info-item">
-              <label>Created</label>
-              <span>{{ formatDate(invoice.created_at) }}</span>
-            </div>
-            <div class="info-item">
-              <label>Due Date</label>
-              <span>{{ formatDate(invoice.due_date) || 'Not set' }}</span>
-            </div>
-            <div class="info-item">
-              <label>Status</label>
-              <span 
-                class="badge" 
-                :class="getStatusClass(invoice.status)"
-              >
-                {{ formatStatus(invoice.status) }}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <!-- Line Items (Editable if draft) -->
-        <div class="section card">
-          <div class="section-header">
-            <h2>Invoice Items</h2>
-            <button 
-              v-if="invoice.status === 'draft'"
-              class="btn secondary"
-              @click="toggleEditMode"
-            >
-              <i class="bi bi-pencil"></i>
-              {{ isEditMode ? 'Cancel Edit' : 'Edit Invoice' }}
-            </button>
-          </div>
-
-          <!-- Edit Mode -->
-          <div v-if="isEditMode && invoice.status === 'draft'">
-            <!-- Line Items Header -->
-            <div class="line-items-header">
-              <div class="grid-header">
-                <span>Product</span>
-                <span>Catalog Price</span>
-                <span>Final Price</span>
-                <span>Qty</span>
-                <span>Discount %</span>
-                <span>Tax Rate</span>
-                <span>Total</span>
-                <span>Actions</span>
-              </div>
-            </div>
-
-            <!-- Editable Line Items -->
-            <div class="line-items">
-              <div 
-                v-for="(line, index) in editForm.lines" 
-                :key="index"
-                class="line-item"
-              >
-                <div class="line-grid">
-                  <!-- Product Selection -->
-                  <select 
-                    v-model="line.product_id" 
-                    class="input"
-                    @change="updateLineFromProduct(index)"
-                    :disabled="isSubmitting"
-                  >
-                    <option value="">Choose product...</option>
-                    <option 
-                      v-for="product in products" 
-                      :key="product.id" 
-                      :value="product.id"
-                    >
-                      {{ product.name }}
-                    </option>
-                  </select>
-
-                  <!-- Catalog Price -->
-                  <input 
-                    v-model.number="line.catalog_price" 
-                    type="number" 
-                    step="0.01"
-                    min="0"
-                    class="input price-input"
-                    readonly
-                    :disabled="isSubmitting"
-                  />
-
-                  <!-- Final Price -->
-                  <input 
-                    v-model.number="line.final_price" 
-                    type="number" 
-                    step="0.01"
-                    min="0"
-                    class="input price-input"
-                    @input="calculateEditTotals"
-                    :disabled="isSubmitting"
-                  />
-
-                  <!-- Quantity -->
-                  <input 
-                    v-model.number="line.qty" 
-                    type="number" 
-                    min="1"
-                    class="input qty-input"
-                    @input="calculateEditTotals"
-                    :disabled="isSubmitting"
-                  />
-
-                  <!-- Line Discount -->
-                  <input 
-                    v-model.number="line.line_discount_value" 
-                    type="number" 
-                    step="0.1"
-                    min="0"
-                    max="100"
-                    class="input discount-input"
-                    @input="calculateEditTotals"
-                    :disabled="isSubmitting"
-                  />
-
-                  <!-- Tax Rate -->
-                  <input 
-                    v-model.number="line.tax_rate" 
-                    type="number" 
-                    step="0.1"
-                    min="0"
-                    max="100"
-                    class="input tax-input"
-                    @input="calculateEditTotals"
-                    :disabled="isSubmitting"
-                  />
-
-                  <!-- Line Total -->
-                  <div class="line-total">
-                    ₱{{ formatPrice(getEditLineTotal(line)) }}
-                  </div>
-
-                  <!-- Remove Button -->
-                  <button 
-                    type="button"
-                    class="btn-remove" 
-                    @click="removeEditLine(index)"
-                    :disabled="isSubmitting || editForm.lines.length === 1"
-                    title="Remove line item"
-                  >
-                    <i class="bi bi-trash"></i>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div class="divider"></div>
-
-            <!-- Add Line Item Button -->
-            <button 
-              type="button"
-              class="btn-add-line" 
-              @click="addEditLine"
-              :disabled="isSubmitting"
-            >
-              <i class="bi bi-plus"></i>
-              Add line item
-            </button>
-
-            <div class="divider"></div>
-
-            <!-- Save/Cancel Buttons -->
-            <div class="edit-actions">
-              <button 
-                class="btn secondary" 
-                @click="cancelEdit"
-                :disabled="isSubmitting"
-              >
-                Cancel
-              </button>
-              <button 
-                class="btn primary" 
-                @click="saveChanges"
-                :disabled="isSubmitting"
-              >
-                <span v-if="isSubmitting" class="spinner"></span>
-                <i v-else class="bi bi-save"></i>
-                Save Changes
-              </button>
-            </div>
-          </div>
-
-          <!-- View Mode -->
-          <div v-else>
-            <div class="readonly-line-items">
-              <table class="table">
-                <thead>
-                  <tr>
-                    <th>Item</th>
-                    <th>Qty</th>
-                    <th>Unit Price</th>
-                    <th>Discount</th>
-                    <th>Tax Rate</th>
-                    <th>Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="line in invoiceLines" :key="line.id">
-                    <td>
-                      <div class="item-info">
-                        <strong>{{ getProductName(line.product_id) }}</strong>
-                        <div v-if="line.final_price !== line.catalog_price" class="manual-price-note">
-                          Manual pricing applied
-                        </div>
-                      </div>
-                    </td>
-                    <td>{{ line.qty }}</td>
-                    <td>₱{{ formatPrice(line.final_price) }}</td>
-                    <td>
-                      <span v-if="line.line_discount_value > 0">
-                        {{ line.line_discount_type === 'percent' ? line.line_discount_value + '%' : '₱' + formatPrice(line.line_discount_value) }}
-                      </span>
-                      <span v-else>—</span>
-                    </td>
-                    <td>
-                      <span v-if="line.tax_rate > 0">{{ line.tax_rate }}%</span>
-                      <span v-else>—</span>
-                    </td>
-                    <td class="amount">₱{{ formatPrice(line.qty * line.final_price) }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <!-- Totals Section -->
-        <div class="section">
-          <div class="totals-container">
-            <div class="totals">
-              <div class="totals-grid">
-                <div class="total-row">
-                  <span>Subtotal</span>
-                  <span>₱{{ formatPrice(invoice.subtotal) }}</span>
-                </div>
-                <div class="total-row">
-                  <span>Discount</span>
-                  <span>−₱{{ formatPrice(invoice.discount_total) }}</span>
-                </div>
-                <div class="total-row">
-                  <span>Tax</span>
-                  <span>₱{{ formatPrice(invoice.tax_total) }}</span>
-                </div>
-                <div class="total-row grand-total">
-                  <span>Total</span>
-                  <span>₱{{ formatPrice(invoice.grand_total) }}</span>
-                </div>
-              </div>
-              
-              <div v-if="invoice.has_manual_pricing" class="manual-pricing-note">
-                <i class="bi bi-info-circle"></i>
-                This invoice includes manual pricing adjustments
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Action Buttons -->
-        <div class="footer-actions">
-          <button 
+      <!-- Line Items Card -->
+      <div class="items-card">
+        <div class="card-header">
+          <h2>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+            Invoice Items
+          </h2>
+          <button
             v-if="invoice.status === 'draft'"
-            class="btn secondary" 
+            class="btn-secondary btn-sm"
             @click="toggleEditMode"
           >
-            <i class="bi bi-pencil"></i>
-            Edit Invoice
-          </button>
-          
-          <button 
-            v-if="invoice.status === 'draft'"
-            class="btn primary" 
-            @click="showFinalizeModal = true"
-          >
-            <i class="bi bi-check-circle"></i>
-            Finalize Invoice
-          </button>
-          
-          <button 
-            class="btn secondary" 
-            @click="printInvoice"
-          >
-            <i class="bi bi-printer"></i>
-            Print
-          </button>
-          
-          <button 
-            class="btn secondary" 
-            @click="emailInvoice"
-          >
-            <i class="bi bi-envelope"></i>
-            Email
-          </button>
-          
-          <button 
-            v-if="invoice.status === 'draft'"
-            class="btn danger" 
-            @click="deleteInvoice"
-          >
-            <i class="bi bi-trash"></i>
-            Delete
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            {{ isEditMode ? 'Cancel Edit' : 'Edit Invoice' }}
           </button>
         </div>
+
+        <!-- Edit Mode -->
+        <div v-if="isEditMode && invoice.status === 'draft'" class="edit-mode">
+          <div class="edit-grid-header">
+            <span>Product</span>
+            <span>Catalog Price</span>
+            <span>Final Price</span>
+            <span>Qty</span>
+            <span>Discount %</span>
+            <span>Tax Rate</span>
+            <span>Total</span>
+            <span></span>
+          </div>
+
+          <div class="edit-lines">
+            <div v-for="(line, index) in editForm.lines" :key="index" class="edit-line-item">
+              <select v-model="line.product_id" class="form-input" @change="updateLineFromProduct(index)" :disabled="isSubmitting">
+                <option value="">Choose product...</option>
+                <option v-for="product in products" :key="product.id" :value="product.id">{{ product.name }}</option>
+              </select>
+              <input v-model.number="line.catalog_price" type="number" step="0.01" min="0" class="form-input" readonly :disabled="isSubmitting" />
+              <input v-model.number="line.final_price" type="number" step="0.01" min="0" class="form-input" @input="calculateEditTotals" :disabled="isSubmitting" />
+              <input v-model.number="line.qty" type="number" min="1" class="form-input" @input="calculateEditTotals" :disabled="isSubmitting" />
+              <input v-model.number="line.line_discount_value" type="number" step="0.1" min="0" max="100" class="form-input" @input="calculateEditTotals" :disabled="isSubmitting" />
+              <input v-model.number="line.tax_rate" type="number" step="0.1" min="0" max="100" class="form-input" @input="calculateEditTotals" :disabled="isSubmitting" />
+              <div class="line-total-cell">₱{{ formatPrice(getEditLineTotal(line)) }}</div>
+              <button class="btn-remove" @click="removeEditLine(index)" :disabled="isSubmitting || editForm.lines.length === 1" title="Remove">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <button class="btn-add-line" @click="addEditLine" :disabled="isSubmitting">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add line item
+          </button>
+
+          <div class="edit-actions">
+            <button class="btn-secondary" @click="cancelEdit" :disabled="isSubmitting">Cancel</button>
+            <button class="btn-primary" @click="saveChanges" :disabled="isSubmitting">
+              <div v-if="isSubmitting" class="spinner-sm"></div>
+              <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+              Save Changes
+            </button>
+          </div>
+        </div>
+
+        <!-- View Mode -->
+        <div v-else class="view-mode">
+          <table class="items-table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th>Qty</th>
+                <th>Unit Price</th>
+                <th>Discount</th>
+                <th>Tax Rate</th>
+                <th class="text-right">Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="line in invoiceLines" :key="line.id">
+                <td>
+                  <div class="item-name">{{ getProductName(line.product_id) }}</div>
+                  <div v-if="line.final_price !== line.catalog_price" class="manual-price-tag">Manual pricing</div>
+                </td>
+                <td>{{ line.qty }}</td>
+                <td>₱{{ formatPrice(line.final_price) }}</td>
+                <td>
+                  <span v-if="line.line_discount_value > 0">
+                    {{ line.line_discount_type === 'percent' ? line.line_discount_value + '%' : '₱' + formatPrice(line.line_discount_value) }}
+                  </span>
+                  <span v-else class="muted">—</span>
+                </td>
+                <td>
+                  <span v-if="line.tax_rate > 0">{{ line.tax_rate }}%</span>
+                  <span v-else class="muted">—</span>
+                </td>
+                <td class="text-right amount-col">₱{{ formatPrice(line.qty * line.final_price) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Totals -->
+      <div class="totals-row">
+        <div class="totals-card">
+          <div class="total-line">
+            <span>Subtotal</span>
+            <span>₱{{ formatPrice(invoice.subtotal) }}</span>
+          </div>
+          <div class="total-line">
+            <span>Discount</span>
+            <span>−₱{{ formatPrice(invoice.discount_total) }}</span>
+          </div>
+          <div class="total-line">
+            <span>Tax</span>
+            <span>₱{{ formatPrice(invoice.tax_total) }}</span>
+          </div>
+          <div class="total-line grand">
+            <span>Total</span>
+            <span>₱{{ formatPrice(invoice.grand_total) }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="invoice.has_manual_pricing" class="manual-note">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        This invoice includes manual pricing adjustments
+      </div>
+
+      <!-- Footer Actions -->
+      <div class="footer-actions">
+        <button v-if="invoice.status === 'draft'" class="btn-secondary" @click="toggleEditMode">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          Edit Invoice
+        </button>
+        <button v-if="invoice.status === 'draft'" class="btn-primary" @click="showFinalizeModal = true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          Finalize Invoice
+        </button>
+        <button class="btn-secondary" @click="printInvoice">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          Print
+        </button>
+        <button class="btn-secondary" @click="emailInvoice">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+          Email
+        </button>
+        <button v-if="invoice.status === 'draft'" class="btn-danger" @click="deleteInvoice">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          Delete
+        </button>
       </div>
     </div>
 
-    <!-- Finalize Confirmation Modal -->
-    <div v-if="showFinalizeModal" class="modal-overlay" @click="closeFinalizeModal">
-      <div class="modal" @click.stop>
-        <div class="modal-header">
+    <!-- Finalize Modal -->
+    <div v-if="showFinalizeModal" class="gs-modal-overlay" @click="closeFinalizeModal">
+      <div class="gs-modal" @click.stop>
+        <div class="gs-modal-header">
           <h2>Finalize Invoice</h2>
-          <button class="btn-close" @click="closeFinalizeModal">
-            <i class="bi bi-x"></i>
-          </button>
+          <button class="gs-modal-close" @click="closeFinalizeModal">&times;</button>
         </div>
-
-        <div class="modal-body">
-          <p class="lead">Are you sure you want to finalize this invoice?</p>
-          <div class="amounts">
-            <div class="amounts-row">
+        <div class="gs-modal-body">
+          <p class="modal-lead">Are you sure you want to finalize this invoice?</p>
+          <div class="modal-amounts">
+            <div class="modal-amount-row">
               <span>Subtotal</span>
               <strong>₱{{ formatPrice(invoice?.subtotal) }}</strong>
             </div>
-            <div class="amounts-row">
+            <div class="modal-amount-row">
               <span>Discount</span>
               <strong>−₱{{ formatPrice(invoice?.discount_total) }}</strong>
             </div>
-            <div class="amounts-row">
+            <div class="modal-amount-row">
               <span>Tax</span>
               <strong>₱{{ formatPrice(invoice?.tax_total) }}</strong>
             </div>
-            <div class="amounts-row total-row">
+            <div class="modal-amount-row grand">
               <span>Total</span>
               <span>₱{{ formatPrice(invoice?.grand_total) }}</span>
             </div>
           </div>
-          <div class="finalize-date">
-            Finalizing on {{ formatDateTime(new Date()) }}
-          </div>
+          <div class="finalize-date">Finalizing on {{ formatDateTime(new Date()) }}</div>
         </div>
-
-        <div class="modal-footer">
-          <button class="btn secondary" @click="closeFinalizeModal" :disabled="isProcessing">
-            Cancel
-          </button>
-          <button 
-            class="btn primary" 
-            @click="confirmFinalize"
-            :disabled="isProcessing"
-          >
-            <span v-if="isProcessing" class="spinner"></span>
+        <div class="gs-modal-footer">
+          <button class="btn-secondary" @click="closeFinalizeModal" :disabled="isProcessing">Cancel</button>
+          <button class="btn-primary" @click="confirmFinalize" :disabled="isProcessing">
+            <div v-if="isProcessing" class="spinner-sm"></div>
             Finalize Invoice
           </button>
         </div>
       </div>
     </div>
 
-    <!-- Email Invoice Modal -->
-    <div v-if="showEmailModal" class="modal-overlay" @click="closeEmailModal">
-      <div class="modal email-modal" @click.stop>
-        <div class="modal-header">
-          <h2><i class="bi bi-envelope"></i> Email Invoice</h2>
-          <button class="btn-close" @click="closeEmailModal">
-            <i class="bi bi-x"></i>
-          </button>
+    <!-- Email Modal -->
+    <div v-if="showEmailModal" class="gs-modal-overlay" @click="closeEmailModal">
+      <div class="gs-modal gs-modal-wide" @click.stop>
+        <div class="gs-modal-header">
+          <h2>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+            Email Invoice
+          </h2>
+          <button class="gs-modal-close" @click="closeEmailModal">&times;</button>
         </div>
-
-        <div class="modal-body">
-          <p class="lead">Send Invoice #INV-{{ String(invoice?.id).padStart(4, '0') }} to the client via email.</p>
-
+        <div class="gs-modal-body">
+          <p class="modal-lead">Send Invoice #INV-{{ String(invoice?.id).padStart(4, '0') }} to the client via email.</p>
           <div class="form-group">
-            <label for="emailTo">To</label>
-            <input
-              id="emailTo"
-              v-model="emailForm.to"
-              type="email"
-              class="form-control"
-              :placeholder="clientEmail || 'Client email'"
-            />
-            <small class="form-hint" v-if="clientEmail">Default: {{ clientEmail }}</small>
+            <label>To</label>
+            <input v-model="emailForm.to" type="email" class="form-input" :placeholder="clientEmail || 'Client email'" />
+            <small v-if="clientEmail" class="form-hint">Default: {{ clientEmail }}</small>
           </div>
-
           <div class="form-group">
-            <label for="emailSubject">Subject (optional)</label>
-            <input
-              id="emailSubject"
-              v-model="emailForm.subject"
-              type="text"
-              class="form-control"
-              placeholder="Leave blank to use default subject"
-            />
+            <label>Subject (optional)</label>
+            <input v-model="emailForm.subject" type="text" class="form-input" placeholder="Leave blank to use default subject" />
           </div>
-
           <div class="form-group">
-            <label for="emailMessage">Message (optional)</label>
-            <textarea
-              id="emailMessage"
-              v-model="emailForm.message"
-              class="form-control"
-              rows="4"
-              placeholder="Leave blank to use default message"
-            ></textarea>
+            <label>Message (optional)</label>
+            <textarea v-model="emailForm.message" class="form-input" rows="4" placeholder="Leave blank to use default message"></textarea>
           </div>
-
-          <div class="form-row">
-            <div class="form-group half">
-              <label for="emailCc">CC (optional)</label>
-              <input
-                id="emailCc"
-                v-model="emailForm.cc"
-                type="email"
-                class="form-control"
-                placeholder="CC email address"
-              />
+          <div class="form-row-half">
+            <div class="form-group">
+              <label>CC (optional)</label>
+              <input v-model="emailForm.cc" type="email" class="form-input" placeholder="CC email address" />
             </div>
-            <div class="form-group half">
-              <label for="emailBcc">BCC (optional)</label>
-              <input
-                id="emailBcc"
-                v-model="emailForm.bcc"
-                type="email"
-                class="form-control"
-                placeholder="BCC email address"
-              />
+            <div class="form-group">
+              <label>BCC (optional)</label>
+              <input v-model="emailForm.bcc" type="email" class="form-input" placeholder="BCC email address" />
             </div>
           </div>
-
-          <div class="email-info">
-            <i class="bi bi-paperclip"></i>
-            <span>A PDF copy of the invoice will be attached automatically.</span>
+          <div class="email-attachment-note">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            A PDF copy of the invoice will be attached automatically.
           </div>
         </div>
-
-        <div class="modal-footer">
-          <button class="btn secondary" @click="closeEmailModal" :disabled="isSendingEmail">
-            Cancel
-          </button>
-          <button
-            class="btn primary"
-            @click="confirmSendEmail"
-            :disabled="isSendingEmail"
-          >
-            <span v-if="isSendingEmail" class="spinner"></span>
-            <i v-else class="bi bi-send"></i>
+        <div class="gs-modal-footer">
+          <button class="btn-secondary" @click="closeEmailModal" :disabled="isSendingEmail">Cancel</button>
+          <button class="btn-primary" @click="confirmSendEmail" :disabled="isSendingEmail">
+            <div v-if="isSendingEmail" class="spinner-sm"></div>
+            <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
             {{ isSendingEmail ? 'Sending...' : 'Send Email' }}
           </button>
         </div>
       </div>
-    </div>
-
-    <!-- Success/Error Messages -->
-    <div v-if="successMessage" class="alert success">
-      <i class="bi bi-check-circle"></i>
-      {{ successMessage }}
-    </div>
-
-    <div v-if="errorMessage" class="alert error">
-      <i class="bi bi-exclamation-triangle"></i>
-      {{ errorMessage }}
     </div>
   </div>
 </template>
@@ -518,12 +325,9 @@ const router = useRouter()
 const route = useRoute()
 const orgStore = useOrganizationStore()
 
-// Default tax rate from org settings (Philippine VAT = 12%)
-const defaultTaxRate = computed(() => {
-  return orgStore.settings?.default_tax_rate ?? 12
-})
+const defaultTaxRate = computed(() => orgStore.settings?.default_tax_rate ?? 12)
 
-// State Management
+// State
 const invoice = ref(null)
 const invoiceLines = ref([])
 const clients = ref([])
@@ -537,124 +341,71 @@ const errorMessage = ref('')
 
 // Edit Mode
 const isEditMode = ref(false)
-const editForm = ref({
-  lines: []
-})
+const editForm = ref({ lines: [] })
 
 // Modals
 const showFinalizeModal = ref(false)
 const showEmailModal = ref(false)
 const isSendingEmail = ref(false)
-const emailForm = ref({
-  to: '',
-  subject: '',
-  message: '',
-  cc: '',
-  bcc: ''
-})
+const emailForm = ref({ to: '', subject: '', message: '', cc: '', bcc: '' })
 
-// Computed: get client email for the current invoice
 const clientEmail = computed(() => {
   if (!invoice.value) return ''
   const client = clients.value.find(c => c.id === invoice.value.client_id)
   return client?.email || ''
 })
 
-// Computed Properties
-const invoiceId = computed(() => {
-  return route.params.id
-})
+const invoiceId = computed(() => route.params.id)
 
 // Lifecycle
 onMounted(async () => {
-  // Load clients and products first
-  await Promise.all([
-    loadClients(),
-    loadProducts()
-  ])
-  
-  // Then load invoice (which will load invoice lines)
+  await Promise.all([loadClients(), loadProducts()])
   await loadInvoice()
 })
 
 // Methods
-const loadInvoice = async () => {
+async function loadInvoice() {
   try {
     isLoading.value = true
     error.value = ''
-    
-    console.log('Loading invoice ID:', invoiceId.value)
     const response = await ApiService.getInvoice(invoiceId.value)
-    console.log('Invoice API response:', response)
-    
     if (response) {
       invoice.value = response
-      // Load invoice lines from the response if available
-      if (response.lines && Array.isArray(response.lines)) {
-        invoiceLines.value = response.lines
-        console.log('Loaded invoice lines from response:', invoiceLines.value)
-      } else {
-        invoiceLines.value = []
-        console.log('No invoice lines in response')
-      }
+      invoiceLines.value = response.lines && Array.isArray(response.lines) ? response.lines : []
     } else {
       throw new Error('Invoice not found')
     }
   } catch (err) {
-    console.error('Error loading invoice:', err)
-    if (err.response?.status === 404) {
-      error.value = 'Invoice not found'
-    } else if (err.response?.status === 401) {
-      error.value = 'Please log in to view invoice'
-    } else {
-      error.value = err.response?.data?.message || err.message || 'Failed to load invoice'
-    }
+    if (err.response?.status === 404) error.value = 'Invoice not found'
+    else if (err.response?.status === 401) error.value = 'Please log in to view invoice'
+    else error.value = err.response?.data?.message || err.message || 'Failed to load invoice'
   } finally {
     isLoading.value = false
   }
 }
 
-const loadClients = async () => {
-  try {
-    const response = await ApiService.getClients()
-    clients.value = response || []
-  } catch (err) {
-    console.error('Error loading clients:', err)
-  }
+async function loadClients() {
+  try { const r = await ApiService.getClients(); clients.value = r || [] } catch (_) {}
 }
 
-const loadProducts = async () => {
-  try {
-    const response = await ApiService.getInventory()
-    products.value = response.data || []
-  } catch (err) {
-    console.error('Error loading products:', err)
-  }
+async function loadProducts() {
+  try { const r = await ApiService.getInventory(); products.value = r.data || [] } catch (_) {}
 }
 
-const toggleEditMode = () => {
-  if (isEditMode.value) {
-    cancelEdit()
-  } else {
-    startEdit()
-  }
-}
+function toggleEditMode() { isEditMode.value ? cancelEdit() : startEdit() }
 
-const startEdit = () => {
-  // Initialize edit form with current invoice lines
-  editForm.value.lines = invoiceLines.value.map(line => ({
-    id: line.id,
-    product_id: line.product_id,
-    qty: line.qty,
-    catalog_price: line.catalog_price || 0,
-    final_price: line.final_price,
-    line_discount_type: line.line_discount_type || 'percent',
-    line_discount_value: line.line_discount_value || 0,
-    tax_rate: line.tax_rate || 0
+function startEdit() {
+  editForm.value.lines = invoiceLines.value.map(l => ({
+    id: l.id,
+    product_id: l.product_id,
+    qty: l.qty,
+    catalog_price: l.catalog_price || 0,
+    final_price: l.final_price,
+    line_discount_type: l.line_discount_type || 'percent',
+    line_discount_value: l.line_discount_value || 0,
+    tax_rate: l.tax_rate || 0
   }))
-  
-  // If no lines, add a default line
-  if (editForm.value.lines.length === 0) {
+  if (!editForm.value.lines.length) {
     editForm.value.lines.push({
       product_id: '',
       qty: 1,
@@ -665,19 +416,17 @@ const startEdit = () => {
       tax_rate: 0
     })
   }
-  
   isEditMode.value = true
 }
 
-const cancelEdit = () => {
+function cancelEdit() {
   isEditMode.value = false
   editForm.value.lines = []
 }
 
-const updateLineFromProduct = (index) => {
+function updateLineFromProduct(index) {
   const line = editForm.value.lines[index]
   const product = products.value.find(p => p.id === line.product_id)
-  
   if (product) {
     line.catalog_price = parseFloat(product.catalog_price)
     line.final_price = parseFloat(product.catalog_price)
@@ -685,17 +434,14 @@ const updateLineFromProduct = (index) => {
   }
 }
 
-const calculateEditTotals = () => {
-  // Simple total calculation for preview
-  // In real implementation, this would call the calculation service
+function calculateEditTotals() {
+  // Recalculation handled by reactivity on line totals
 }
 
-const getEditLineTotal = (line) => {
+function getEditLineTotal(line) {
   if (!line.qty || !line.final_price) return 0
-  
   const baseTotal = line.qty * line.final_price
   let discountAmount = 0
-  
   if (line.line_discount_value > 0) {
     if (line.line_discount_type === 'percent') {
       discountAmount = baseTotal * (line.line_discount_value / 100)
@@ -703,14 +449,11 @@ const getEditLineTotal = (line) => {
       discountAmount = Math.min(line.line_discount_value, baseTotal)
     }
   }
-  
   const afterDiscount = baseTotal - discountAmount
-  const taxAmount = afterDiscount * ((line.tax_rate || 0) / 100)
-  
-  return afterDiscount + taxAmount
+  return afterDiscount + afterDiscount * ((line.tax_rate || 0) / 100)
 }
 
-const addEditLine = () => {
+function addEditLine() {
   editForm.value.lines.push({
     product_id: '',
     qty: 1,
@@ -722,992 +465,745 @@ const addEditLine = () => {
   })
 }
 
-const removeEditLine = (index) => {
+function removeEditLine(index) {
   if (editForm.value.lines.length > 1) {
     editForm.value.lines.splice(index, 1)
     calculateEditTotals()
   }
 }
 
-const saveChanges = async () => {
+async function saveChanges() {
   try {
     isSubmitting.value = true
     errorMessage.value = ''
-    
     const updateData = {
-      lines: editForm.value.lines.map(line => ({
-        product_id: line.product_id,
-        qty: line.qty,
-        catalog_price: line.catalog_price,
-        final_price: line.final_price,
-        line_discount_type: line.line_discount_type,
-        line_discount_value: line.line_discount_value || 0,
-        tax_rate: line.tax_rate || 0
+      lines: editForm.value.lines.map(l => ({
+        product_id: l.product_id,
+        qty: l.qty,
+        catalog_price: l.catalog_price,
+        final_price: l.final_price,
+        line_discount_type: l.line_discount_type,
+        line_discount_value: l.line_discount_value || 0,
+        tax_rate: l.tax_rate || 0
       }))
     }
-    
     const response = await ApiService.updateInvoice(invoiceId.value, updateData)
-    
-    // API now returns the updated invoice with lines directly
-    if (response && response.id) {
+    if (response?.id) {
       successMessage.value = 'Invoice updated successfully!'
-      
-      // Update local state with the response
       invoice.value = response
-      if (response.lines && Array.isArray(response.lines)) {
-        invoiceLines.value = response.lines
-      }
-      
+      if (response.lines && Array.isArray(response.lines)) invoiceLines.value = response.lines
       isEditMode.value = false
-      
-      setTimeout(() => {
-        successMessage.value = ''
-      }, 3000)
     } else {
       throw new Error(response?.error || response?.message || 'Failed to update invoice')
     }
   } catch (err) {
-    console.error('Error updating invoice:', err)
     errorMessage.value = err.response?.data?.message || err.response?.data?.error || err.message || 'Failed to update invoice'
   } finally {
     isSubmitting.value = false
   }
 }
 
-const confirmFinalize = async () => {
+async function confirmFinalize() {
   if (!invoice.value) return
-  
   try {
     isProcessing.value = true
     errorMessage.value = ''
-    
-    console.log('Finalizing invoice:', invoice.value.id)
     const response = await ApiService.finalizeInvoice(invoice.value.id)
-    console.log('Finalize response:', response)
-    
     if (response) {
       successMessage.value = 'Invoice finalized successfully!'
       invoice.value.status = 'final'
       invoice.value.finalized_at = new Date().toISOString()
       closeFinalizeModal()
-      
-      setTimeout(() => {
-        successMessage.value = ''
-      }, 3000)
     } else {
       throw new Error('Failed to finalize invoice')
     }
   } catch (err) {
-    console.error('Error finalizing invoice:', err)
     errorMessage.value = err.response?.data?.message || err.message || 'Failed to finalize invoice'
   } finally {
     isProcessing.value = false
   }
 }
 
-const deleteInvoice = async () => {
-  if (!confirm('Are you sure you want to delete this invoice? This action cannot be undone.')) {
-    return
-  }
-  
+async function deleteInvoice() {
+  if (!confirm('Are you sure you want to delete this invoice? This action cannot be undone.')) return
   try {
     const response = await ApiService.deleteInvoice(invoiceId.value)
-    
-    // API returns { success: true, id: ..., deleted: true }
     if (response && (response.success || response.deleted)) {
       successMessage.value = 'Invoice deleted successfully!'
-      setTimeout(() => {
-        router.push('/invoices')
-      }, 2000)
+      setTimeout(() => router.push('/invoices'), 2000)
     } else {
       throw new Error(response?.error || response?.message || 'Failed to delete invoice')
     }
   } catch (err) {
-    console.error('Error deleting invoice:', err)
     errorMessage.value = err.response?.data?.message || err.response?.data?.error || err.message || 'Failed to delete invoice'
   }
 }
 
-const printInvoice = () => {
-  // TODO: Implement print functionality
+function printInvoice() {
   successMessage.value = 'Print functionality coming soon!'
-  setTimeout(() => {
-    successMessage.value = ''
-  }, 3000)
 }
 
-const emailInvoice = () => {
-  // Pre-fill with client email
-  emailForm.value = {
-    to: clientEmail.value,
-    subject: '',
-    message: '',
-    cc: '',
-    bcc: ''
-  }
+function emailInvoice() {
+  emailForm.value = { to: clientEmail.value, subject: '', message: '', cc: '', bcc: '' }
   showEmailModal.value = true
 }
 
-const closeEmailModal = () => {
-  showEmailModal.value = false
-}
+function closeEmailModal() { showEmailModal.value = false }
 
-const confirmSendEmail = async () => {
+async function confirmSendEmail() {
   try {
     isSendingEmail.value = true
     errorMessage.value = ''
-
-    // Build options — only send non-empty fields
     const options = {}
     if (emailForm.value.to) options.to = emailForm.value.to
     if (emailForm.value.subject) options.subject = emailForm.value.subject
     if (emailForm.value.message) options.message = emailForm.value.message
     if (emailForm.value.cc) options.cc = emailForm.value.cc
     if (emailForm.value.bcc) options.bcc = emailForm.value.bcc
-
     const response = await ApiService.sendInvoiceEmail(invoiceId.value, options)
-
     showEmailModal.value = false
     successMessage.value = response?.message || 'Invoice emailed successfully!'
-
-    // Reload invoice to reflect any status change (draft → sent)
     await loadInvoice()
-
-    setTimeout(() => {
-      successMessage.value = ''
-    }, 5000)
   } catch (err) {
-    console.error('Error sending invoice email:', err)
-    errorMessage.value = err.response?.data?.message || err.message || 'Failed to send email. Please try again.'
-    setTimeout(() => {
-      errorMessage.value = ''
-    }, 5000)
+    errorMessage.value = err.response?.data?.message || err.message || 'Failed to send email.'
   } finally {
     isSendingEmail.value = false
   }
 }
 
-const goBack = () => {
-  router.push('/invoices')
+function goBack() { router.push('/invoices') }
+function closeFinalizeModal() { showFinalizeModal.value = false }
+
+function getClientName(id) {
+  return clients.value.find(c => c.id === id)?.name || 'Unknown Client'
 }
 
-const closeFinalizeModal = () => {
-  showFinalizeModal.value = false
+function getProductName(id) {
+  return products.value.find(p => p.id === id)?.name || 'Unknown Product'
 }
 
-// Helper Functions
-const getClientName = (clientId) => {
-  const client = clients.value.find(c => c.id === clientId)
-  return client ? client.name : 'Unknown Client'
+function getStatusClass(status) {
+  return {
+    draft: 'status-draft',
+    final: 'status-final',
+    paid: 'status-paid',
+    overdue: 'status-overdue'
+  }[status] || 'status-draft'
 }
 
-const getProductName = (productId) => {
-  const product = products.value.find(p => p.id === productId)
-  return product ? product.name : 'Unknown Product'
+function formatStatus(status) {
+  return { draft: 'Draft', final: 'Final', paid: 'Paid', overdue: 'Overdue' }[status] || status
 }
 
-const getStatusClass = (status) => {
-  const statusClasses = {
-    draft: 'secondary',
-    final: 'warning',
-    paid: 'success',
-    overdue: 'danger'
-  }
-  return statusClasses[status] || 'secondary'
-}
-
-const formatStatus = (status) => {
-  const statusLabels = {
-    draft: 'Draft',
-    final: 'Final', 
-    paid: 'Paid',
-    overdue: 'Overdue'
-  }
-  return statusLabels[status] || status
-}
-
-const formatDate = (dateString) => {
+function formatDate(dateString) {
   if (!dateString) return ''
-  const date = new Date(dateString)
-  return date.toLocaleDateString()
+  return new Date(dateString).toLocaleDateString('en-PH', { month: 'numeric', day: 'numeric', year: 'numeric' })
 }
 
-const formatDateTime = (date) => {
-  return date.toLocaleString()
+function formatDateTime(date) {
+  return date.toLocaleString('en-PH')
 }
 
-const formatPrice = (price) => {
-  const numPrice = parseFloat(price)
-  return isNaN(numPrice) ? '0.00' : numPrice.toFixed(2)
+function formatPrice(price) {
+  const n = parseFloat(price)
+  return isNaN(n) ? '0.00' : n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-// Clear messages after timeout
-watch(() => successMessage.value, (newValue) => {
-  if (newValue) {
-    setTimeout(() => {
-      successMessage.value = ''
-    }, 5000)
-  }
-})
-
-watch(() => errorMessage.value, (newValue) => {
-  if (newValue) {
-    setTimeout(() => {
-      errorMessage.value = ''
-    }, 7000)
-  }
-})
+// Auto-clear messages
+watch(() => successMessage.value, v => { if (v) setTimeout(() => successMessage.value = '', 5000) })
+watch(() => errorMessage.value, v => { if (v) setTimeout(() => errorMessage.value = '', 7000) })
 </script>
 
 <style scoped>
-.page {
-  width: 100%;
-  padding: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background: transparent;
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&display=swap');
+
+.invoice-detail-page {
+  font-family: 'DM Sans', sans-serif;
+  background: #f4f6fa;
   min-height: 100vh;
-  color: #1f2937;
-  /* Override global grid layout */
+  padding: 28px 32px;
+  color: #0f172a;
   display: block !important;
   grid-template-columns: none !important;
 }
 
-/* Header */
-.page-header {
-  background: #ffffff;
-  border-radius: 0;
-  padding: 2rem;
-  box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.1);
-  margin: 0 0 1rem 0;
-  border: none;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.header-content {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 2rem;
-  flex-wrap: wrap;
-  gap: 1rem;
-}
-
-.page-header h1 {
-  margin: 0;
-  font-size: 2rem;
-  font-weight: 700;
-  color: #1f2937;
-}
-
-.header-actions {
+/* ── Toast Notifications ── */
+.toast {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 2000;
+  padding: 14px 22px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 14px;
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  max-width: 420px;
+}
+.toast-success { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+.toast-error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+.toast-enter-active,
+.toast-leave-active { transition: all 0.3s ease; }
+.toast-enter-from,
+.toast-leave-to { opacity: 0; transform: translateX(40px); }
+
+/* ── Eyebrow ── */
+.eyebrow-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #e8674a;
+  margin-bottom: 8px;
 }
 
-/* Pills */
-.pill {
+/* ── Header ── */
+.detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.detail-header h1 {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+/* ── Status Pills ── */
+.status-pill,
+.status-badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.5rem 1rem;
+  padding: 5px 14px;
   border-radius: 20px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  text-transform: capitalize;
-}
-
-.pill.secondary {
-  background: #f3f4f6;
-  color: #374151;
-}
-
-.pill.warning {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.pill.success {
-  background: #d1fae5;
-  color: #065f46;
-}
-
-.pill.danger {
-  background: #fee2e2;
-  color: #991b1b;
-}
-
-/* Sections */
-.section {
-  background: #ffffff;
-  border-radius: 0;
-  padding: 0 0 2rem 0;
-  margin-bottom: 2rem;
-}
-
-.section.card {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  padding: 2rem;
-  box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.1);
-}
-
-.section-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1.5rem;
-}
-
-.section h2 {
-  margin: 0;
-  font-size: 1.5rem;
+  font-size: 13px;
   font-weight: 600;
-  color: #1f2937;
 }
+.status-draft { background: #f3f4f6; color: #374151; }
+.status-final { background: #fef3c7; color: #92400e; }
+.status-paid { background: #d1fae5; color: #065f46; }
+.status-overdue { background: #fee2e2; color: #991b1b; }
 
-/* Invoice Info Grid */
-.invoice-info-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1.5rem;
-  background: #f9fafb;
-  padding: 1.5rem;
-  border-radius: 8px;
+/* ── Back Button ── */
+.btn-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 14px;
+  color: #374151;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: inherit;
 }
+.btn-back:hover { background: #f4f6fa; border-color: #d1d5db; }
 
-.info-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.info-item label {
-  font-weight: 500;
-  color: #6b7280;
-  font-size: 0.875rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.info-item span {
-  font-weight: 500;
-  color: #1f2937;
-}
-
-/* Loading, Error States */
-.loading-state, .error-state {
+/* ── Loading / Error ── */
+.loading-state,
+.error-state {
   text-align: center;
-  padding: 4rem 2rem;
+  padding: 60px 20px;
   color: #6b7280;
 }
-
-.loading-state .spinner {
-  width: 3rem;
-  height: 3rem;
-  margin: 0 auto 1rem;
-  border: 3px solid #f3f4f6;
-  border-top: 3px solid #ff6b5f;
+.spinner {
+  width: 40px;
+  height: 40px;
+  margin: 0 auto 16px;
+  border: 3px solid #e5e7eb;
+  border-top: 3px solid #e8674a;
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
-
-.error-state i {
-  font-size: 3rem;
-  color: #ef4444;
-  margin-bottom: 1rem;
+.spinner-sm {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  border-top: 2px solid #fff;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
 }
+@keyframes spin { to { transform: rotate(360deg); } }
+.error-state svg { margin-bottom: 16px; }
 
-/* Edit Mode Styles (reuse from NewInvoice) */
-.line-items-header {
-  margin-bottom: 1rem;
+/* ── Info Card ── */
+.info-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  padding: 24px 28px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 8px rgba(17, 24, 39, 0.04);
 }
-
-.grid-header {
+.info-grid {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr 1fr auto;
-  gap: 0.75rem;
-  padding: 0.75rem;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+}
+.info-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.info-label {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #6b7280;
+}
+.info-value {
+  font-size: 15px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+/* ── Items Card ── */
+.items-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  padding: 24px 28px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 8px rgba(17, 24, 39, 0.04);
+}
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+.card-header h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* ── View-Mode Table ── */
+.items-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.items-table th {
+  text-align: left;
+  padding: 12px 16px;
+  font-weight: 600;
+  color: #374151;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 2px solid #e5e7eb;
+  background: #f9fafb;
+}
+.items-table th:first-child { border-radius: 8px 0 0 0; }
+.items-table th:last-child { border-radius: 0 8px 0 0; }
+.items-table td {
+  padding: 14px 16px;
+  border-bottom: 1px solid #f3f4f6;
+  font-size: 14px;
+  color: #374151;
+  vertical-align: middle;
+}
+.items-table tbody tr:last-child td { border-bottom: none; }
+.items-table tbody tr:hover { background: #fafbfc; }
+.item-name { font-weight: 600; color: #0f172a; }
+.manual-price-tag { font-size: 11px; color: #f59e0b; font-weight: 500; margin-top: 2px; }
+.text-right { text-align: right; }
+.amount-col { font-weight: 700; color: #e8674a; }
+.muted { color: #9ca3af; }
+
+/* ── Totals ── */
+.totals-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 16px;
+}
+.totals-card {
+  min-width: 280px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  padding: 20px 24px;
+  box-shadow: 0 2px 8px rgba(17, 24, 39, 0.04);
+}
+.total-line {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-size: 14px;
+  color: #374151;
+}
+.total-line.grand {
+  border-top: 2px solid #e5e7eb;
+  margin-top: 8px;
+  padding-top: 12px;
+  font-weight: 800;
+  font-size: 16px;
+  color: #0f172a;
+}
+
+/* ── Manual Pricing Note ── */
+.manual-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 10px;
+  color: #ea580c;
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 20px;
+}
+
+/* ── Footer Actions ── */
+.footer-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* ── Buttons ── */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: #e8674a;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  font-family: inherit;
+  box-shadow: 0 4px 12px rgba(232, 103, 74, 0.25);
+  transition: all 0.15s ease;
+}
+.btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(232, 103, 74, 0.35);
+}
+.btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: #fff;
+  color: #374151;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 14px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+.btn-secondary:hover:not(:disabled) { background: #f4f6fa; }
+.btn-secondary:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-sm { padding: 7px 14px; font-size: 13px; }
+
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  background: #ef4444;
+  color: #fff;
+  border: none;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+.btn-danger:hover:not(:disabled) { background: #dc2626; transform: translateY(-1px); }
+
+/* ── Edit Mode ── */
+.edit-grid-header {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 0.7fr 0.8fr 0.8fr 1fr auto;
+  gap: 10px;
+  padding: 10px 12px;
   background: #f9fafb;
   border-radius: 8px;
   font-weight: 600;
   color: #374151;
-  font-size: 0.875rem;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  margin-bottom: 10px;
 }
-
-.line-items {
+.edit-lines {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 8px;
+  margin-bottom: 16px;
 }
-
-.line-item {
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  padding: 0.75rem;
-  background: #ffffff;
-}
-
-.line-grid {
+.edit-line-item {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr 1fr auto;
-  gap: 0.75rem;
+  grid-template-columns: 2fr 1fr 1fr 0.7fr 0.8fr 0.8fr 1fr auto;
+  gap: 10px;
   align-items: center;
+  padding: 10px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fff;
 }
-
-.price-input, .qty-input, .discount-input, .tax-input {
+.line-total-cell {
   text-align: right;
+  font-weight: 700;
+  color: #e8674a;
+  font-size: 14px;
 }
-
-.line-total {
-  text-align: right;
-  font-weight: 600;
-  color: #059669;
-  padding: 0.5rem;
-}
-
 .btn-remove {
-  width: 2.5rem;
-  height: 2.5rem;
+  width: 36px;
+  height: 36px;
   border: none;
-  border-radius: 6px;
-  background: #fee2e2;
+  border-radius: 8px;
+  background: #fef2f2;
   color: #dc2626;
   cursor: pointer;
-  transition: all 0.2s;
   display: flex;
   align-items: center;
   justify-content: center;
+  transition: all 0.15s;
 }
-
-.btn-remove:hover:not(:disabled) {
-  background: #fecaca;
-}
-
-.btn-remove:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.divider {
-  height: 1px;
-  background: #e5e7eb;
-  margin: 1.5rem 0;
-}
+.btn-remove:hover:not(:disabled) { background: #fee2e2; }
+.btn-remove:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .btn-add-line {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1rem;
-  border: 1px dashed #ff6b5f;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px dashed #e8674a;
   background: transparent;
-  color: #ff6b5f;
-  border-radius: 8px;
+  color: #e8674a;
+  border-radius: 10px;
   cursor: pointer;
-  transition: all 0.2s;
-  font-weight: 500;
+  font-weight: 600;
+  font-size: 14px;
+  font-family: inherit;
+  transition: all 0.15s;
+  margin-bottom: 20px;
 }
-
-.btn-add-line:hover:not(:disabled) {
-  background: rgba(255, 107, 95, 0.05);
-}
+.btn-add-line:hover:not(:disabled) { background: rgba(232, 103, 74, 0.04); }
 
 .edit-actions {
   display: flex;
-  gap: 1rem;
+  gap: 10px;
   justify-content: flex-end;
+  padding-top: 16px;
+  border-top: 1px solid #e5e7eb;
 }
 
-/* Read-only line items */
-.readonly-line-items {
-  overflow-x: auto;
-}
-
-.table {
+/* ── Form Inputs ── */
+.form-input {
   width: 100%;
-  border-collapse: collapse;
-  margin-bottom: 1rem;
-}
-
-.table th {
-  text-align: left;
-  padding: 1rem;
-  font-weight: 600;
-  color: #374151;
-  border-bottom: 2px solid #e5e7eb;
-  background: #f9fafb;
-}
-
-.table td {
-  padding: 1rem;
-  border-bottom: 1px solid #e5e7eb;
-  vertical-align: middle;
-}
-
-.item-info strong {
-  display: block;
-  color: #1f2937;
-  margin-bottom: 0.25rem;
-}
-
-.manual-price-note {
-  font-size: 0.75rem;
-  color: #f59e0b;
-  font-style: italic;
-}
-
-.amount {
-  color: #059669;
-  font-weight: 600;
-}
-
-/* Totals */
-.totals-container {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.totals {
-  min-width: 300px;
-}
-
-.totals-grid {
-  background: #f9fafb;
-  border-radius: 8px;
-  padding: 1.5rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.total-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.5rem 0;
-}
-
-.total-row.grand-total {
-  border-top: 2px solid #e5e7eb;
-  padding-top: 1rem;
-  font-weight: 600;
-  font-size: 1.125rem;
-  color: #1f2937;
-}
-
-.manual-pricing-note {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-top: 1rem;
-  padding: 0.75rem;
-  background: #fff7ed;
-  border: 1px solid #fed7aa;
-  border-radius: 8px;
-  color: #ea580c;
-  font-size: 0.875rem;
-}
-
-/* Action Buttons */
-.footer-actions {
-  display: flex;
-  gap: 1rem;
-  flex-wrap: wrap;
-  margin-top: 2rem;
-}
-
-/* Form Elements */
-.input {
-  width: 100%;
-  padding: 0.75rem;
+  padding: 10px 14px;
   border: 1px solid #d1d5db;
   border-radius: 8px;
-  font-size: 1rem;
-  transition: all 0.2s;
-  background: #ffffff;
-  color: #1f2937;
+  font-size: 14px;
+  font-family: inherit;
+  color: #0f172a;
+  background: #fff;
+  transition: border-color 0.2s ease;
+  box-sizing: border-box;
 }
-
-.input:focus {
+.form-input:focus {
   outline: none;
-  border-color: #ff6b5f;
-  box-shadow: 0 0 0 3px rgba(255, 107, 95, 0.1);
+  border-color: #e8674a;
+  box-shadow: 0 0 0 3px rgba(232, 103, 74, 0.1);
 }
+.form-input:read-only { background: #f9fafb; color: #6b7280; }
+.form-input::placeholder { color: #9ca3af; }
+textarea.form-input { resize: vertical; min-height: 80px; }
 
-.input:read-only {
-  background: #f9fafb;
-  color: #6b7280;
-}
-
-/* Buttons */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.5rem;
-  border: none;
-  border-radius: 8px;
+.form-group { margin-bottom: 16px; }
+.form-group label {
+  display: block;
+  font-size: 14px;
   font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-  text-decoration: none;
-  font-size: 0.875rem;
-}
-
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.btn.primary {
-  background: #ff6b5f;
-  color: white;
-}
-
-.btn.primary:hover:not(:disabled) {
-  background: #ff5a4d;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(255, 107, 95, 0.3);
-}
-
-.btn.secondary {
-  background: #f3f4f6;
   color: #374151;
+  margin-bottom: 6px;
+}
+.form-hint {
+  display: block;
+  font-size: 12px;
+  color: #9ca3af;
+  margin-top: 4px;
+}
+.form-row-half {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
 }
 
-.btn.secondary:hover:not(:disabled) {
-  background: #e5e7eb;
-}
-
-.btn.danger {
-  background: #ef4444;
-  color: white;
-}
-
-.btn.danger:hover:not(:disabled) {
-  background: #dc2626;
-}
-
-/* Badges */
-.badge {
-  display: inline-flex;
+/* ── Email Attachment Note ── */
+.email-attachment-note {
+  display: flex;
   align-items: center;
-  padding: 0.375rem 0.75rem;
-  border-radius: 6px;
-  font-size: 0.875rem;
+  gap: 8px;
+  padding: 12px 16px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 10px;
+  color: #0369a1;
+  font-size: 13px;
   font-weight: 500;
-  text-transform: capitalize;
+  margin-top: 8px;
 }
 
-.badge.secondary {
-  background: #f3f4f6;
-  color: #374151;
-}
-
-.badge.warning {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.badge.success {
-  background: #d1fae5;
-  color: #065f46;
-}
-
-.badge.danger {
-  background: #fee2e2;
-  color: #991b1b;
-}
-
-/* Modals (same as Invoices.vue) */
-.modal-overlay {
+/* ── Modals (.gs-modal to avoid Bootstrap conflict) ── */
+.gs-modal-overlay {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
-  padding: 1rem;
+  padding: 20px;
 }
-
-.modal {
-  background: #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
-  max-width: 600px;
+.gs-modal {
+  background: #fff;
+  border-radius: 16px;
+  max-width: 520px;
   width: 100%;
   max-height: 90vh;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  color: #1f2937;
-  border: 1px solid #e5e7eb;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.18);
+  color: #0f172a;
 }
-
-.modal-header {
-  padding: 1.5rem 2rem;
+.gs-modal-wide { max-width: 560px; }
+.gs-modal-header {
+  padding: 20px 24px;
   border-bottom: 1px solid #e5e7eb;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-shrink: 0;
 }
-
-.modal-header h2 {
+.gs-modal-header h2 {
   margin: 0;
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: #1f2937;
+  font-size: 18px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
-
-.btn-close {
-  width: 2.5rem;
-  height: 2.5rem;
+.gs-modal-close {
+  width: 32px;
+  height: 32px;
   border: none;
-  border-radius: 6px;
+  border-radius: 8px;
   background: #f3f4f6;
   color: #6b7280;
   cursor: pointer;
-  transition: all 0.2s;
+  font-size: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.25rem;
+  transition: all 0.15s;
 }
-
-.btn-close:hover {
-  background: #e5e7eb;
-  color: #374151;
-}
-
-.modal-body {
-  padding: 2rem;
+.gs-modal-close:hover { background: #e5e7eb; color: #374151; }
+.gs-modal-body {
+  padding: 24px;
   overflow-y: auto;
   flex: 1;
 }
-
-.modal-footer {
-  padding: 1.5rem 2rem;
+.gs-modal-footer {
+  padding: 16px 24px;
   border-top: 1px solid #e5e7eb;
   display: flex;
-  gap: 1rem;
+  gap: 10px;
   justify-content: flex-end;
-  flex-shrink: 0;
-}
-
-.lead {
-  font-size: 1.125rem;
-  margin: 0 0 1.5rem;
-  color: #374151;
-}
-
-.amounts {
   background: #f9fafb;
-  border-radius: 8px;
-  padding: 1.5rem;
-  margin-bottom: 1rem;
+}
+.modal-lead {
+  font-size: 15px;
+  color: #374151;
+  margin: 0 0 20px;
 }
 
-.amounts-row {
+/* ── Modal Amounts ── */
+.modal-amounts {
+  background: #f9fafb;
+  border-radius: 10px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+}
+.modal-amount-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.5rem 0;
+  padding: 6px 0;
+  font-size: 14px;
+  color: #374151;
 }
-
-.amounts-row.total-row {
+.modal-amount-row.grand {
   border-top: 2px solid #e5e7eb;
-  padding-top: 1rem;
-  margin-top: 1rem;
-  font-weight: 600;
-  font-size: 1.125rem;
+  padding-top: 12px;
+  margin-top: 8px;
+  font-weight: 800;
+  font-size: 16px;
+  color: #0f172a;
 }
-
 .finalize-date {
   text-align: center;
   color: #6b7280;
   font-style: italic;
-  font-size: 0.875rem;
+  font-size: 13px;
+  margin-top: 8px;
 }
 
-/* Email Modal */
-.email-modal {
-  max-width: 560px;
-}
-
-.email-modal .modal-header h2 {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.form-group {
-  margin-bottom: 1rem;
-}
-
-.form-group label {
-  display: block;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: #374151;
-  margin-bottom: 0.375rem;
-}
-
-.form-control {
-  width: 100%;
-  padding: 0.625rem 0.75rem;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  color: #1f2937;
-  background: #fff;
-  transition: border-color 0.2s, box-shadow 0.2s;
-  box-sizing: border-box;
-}
-
-.form-control:focus {
-  outline: none;
-  border-color: #ff6b5f;
-  box-shadow: 0 0 0 3px rgba(255, 107, 95, 0.15);
-}
-
-.form-control::placeholder {
-  color: #9ca3af;
-}
-
-textarea.form-control {
-  resize: vertical;
-  min-height: 80px;
-}
-
-.form-hint {
-  display: block;
-  font-size: 0.75rem;
-  color: #9ca3af;
-  margin-top: 0.25rem;
-}
-
-.form-row {
-  display: flex;
-  gap: 1rem;
-}
-
-.form-group.half {
-  flex: 1;
-}
-
-.email-info {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1rem;
-  background: #f0f9ff;
-  border: 1px solid #bae6fd;
-  border-radius: 6px;
-  color: #0369a1;
-  font-size: 0.8125rem;
-  margin-top: 0.5rem;
-}
-
-/* Alerts */
-.alert {
-  position: fixed;
-  top: 2rem;
-  right: 2rem;
-  padding: 1rem 1.5rem;
-  border-radius: 8px;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-  z-index: 1001;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  max-width: 400px;
-  font-weight: 500;
-}
-
-.alert.success {
-  background: #d1fae5;
-  color: #065f46;
-  border: 1px solid #a7f3d0;
-}
-
-.alert.error {
-  background: #fee2e2;
-  color: #991b1b;
-  border: 1px solid #fca5a5;
-}
-
-.alert i {
-  font-size: 1.25rem;
-}
-
-/* Animations */
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.spinner {
-  width: 1rem;
-  height: 1rem;
-  border: 2px solid transparent;
-  border-top: 2px solid currentColor;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-}
-
-/* Responsive */
-@media (max-width: 768px) {
-  .page-header {
-    padding: 1.5rem;
-  }
-  
-  .section.card {
-    padding: 1.5rem;
-  }
-  
-  .header-content {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  
-  .header-actions {
-    justify-content: space-between;
-  }
-  
-  .invoice-info-grid {
+/* ── Responsive ── */
+@media (max-width: 900px) {
+  .invoice-detail-page { padding: 20px 16px; }
+  .info-grid { grid-template-columns: repeat(2, 1fr); }
+  .edit-grid-header { display: none; }
+  .edit-line-item {
     grid-template-columns: 1fr;
+    gap: 8px;
   }
-  
-  .line-grid, .grid-header {
-    grid-template-columns: 1fr;
-    gap: 0.5rem;
-  }
-  
-  .grid-header {
-    display: none;
-  }
-  
-  .readonly-line-items {
-    font-size: 0.875rem;
-  }
-  
-  .footer-actions {
-    flex-direction: column;
-  }
-  
-  .totals-container {
-    justify-content: stretch;
-  }
-  
-  .totals {
-    min-width: auto;
-  }
+  .footer-actions { flex-direction: column; }
+}
+
+@media (max-width: 600px) {
+  .info-grid { grid-template-columns: 1fr; }
+  .detail-header { flex-direction: column; align-items: flex-start; }
+  .totals-row { justify-content: stretch; }
+  .totals-card { min-width: auto; width: 100%; }
+  .form-row-half { grid-template-columns: 1fr; }
 }
 </style>

@@ -131,260 +131,165 @@
   </div>
 </template>
 
-<script>
+<script setup>
+import { ref, computed, watch, useSlots } from 'vue'
 import LoadingSpinner from './LoadingSpinner.vue'
 import AlertMessage from './AlertMessage.vue'
 
-export default {
-  name: 'DataTable',
-  components: {
-    LoadingSpinner,
-    AlertMessage
-  },
-  props: {
-    data: {
-      type: Array,
-      default: () => []
-    },
-    columns: {
-      type: Array,
-      required: true
-    },
-    loading: {
-      type: Boolean,
-      default: false
-    },
-    error: {
-      type: String,
-      default: ''
-    },
-    title: {
-      type: String,
-      default: ''
-    },
-    showHeader: {
-      type: Boolean,
-      default: true
-    },
-    showSearch: {
-      type: Boolean,
-      default: true
-    },
-    searchPlaceholder: {
-      type: String,
-      default: 'Search...'
-    },
-    showPagination: {
-      type: Boolean,
-      default: true
-    },
-    pageSize: {
-      type: Number,
-      default: 10
-    },
-    emptyMessage: {
-      type: String,
-      default: 'No data available'
-    },
-    emptyDescription: {
-      type: String,
-      default: 'There are no items to display at the moment.'
-    },
-    emptyIcon: {
-      type: String,
-      default: 'bi bi-inbox'
-    },
-    rowKey: {
-      type: String,
-      default: 'id'
-    }
-  },
-  emits: ['search', 'sort', 'page-change', 'clearError'],
-  data() {
-    return {
-      searchQuery: '',
-      sortField: '',
-      sortDirection: 'asc',
-      currentPage: 1
-    }
-  },
-  computed: {
-    hasActions() {
-      return !!this.$slots.actions
-    },
-    
-    filteredData() {
-      let filtered = [...this.data]
-      
-      if (this.searchQuery.trim()) {
-        const query = this.searchQuery.toLowerCase()
-        filtered = filtered.filter(item => {
-          return this.columns.some(column => {
-            const value = this.getCellValue(item, column.key)
-            return String(value).toLowerCase().includes(query)
-          })
-        })
-      }
-      
-      if (this.sortField) {
-        filtered.sort((a, b) => {
-          const aVal = this.getCellValue(a, this.sortField)
-          const bVal = this.getCellValue(b, this.sortField)
-          
-          let comparison = 0
-          if (aVal > bVal) comparison = 1
-          if (aVal < bVal) comparison = -1
-          
-          return this.sortDirection === 'desc' ? -comparison : comparison
-        })
-      }
-      
-      return filtered
-    },
-    
-    totalItems() {
-      return this.filteredData.length
-    },
-    
-    totalPages() {
-      return Math.ceil(this.totalItems / this.pageSize)
-    },
-    
-    paginatedData() {
-      const start = (this.currentPage - 1) * this.pageSize
-      const end = start + this.pageSize
-      return this.filteredData.slice(start, end)
-    },
-    
-    startItem() {
-      return this.totalItems === 0 ? 0 : (this.currentPage - 1) * this.pageSize + 1
-    },
-    
-    endItem() {
-      return Math.min(this.currentPage * this.pageSize, this.totalItems)
-    },
-    
-    isFiltered() {
-      return this.searchQuery.trim() !== ''
-    },
-    
-    visiblePages() {
-      const pages = []
-      const total = this.totalPages
-      const current = this.currentPage
-      
-      if (total <= 7) {
-        for (let i = 1; i <= total; i++) {
-          pages.push(i)
-        }
-      } else {
-        if (current <= 4) {
-          for (let i = 1; i <= 5; i++) pages.push(i)
-          pages.push('...')
-          pages.push(total)
-        } else if (current >= total - 3) {
-          pages.push(1)
-          pages.push('...')
-          for (let i = total - 4; i <= total; i++) pages.push(i)
-        } else {
-          pages.push(1)
-          pages.push('...')
-          for (let i = current - 1; i <= current + 1; i++) pages.push(i)
-          pages.push('...')
-          pages.push(total)
-        }
-      }
-      
-      return pages.filter(p => p !== '...' || pages.indexOf(p) === pages.lastIndexOf(p))
-    }
-  },
-  watch: {
-    data() {
-      this.currentPage = 1
-    }
-  },
-  methods: {
-    getCellValue(item, key) {
-      return key.split('.').reduce((obj, prop) => obj?.[prop], item) ?? ''
-    },
-    
-    formatCellValue(item, column) {
-      const value = this.getCellValue(item, column.key)
-      
-      if (column.format) {
-        return column.format(value, item)
-      }
-      
-      return value
-    },
-    
-    getRowKey(item, index) {
-      return this.getCellValue(item, this.rowKey) || index
-    },
-    
-    getHeaderClass(column) {
-      const classes = []
-      if (column.sortable) {
-        classes.push('sortable-header', 'user-select-none')
-      }
-      if (column.align) {
-        classes.push(`text-${column.align}`)
-      }
-      return classes
-    },
-    
-    getCellClass(column, item) {
-      const classes = []
-      if (column.align) {
-        classes.push(`text-${column.align}`)
-      }
-      if (column.cellClass) {
-        if (typeof column.cellClass === 'function') {
-          classes.push(column.cellClass(item))
-        } else {
-          classes.push(column.cellClass)
-        }
-      }
-      return classes
-    },
-    
-    getRowClass(item, index) {
-      // Can be extended for row-specific styling
-      return []
-    },
-    
-    getSortIcon(field) {
-      if (this.sortField !== field) {
-        return 'bi bi-arrow-down-up opacity-50'
-      }
-      return this.sortDirection === 'asc' ? 'bi bi-arrow-up' : 'bi bi-arrow-down'
-    },
-    
-    handleSearch() {
-      this.currentPage = 1
-      this.$emit('search', this.searchQuery)
-    },
-    
-    handleSort(column) {
-      if (!column.sortable) return
-      
-      if (this.sortField === column.key) {
-        this.sortDirection = this.sortDirection === 'asc' ? 'desc' : 'asc'
-      } else {
-        this.sortField = column.key
-        this.sortDirection = 'asc'
-      }
-      
-      this.$emit('sort', { field: this.sortField, direction: this.sortDirection })
-    },
-    
-    goToPage(page) {
-      if (page < 1 || page > this.totalPages) return
-      this.currentPage = page
-      this.$emit('page-change', page)
+const props = defineProps({
+  data: { type: Array, default: () => [] },
+  columns: { type: Array, required: true },
+  loading: { type: Boolean, default: false },
+  error: { type: String, default: '' },
+  title: { type: String, default: '' },
+  showHeader: { type: Boolean, default: true },
+  showSearch: { type: Boolean, default: true },
+  searchPlaceholder: { type: String, default: 'Search...' },
+  showPagination: { type: Boolean, default: true },
+  pageSize: { type: Number, default: 10 },
+  emptyMessage: { type: String, default: 'No data available' },
+  emptyDescription: { type: String, default: 'There are no items to display at the moment.' },
+  emptyIcon: { type: String, default: 'bi bi-inbox' },
+  rowKey: { type: String, default: 'id' }
+})
+
+const emit = defineEmits(['search', 'sort', 'page-change', 'clearError'])
+
+const slots = useSlots()
+
+const searchQuery = ref('')
+const sortField = ref('')
+const sortDirection = ref('asc')
+const currentPage = ref(1)
+
+function getCellValue(item, key) {
+  return key.split('.').reduce((obj, prop) => obj?.[prop], item) ?? ''
+}
+
+function formatCellValue(item, column) {
+  const value = getCellValue(item, column.key)
+  if (column.format) return column.format(value, item)
+  return value
+}
+
+function getRowKey(item, index) {
+  return getCellValue(item, props.rowKey) || index
+}
+
+function getHeaderClass(column) {
+  const classes = []
+  if (column.sortable) classes.push('sortable-header', 'user-select-none')
+  if (column.align) classes.push(`text-${column.align}`)
+  return classes
+}
+
+function getCellClass(column, item) {
+  const classes = []
+  if (column.align) classes.push(`text-${column.align}`)
+  if (column.cellClass) {
+    if (typeof column.cellClass === 'function') classes.push(column.cellClass(item))
+    else classes.push(column.cellClass)
+  }
+  return classes
+}
+
+function getRowClass(item, index) {
+  return []
+}
+
+function getSortIcon(field) {
+  if (sortField.value !== field) return 'bi bi-arrow-down-up opacity-50'
+  return sortDirection.value === 'asc' ? 'bi bi-arrow-up' : 'bi bi-arrow-down'
+}
+
+function handleSearch() {
+  currentPage.value = 1
+  emit('search', searchQuery.value)
+}
+
+function handleSort(column) {
+  if (!column.sortable) return
+  if (sortField.value === column.key) {
+    sortDirection.value = sortDirection.value === 'asc' ? 'desc' : 'asc'
+  } else {
+    sortField.value = column.key
+    sortDirection.value = 'asc'
+  }
+  emit('sort', { field: sortField.value, direction: sortDirection.value })
+}
+
+function goToPage(page) {
+  if (page < 1 || page > totalPages.value) return
+  currentPage.value = page
+  emit('page-change', page)
+}
+
+const hasActions = computed(() => !!slots.actions)
+
+const filteredData = computed(() => {
+  let filtered = [...props.data]
+  if (searchQuery.value.trim()) {
+    const query = searchQuery.value.toLowerCase()
+    filtered = filtered.filter(item =>
+      props.columns.some(column => {
+        const value = getCellValue(item, column.key)
+        return String(value).toLowerCase().includes(query)
+      })
+    )
+  }
+  if (sortField.value) {
+    filtered.sort((a, b) => {
+      const aVal = getCellValue(a, sortField.value)
+      const bVal = getCellValue(b, sortField.value)
+      let comparison = 0
+      if (aVal > bVal) comparison = 1
+      if (aVal < bVal) comparison = -1
+      return sortDirection.value === 'desc' ? -comparison : comparison
+    })
+  }
+  return filtered
+})
+
+const totalItems = computed(() => filteredData.value.length)
+const totalPages = computed(() => Math.ceil(totalItems.value / props.pageSize))
+
+const paginatedData = computed(() => {
+  const start = (currentPage.value - 1) * props.pageSize
+  const end = start + props.pageSize
+  return filteredData.value.slice(start, end)
+})
+
+const startItem = computed(() => totalItems.value === 0 ? 0 : (currentPage.value - 1) * props.pageSize + 1)
+const endItem = computed(() => Math.min(currentPage.value * props.pageSize, totalItems.value))
+const isFiltered = computed(() => searchQuery.value.trim() !== '')
+
+const visiblePages = computed(() => {
+  const pages = []
+  const total = totalPages.value
+  const current = currentPage.value
+  if (total <= 7) {
+    for (let i = 1; i <= total; i++) pages.push(i)
+  } else {
+    if (current <= 4) {
+      for (let i = 1; i <= 5; i++) pages.push(i)
+      pages.push('...')
+      pages.push(total)
+    } else if (current >= total - 3) {
+      pages.push(1)
+      pages.push('...')
+      for (let i = total - 4; i <= total; i++) pages.push(i)
+    } else {
+      pages.push(1)
+      pages.push('...')
+      for (let i = current - 1; i <= current + 1; i++) pages.push(i)
+      pages.push('...')
+      pages.push(total)
     }
   }
-}
+  return pages.filter(p => p !== '...' || pages.indexOf(p) === pages.lastIndexOf(p))
+})
+
+watch(() => props.data, () => { currentPage.value = 1 })
 </script>
 
 <style scoped>

@@ -74,157 +74,139 @@
   </div>
 </template>
 
-<script>
+<script setup>
 import { ref, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ApiService from '../../services/api.js'
 
-export default {
-  name: 'NotificationBell',
-  props: {
-    /** Polling interval in milliseconds (default 45 seconds) */
-    pollInterval: {
-      type: Number,
-      default: 45000
+const props = defineProps({
+/** Polling interval in milliseconds (default 45 seconds) */
+pollInterval: {
+  type: Number,
+  default: 45000
+}
+  })
+const router = useRouter()
+const bellRef = ref(null)
+const isOpen = ref(false)
+const loading = ref(false)
+const unreadCount = ref(0)
+const notifications = ref([])
+const pagination = ref({ current_page: 1, last_page: 1, total: 0 })
+let pollTimer = null
+
+// ─── Fetch unread count (lightweight, for polling) ──────
+async function fetchUnreadCount() {
+  try {
+    const res = await ApiService.getUnreadNotificationCount()
+    if (res.success) {
+      unreadCount.value = res.unread_count
     }
-  },
-  setup(props) {
-    const router = useRouter()
-    const bellRef = ref(null)
-    const isOpen = ref(false)
-    const loading = ref(false)
-    const unreadCount = ref(0)
-    const notifications = ref([])
-    const pagination = ref({ current_page: 1, last_page: 1, total: 0 })
-    let pollTimer = null
-
-    // ─── Fetch unread count (lightweight, for polling) ──────
-    async function fetchUnreadCount() {
-      try {
-        const res = await ApiService.getUnreadNotificationCount()
-        if (res.success) {
-          unreadCount.value = res.unread_count
-        }
-      } catch (e) {
-        // silent — polling shouldn't break the UI
-      }
-    }
-
-    // ─── Fetch full notification list ───────────────────────
-    async function fetchNotifications() {
-      loading.value = true
-      try {
-        const res = await ApiService.getNotifications(1, 20)
-        if (res.success) {
-          notifications.value = res.data
-          unreadCount.value = res.unread_count
-          pagination.value = res.pagination
-        }
-      } catch (e) {
-        console.error('Failed to load notifications:', e)
-      } finally {
-        loading.value = false
-      }
-    }
-
-    // ─── Toggle dropdown ────────────────────────────────────
-    function toggleDropdown() {
-      isOpen.value = !isOpen.value
-      if (isOpen.value) {
-        fetchNotifications()
-      }
-    }
-
-    // ─── Click a notification → mark read + navigate ────────
-    async function handleNotificationClick(notification) {
-      if (!notification.read_at) {
-        try {
-          await ApiService.markNotificationAsRead(notification.id)
-          notification.read_at = new Date().toISOString()
-          unreadCount.value = Math.max(0, unreadCount.value - 1)
-        } catch (e) { /* ignore */ }
-      }
-
-      // Navigate to the relevant page based on notification type
-      const data = notification.data || {}
-      if (data.type === 'low_stock' && data.inventory_id) {
-        router.push('/inventory')
-      }
-
-      isOpen.value = false
-    }
-
-    // ─── Mark all as read ───────────────────────────────────
-    async function handleMarkAllRead() {
-      try {
-        await ApiService.markAllNotificationsAsRead()
-        notifications.value.forEach(n => {
-          n.read_at = n.read_at || new Date().toISOString()
-        })
-        unreadCount.value = 0
-      } catch (e) {
-        console.error('Failed to mark all read:', e)
-      }
-    }
-
-    // ─── Outside-click to close ─────────────────────────────
-    function handleOutsideClick(e) {
-      if (bellRef.value && !bellRef.value.contains(e.target)) {
-        isOpen.value = false
-      }
-    }
-
-    // ─── Time-ago helper ────────────────────────────────────
-    function timeAgo(dateStr) {
-      const now = new Date()
-      const date = new Date(dateStr)
-      const seconds = Math.floor((now - date) / 1000)
-
-      if (seconds < 60) return 'just now'
-      const minutes = Math.floor(seconds / 60)
-      if (minutes < 60) return `${minutes}m ago`
-      const hours = Math.floor(minutes / 60)
-      if (hours < 24) return `${hours}h ago`
-      const days = Math.floor(hours / 24)
-      if (days < 7) return `${days}d ago`
-      return date.toLocaleDateString()
-    }
-
-    // ─── Icon by notification type ──────────────────────────
-    function getIcon(data) {
-      if (!data) return 'bi-bell'
-      if (data.urgency === 'critical') return 'bi-exclamation-triangle-fill text-danger'
-      if (data.type === 'low_stock') return 'bi-box-seam text-warning'
-      return 'bi-bell text-info'
-    }
-
-    // ─── Lifecycle ──────────────────────────────────────────
-    onMounted(() => {
-      fetchUnreadCount()
-      pollTimer = setInterval(fetchUnreadCount, props.pollInterval)
-      document.addEventListener('click', handleOutsideClick)
-    })
-
-    onBeforeUnmount(() => {
-      if (pollTimer) clearInterval(pollTimer)
-      document.removeEventListener('click', handleOutsideClick)
-    })
-
-    return {
-      bellRef,
-      isOpen,
-      loading,
-      unreadCount,
-      notifications,
-      pagination,
-      toggleDropdown,
-      handleNotificationClick,
-      handleMarkAllRead,
-      timeAgo,
-      getIcon
-    }
+  } catch (e) {
+    // silent — polling shouldn't break the UI
   }
 }
+
+// ─── Fetch full notification list ───────────────────────
+async function fetchNotifications() {
+  loading.value = true
+  try {
+    const res = await ApiService.getNotifications(1, 20)
+    if (res.success) {
+      notifications.value = res.data
+      unreadCount.value = res.unread_count
+      pagination.value = res.pagination
+    }
+  } catch (e) {
+    console.error('Failed to load notifications:', e)
+  } finally {
+    loading.value = false
+  }
+}
+
+// ─── Toggle dropdown ────────────────────────────────────
+function toggleDropdown() {
+  isOpen.value = !isOpen.value
+  if (isOpen.value) {
+    fetchNotifications()
+  }
+}
+
+// ─── Click a notification → mark read + navigate ────────
+async function handleNotificationClick(notification) {
+  if (!notification.read_at) {
+    try {
+      await ApiService.markNotificationAsRead(notification.id)
+      notification.read_at = new Date().toISOString()
+      unreadCount.value = Math.max(0, unreadCount.value - 1)
+    } catch (e) { /* ignore */ }
+  }
+
+  // Navigate to the relevant page based on notification type
+  const data = notification.data || {}
+  if (data.type === 'low_stock' && data.inventory_id) {
+    router.push('/inventory')
+  }
+
+  isOpen.value = false
+}
+
+// ─── Mark all as read ───────────────────────────────────
+async function handleMarkAllRead() {
+  try {
+    await ApiService.markAllNotificationsAsRead()
+    notifications.value.forEach(n => {
+      n.read_at = n.read_at || new Date().toISOString()
+    })
+    unreadCount.value = 0
+  } catch (e) {
+    console.error('Failed to mark all read:', e)
+  }
+}
+
+// ─── Outside-click to close ─────────────────────────────
+function handleOutsideClick(e) {
+  if (bellRef.value && !bellRef.value.contains(e.target)) {
+    isOpen.value = false
+  }
+}
+
+// ─── Time-ago helper ────────────────────────────────────
+function timeAgo(dateStr) {
+  const now = new Date()
+  const date = new Date(dateStr)
+  const seconds = Math.floor((now - date) / 1000)
+
+  if (seconds < 60) return 'just now'
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes}m ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h ago`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days}d ago`
+  return date.toLocaleDateString()
+}
+
+// ─── Icon by notification type ──────────────────────────
+function getIcon(data) {
+  if (!data) return 'bi-bell'
+  if (data.urgency === 'critical') return 'bi-exclamation-triangle-fill text-danger'
+  if (data.type === 'low_stock') return 'bi-box-seam text-warning'
+  return 'bi-bell text-info'
+}
+
+// ─── Lifecycle ──────────────────────────────────────────
+onMounted(() => {
+  fetchUnreadCount()
+  pollTimer = setInterval(fetchUnreadCount, props.pollInterval)
+  document.addEventListener('click', handleOutsideClick)
+})
+
+onBeforeUnmount(() => {
+  if (pollTimer) clearInterval(pollTimer)
+  document.removeEventListener('click', handleOutsideClick)
+})
+
 </script>
 
 <style scoped>

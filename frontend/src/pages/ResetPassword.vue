@@ -169,179 +169,154 @@
   </div>
 </template>
 
-<script>
+<script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import ApiService from '../services/api.js'
+const router = useRouter()
+const route = useRoute()
 
-export default {
-  name: 'ResetPassword',
-  setup() {
-    const router = useRouter()
-    const route = useRoute()
-    
-    // Form state
-    const form = ref({
-      password: '',
-      password_confirmation: ''
-    })
-    
-    const errors = ref({})
-    const error = ref('')
-    const success = ref(false)
-    const isLoading = ref(false)
-    const showPassword = ref(false)
-    
-    // Get token and email from URL
-    const token = ref('')
-    const email = ref('')
-    
-    // Computed
-    const currentYear = computed(() => new Date().getFullYear())
-    
-    const passwordStrength = computed(() => {
-      const password = form.value.password
-      if (!password) return 0
-      
-      let strength = 0
-      if (password.length >= 8) strength += 25
-      if (password.length >= 12) strength += 10
-      if (/[a-z]/.test(password)) strength += 15
-      if (/[A-Z]/.test(password)) strength += 15
-      if (/[0-9]/.test(password)) strength += 15
-      if (/[^a-zA-Z0-9]/.test(password)) strength += 20
-      
-      return Math.min(strength, 100)
-    })
-    
-    const passwordStrengthPercent = computed(() => passwordStrength.value)
-    
-    const passwordStrengthClass = computed(() => {
-      const strength = passwordStrength.value
-      if (strength < 30) return 'weak'
-      if (strength < 60) return 'fair'
-      if (strength < 80) return 'good'
-      return 'strong'
-    })
-    
-    const passwordStrengthColor = computed(() => {
-      const strength = passwordStrength.value
-      if (strength < 30) return 'danger'
-      if (strength < 60) return 'warning'
-      if (strength < 80) return 'info'
-      return 'success'
-    })
-    
-    const passwordStrengthText = computed(() => {
-      const strength = passwordStrength.value
-      if (strength < 30) return 'Weak - Add more characters'
-      if (strength < 60) return 'Fair - Add uppercase or symbols'
-      if (strength < 80) return 'Good - Almost there!'
-      return 'Strong password!'
-    })
-    
-    const isFormValid = computed(() => {
-      return form.value.password.length >= 8 &&
-             form.value.password === form.value.password_confirmation &&
-             !errors.value.password &&
-             !errors.value.password_confirmation
-    })
-    
-    // Methods
-    function validateField(field) {
-      if (field === 'password') {
-        if (!form.value.password) {
-          errors.value.password = 'Password is required'
-        } else if (form.value.password.length < 8) {
-          errors.value.password = 'Password must be at least 8 characters'
-        } else {
-          delete errors.value.password
-        }
-      }
-      
-      if (field === 'password_confirmation') {
-        if (!form.value.password_confirmation) {
-          errors.value.password_confirmation = 'Please confirm your password'
-        } else if (form.value.password !== form.value.password_confirmation) {
-          errors.value.password_confirmation = 'Passwords do not match'
-        } else {
-          delete errors.value.password_confirmation
-        }
-      }
+// Form state
+const form = ref({
+  password: '',
+  password_confirmation: ''
+})
+
+const errors = ref({})
+const error = ref('')
+const success = ref(false)
+const isLoading = ref(false)
+const showPassword = ref(false)
+
+// Get token and email from URL
+const token = ref('')
+const email = ref('')
+
+// Computed
+const currentYear = computed(() => new Date().getFullYear())
+
+const passwordStrength = computed(() => {
+  const password = form.value.password
+  if (!password) return 0
+  
+  let strength = 0
+  if (password.length >= 8) strength += 25
+  if (password.length >= 12) strength += 10
+  if (/[a-z]/.test(password)) strength += 15
+  if (/[A-Z]/.test(password)) strength += 15
+  if (/[0-9]/.test(password)) strength += 15
+  if (/[^a-zA-Z0-9]/.test(password)) strength += 20
+  
+  return Math.min(strength, 100)
+})
+
+const passwordStrengthPercent = computed(() => passwordStrength.value)
+
+const passwordStrengthClass = computed(() => {
+  const strength = passwordStrength.value
+  if (strength < 30) return 'weak'
+  if (strength < 60) return 'fair'
+  if (strength < 80) return 'good'
+  return 'strong'
+})
+
+const passwordStrengthColor = computed(() => {
+  const strength = passwordStrength.value
+  if (strength < 30) return 'danger'
+  if (strength < 60) return 'warning'
+  if (strength < 80) return 'info'
+  return 'success'
+})
+
+const passwordStrengthText = computed(() => {
+  const strength = passwordStrength.value
+  if (strength < 30) return 'Weak - Add more characters'
+  if (strength < 60) return 'Fair - Add uppercase or symbols'
+  if (strength < 80) return 'Good - Almost there!'
+  return 'Strong password!'
+})
+
+const isFormValid = computed(() => {
+  return form.value.password.length >= 8 &&
+         form.value.password === form.value.password_confirmation &&
+         !errors.value.password &&
+         !errors.value.password_confirmation
+})
+
+// Methods
+function validateField(field) {
+  if (field === 'password') {
+    if (!form.value.password) {
+      errors.value.password = 'Password is required'
+    } else if (form.value.password.length < 8) {
+      errors.value.password = 'Password must be at least 8 characters'
+    } else {
+      delete errors.value.password
     }
-    
-    function clearFieldError(field) {
-      if (errors.value[field]) {
-        delete errors.value[field]
-      }
-    }
-    
-    async function handleResetPassword() {
-      // Validate all fields
-      validateField('password')
-      validateField('password_confirmation')
-      
-      if (Object.keys(errors.value).length > 0) {
-        return
-      }
-      
-      error.value = ''
-      isLoading.value = true
-      
-      try {
-        const response = await ApiService.resetPassword({
-          email: email.value,
-          token: token.value,
-          password: form.value.password,
-          password_confirmation: form.value.password_confirmation
-        })
-        
-        if (response.success) {
-          success.value = true
-        } else {
-          error.value = response.message || 'Failed to reset password'
-        }
-      } catch (err) {
-        console.error('Reset password error:', err)
-        error.value = err.response?.data?.message || 'An error occurred. Please try again.'
-      } finally {
-        isLoading.value = false
-      }
-    }
-    
-    // Lifecycle
-    onMounted(() => {
-      // Get token and email from URL query params
-      token.value = route.query.token || ''
-      email.value = route.query.email || ''
-      
-      console.log('Reset password page loaded', { 
-        hasToken: !!token.value, 
-        hasEmail: !!email.value 
-      })
-    })
-    
-    return {
-      form,
-      errors,
-      error,
-      success,
-      isLoading,
-      showPassword,
-      token,
-      email,
-      currentYear,
-      passwordStrengthPercent,
-      passwordStrengthClass,
-      passwordStrengthColor,
-      passwordStrengthText,
-      isFormValid,
-      validateField,
-      clearFieldError,
-      handleResetPassword
+  }
+  
+  if (field === 'password_confirmation') {
+    if (!form.value.password_confirmation) {
+      errors.value.password_confirmation = 'Please confirm your password'
+    } else if (form.value.password !== form.value.password_confirmation) {
+      errors.value.password_confirmation = 'Passwords do not match'
+    } else {
+      delete errors.value.password_confirmation
     }
   }
 }
+
+function clearFieldError(field) {
+  if (errors.value[field]) {
+    delete errors.value[field]
+  }
+}
+
+async function handleResetPassword() {
+  // Validate all fields
+  validateField('password')
+  validateField('password_confirmation')
+  
+  if (Object.keys(errors.value).length > 0) {
+    return
+  }
+  
+  error.value = ''
+  isLoading.value = true
+  
+  try {
+    const response = await ApiService.resetPassword({
+      email: email.value,
+      token: token.value,
+      password: form.value.password,
+      password_confirmation: form.value.password_confirmation
+    })
+    
+    if (response.success) {
+      success.value = true
+    } else {
+      error.value = response.message || 'Failed to reset password'
+    }
+  } catch (err) {
+    console.error('Reset password error:', err)
+    error.value = err.response?.data?.message || 'An error occurred. Please try again.'
+  } finally {
+    isLoading.value = false
+  }
+}
+
+// Lifecycle
+onMounted(() => {
+  // Get token and email from URL query params
+  token.value = route.query.token || ''
+  email.value = route.query.email || ''
+  
+  console.log('Reset password page loaded', { 
+    hasToken: !!token.value, 
+    hasEmail: !!email.value 
+  })
+})
+
 </script>
 
 <style scoped>

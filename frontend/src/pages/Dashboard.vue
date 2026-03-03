@@ -1,375 +1,474 @@
 <template>
-  <div class="dashboard-container">
-    <!-- Main Content -->
-    <main class="main-content">
-      <h1>Dashboard</h1>
-      
-      <!-- Loading State -->
-      <div v-if="loading" class="text-center py-5">
-        <div class="spinner-border text-primary" role="status">
-          <span class="visually-hidden">Loading dashboard...</span>
-        </div>
-        <div class="mt-2">Loading dashboard data...</div>
+  <div class="dashboard-page">
+
+    <!-- ── Page Header ── -->
+    <div class="page-header">
+      <div class="header-left">
+        <div class="page-eyebrow">Overview</div>
+        <h1 class="page-title">{{ greeting }}, {{ firstName }}!</h1>
       </div>
-      
-      <!-- Stats Grid -->
-      <div v-else class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-label">Low Stock</div>
-          <h2 class="stat-value">{{ stats.lowStock || 0 }}</h2>
-        </div>
-        <div class="stat-card accent">
-          <div class="stat-label">Overdue invoices</div>
-          <h2 class="stat-value">{{ stats.overdueInvoices || 0 }}</h2>
-        </div>
-        <div class="stat-card">
-          <div class="stat-label">Top Clients</div>
-          <h2 class="stat-value-text">{{ topClientName || 'N/A' }}</h2>
+      <div class="header-right">
+        <router-link to="/invoices/new" class="action-btn accent">
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+            <path d="M7.5 2v11M2 7.5h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          New Invoice
+        </router-link>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div v-if="loading" class="loading-state">
+      <div class="loading-spinner"></div>
+      <span>Loading dashboard...</span>
+    </div>
+
+    <template v-else>
+
+      <!-- ── KPI Strip ── -->
+      <div class="kpi-strip">
+        <router-link to="/inventory?status=low_stock" class="kpi-card kpi-link">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap" style="background: rgba(245,158,11,0.1)">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <path d="M9 2L2 14h14L9 2z" stroke="#f59e0b" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M9 8v3M9 13h.01" stroke="#f59e0b" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="kpi-trend trend-neutral">items</div>
+          </div>
+          <div class="kpi-value">{{ stats.lowStock || 0 }}</div>
+          <div class="kpi-label">Low Stock</div>
+        </router-link>
+
+        <router-link to="/inventory?status=out_of_stock" class="kpi-card kpi-link">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap" style="background: rgba(239,68,68,0.1)">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <rect x="2" y="5" width="14" height="10" rx="2" stroke="#ef4444" stroke-width="1.5"/>
+                <path d="M6 9l2 2 4-4" stroke="#ef4444" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" opacity="0.3"/>
+                <line x1="4" y1="4" x2="14" y2="14" stroke="#ef4444" stroke-width="1.5" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="kpi-trend" :class="stats.outOfStock > 0 ? 'trend-down' : 'trend-up'">
+              {{ stats.outOfStock > 0 ? 'needs restock' : 'all stocked' }}
+            </div>
+          </div>
+          <div class="kpi-value">{{ stats.outOfStock || 0 }}</div>
+          <div class="kpi-label">Out of Stock</div>
+        </router-link>
+
+        <router-link to="/invoices?status=overdue" class="kpi-card kpi-link">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap" style="background: rgba(232,103,74,0.1)">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <rect x="3" y="2" width="12" height="14" rx="2" stroke="#e8674a" stroke-width="1.5"/>
+                <path d="M6 6h6M6 9h6M6 12h4" stroke="#e8674a" stroke-width="1.3" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="kpi-trend" :class="stats.overdueInvoices > 0 ? 'trend-down' : 'trend-up'">
+              {{ stats.overdueInvoices > 0 ? 'overdue' : 'all current' }}
+            </div>
+          </div>
+          <div class="kpi-value">{{ stats.overdueInvoices || 0 }}</div>
+          <div class="kpi-label">Overdue Invoices</div>
+        </router-link>
+
+        <div class="kpi-card">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap" style="background: rgba(16,185,129,0.1)">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <circle cx="9" cy="9" r="7" stroke="#10b981" stroke-width="1.5"/>
+                <path d="M9 5v1.5M9 11.5V13M6.5 8C6.5 7 7.5 6.5 9 6.5s2.5.8 2.5 2-1 2-2.5 2-2.5.8-2.5 2 1 1.5 2.5 1.5 2.5-.5 2.5-1.5" stroke="#10b981" stroke-width="1.3" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="kpi-trend trend-neutral">this month</div>
+          </div>
+          <div class="kpi-value">{{ formatShortCurrency(stats.monthlyRevenue || 0) }}</div>
+          <div class="kpi-label">Monthly Revenue</div>
         </div>
       </div>
 
-      <!-- Inventory Section -->
-      <div class="section-spacing"></div>
-      <div class="card">
-        <div class="card-header">
-          <h2>Inventory</h2>
-          <router-link to="/inventory" class="btn btn-secondary">
-            <i class="bi bi-plus-lg me-2"></i>
-            Add Item
-          </router-link>
+      <!-- Quick Stats Bar -->
+      <div class="quick-stats">
+        <div class="quick-stat">
+          <span class="quick-label">Total Clients</span>
+          <span class="quick-value">{{ stats.totalClients || 0 }}</span>
         </div>
-        <div class="table-container" v-if="inventoryItems.length > 0">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Category</th>
-                <th>Stock</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="item in inventoryItems.slice(0, 5)" :key="item.id">
-                <td>{{ item.name }}</td>
-                <td>{{ item.category || 'General' }}</td>
-                <td>{{ item.qty_on_hand }}</td>
-                <td>
-                  <span 
-                    :class="['badge', getStockStatusClass(item)]"
-                  >
-                    {{ getStockStatus(item) }}
-                  </span>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+        <div class="quick-divider"></div>
+        <div class="quick-stat">
+          <span class="quick-label">Top Client</span>
+          <span class="quick-value">{{ stats.topClient || 'N/A' }}</span>
         </div>
-        <div v-else class="empty-state">
-          <i class="bi bi-box-seam text-muted"></i>
-          <p class="text-muted">No inventory items found</p>
+        <div class="quick-divider"></div>
+        <div class="quick-stat">
+          <span class="quick-label">Items Tracked</span>
+          <span class="quick-value">{{ (stats.lowStock || 0) + (stats.outOfStock || 0) }} need attention</span>
         </div>
       </div>
 
-      <!-- Recent Invoices Section -->
-      <div class="section-spacing"></div>
-      <div class="card">
-        <div class="card-header">
-          <h2>Recent Invoices</h2>
-          <router-link to="/invoices/new" class="btn btn-secondary">
-            <i class="bi bi-plus-lg me-2"></i>
-            New Invoice
-          </router-link>
+      <!-- ── Row: Attention + Action ── -->
+      <div class="dashboard-row">
+
+        <!-- Items Needing Attention -->
+        <div class="dash-card">
+          <div class="card-header">
+            <div class="card-header-left">
+              <div class="card-dot orange"></div>
+              <h2>Items Needing Attention</h2>
+              <span v-if="attentionInventory.length > 0" class="card-count">{{ stats.outOfStock + stats.lowStock }}</span>
+            </div>
+            <router-link to="/inventory" class="header-link">
+              All Inventory →
+            </router-link>
+          </div>
+          <div v-if="attentionInventory.length > 0" class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Product</th>
+                  <th>Category</th>
+                  <th>Stock</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="item in attentionInventory" :key="item.id">
+                  <td class="name-cell">{{ item.name }}</td>
+                  <td class="meta-cell">{{ item.category || 'General' }}</td>
+                  <td>
+                    <span class="stock-value" :class="{ 'zero': item.qty_on_hand <= 0 }">{{ item.qty_on_hand }}</span>
+                    <span v-if="item.unit" class="unit-text">{{ item.unit }}</span>
+                  </td>
+                  <td>
+                    <span class="status-badge" :class="item.status === 'out_of_stock' ? 'badge-danger' : 'badge-warning'">
+                      {{ item.status === 'out_of_stock' ? 'Out of Stock' : 'Low Stock' }}
+                    </span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <div v-if="(stats.outOfStock + stats.lowStock) > attentionInventory.length" class="view-all-bar">
+              <router-link to="/inventory?status=needs_attention" class="view-all-link">
+                View all {{ stats.outOfStock + stats.lowStock }} items →
+              </router-link>
+            </div>
+          </div>
+          <div v-else class="empty-state">
+            <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+              <circle cx="18" cy="18" r="15" stroke="#10b981" stroke-width="1.5" opacity="0.4"/>
+              <path d="M12 18l4 4 8-8" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <p>All inventory levels are healthy!</p>
+          </div>
         </div>
-        <div class="table-container" v-if="recentInvoices.length > 0">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Client</th>
-                <th>Status</th>
-                <th>Amount</th>
-                <th>Date</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="invoice in recentInvoices" :key="invoice.id">
-                <td>{{ getClientName(invoice.client_id) }}</td>
-                <td>
-                  <span 
-                    :class="['badge', getInvoiceStatusClass(invoice.status)]"
-                  >
-                    {{ formatInvoiceStatus(invoice.status) }}
-                  </span>
-                </td>
-                <td>{{ formatCurrency(invoice.grand_total) }}</td>
-                <td>{{ formatDate(invoice.created_at) }}</td>
-                <td>
-                  <router-link 
-                    :to="`/invoices/${invoice.id}`" 
-                    class="btn btn-sm btn-outline-primary"
-                  >
-                    View
-                  </router-link>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        <div v-else class="empty-state">
-          <i class="bi bi-receipt text-muted"></i>
-          <p class="text-muted">No recent invoices</p>
+
+        <!-- Invoices Needing Action -->
+        <div class="dash-card">
+          <div class="card-header">
+            <div class="card-header-left">
+              <div class="card-dot navy"></div>
+              <h2>Invoices Needing Action</h2>
+              <span v-if="actionInvoices.length > 0" class="card-count">{{ actionInvoices.length }}</span>
+            </div>
+            <router-link to="/invoices/new" class="header-link accent">
+              + New Invoice
+            </router-link>
+          </div>
+          <div v-if="actionInvoices.length > 0" class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Client</th>
+                  <th>Status</th>
+                  <th>Amount</th>
+                  <th>Due</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="invoice in actionInvoices" :key="invoice.id">
+                  <td class="name-cell">{{ invoice.client_name || 'Unknown' }}</td>
+                  <td>
+                    <span class="status-badge" :class="'badge-' + getInvoiceStatusClass(invoice.effective_status)">
+                      {{ formatInvoiceStatus(invoice.effective_status) }}
+                    </span>
+                  </td>
+                  <td class="amount-cell">₱{{ formatPrice(invoice.grand_total) }}</td>
+                  <td :class="{ 'overdue-text': invoice.effective_status === 'overdue' }">
+                    {{ invoice.due_date ? formatDate(invoice.due_date) : '—' }}
+                  </td>
+                  <td>
+                    <router-link :to="`/invoices/${invoice.id}`" class="view-btn">
+                      View
+                    </router-link>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <div v-if="stats.overdueInvoices > actionInvoices.filter(i => i.effective_status === 'overdue').length" class="view-all-bar">
+              <router-link to="/invoices?status=overdue" class="view-all-link">
+                View all {{ stats.overdueInvoices }} overdue invoices →
+              </router-link>
+            </div>
+          </div>
+          <div v-else class="empty-state">
+            <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+              <circle cx="18" cy="18" r="15" stroke="#10b981" stroke-width="1.5" opacity="0.4"/>
+              <path d="M12 18l4 4 8-8" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <p>No invoices need your attention!</p>
+          </div>
         </div>
       </div>
-      
-      <!-- Error State -->
-      <div v-if="error" class="alert alert-danger mt-4">
-        <i class="bi bi-exclamation-triangle me-2"></i>
+
+      <!-- Error -->
+      <div v-if="error" class="error-banner">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M8 5v3.5M8 11h.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
         {{ error }}
       </div>
-    </main>
+    </template>
   </div>
 </template>
 
-<script>
+<script setup>
 import { ref, onMounted, computed } from 'vue'
 import ApiService from '../services/api.js'
-import { formatCurrency, formatDate } from '../utils/formatters.js'
+import { useAuthStore } from '../stores/auth.js'
+const authStore = useAuthStore()
+const loading = ref(true)
+const error = ref(null)
+const stats = ref({})
+const attentionInventory = ref([])
+const actionInvoices = ref([])
 
-export default {
-  name: 'Dashboard',
-  setup() {
-    // Reactive data
-    const loading = ref(true)
-    const error = ref(null)
-    const stats = ref({})
-    const inventoryItems = ref([])
-    const recentInvoices = ref([])
-    const clients = ref([])
-    const topClients = ref([])
-    
-    // Computed properties
-    const topClientName = computed(() => {
-      // Use top client from API response
-      if (topClients.value.length > 0) {
-        return topClients.value[0].client_name
-      }
-      return 'N/A'
-    })
-    
-    // Methods
-    async function loadDashboardData() {
-      try {
-        error.value = null
-        
-        // Load dashboard data with individual error handling
-        const results = await Promise.allSettled([
-          ApiService.getDashboardStats(),
-          ApiService.getInventory(),
-          ApiService.getInvoices(),
-          ApiService.getClients(),
-          ApiService.getTopClients({ limit: 1, days: 365 })
-        ])
-        
-        const [statsResult, inventoryResult, invoicesResult, clientsResult, topClientsResult] = results
-        
-        // Extract successful responses or empty defaults
-        const statsResponse = statsResult.status === 'fulfilled' ? statsResult.value : { data: {} }
-        const inventoryResponse = inventoryResult.status === 'fulfilled' ? inventoryResult.value : []
-        const invoicesResponse = invoicesResult.status === 'fulfilled' ? invoicesResult.value : []
-        const clientsResponse = clientsResult.status === 'fulfilled' ? clientsResult.value : []
-        const topClientsResponse = topClientsResult.status === 'fulfilled' ? topClientsResult.value : []
-        
-        // Log any failed requests
-        results.forEach((result, index) => {
-          const names = ['stats', 'inventory', 'invoices', 'clients', 'topClients']
-          if (result.status === 'rejected') {
-            console.error(`Failed to load ${names[index]}:`, result.reason)
-          }
-        })
-        
-        // Set dashboard stats
-        stats.value = {
-          lowStock: statsResponse.data?.lowStock || 0,
-          overdueInvoices: statsResponse.data?.overdueInvoices || 0,
-          totalClients: statsResponse.data?.totalClients || 0,
-          monthlyRevenue: statsResponse.data?.monthlyRevenue || 0
-        }
-        
-        // Set inventory data (top 5 items for display)
-        inventoryItems.value = inventoryResponse.data || []
-        
-        // Set recent invoices (top 5 most recent)
-        console.log('Full invoices response:', invoicesResponse)
-        const invoices = Array.isArray(invoicesResponse) ? invoicesResponse : (invoicesResponse.data || [])
-        console.log('Processed invoices array:', invoices)
-        
-        if (invoices.length > 0) {
-          recentInvoices.value = invoices
-            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-            .slice(0, 5)
-        } else {
-          console.warn('No invoices found in API response')
-          recentInvoices.value = []
-        }
-        
-        // Set clients data
-        clients.value = Array.isArray(clientsResponse) ? clientsResponse : (clientsResponse.data || [])
-        
-        // Set top clients from API (returns array directly)
-        topClients.value = Array.isArray(topClientsResponse) ? topClientsResponse : []
-        
-        console.log('Dashboard data loaded successfully:', {
-          stats: stats.value,
-          inventoryCount: inventoryItems.value.length,
-          invoiceCount: recentInvoices.value.length,
-          clientCount: clients.value.length
-        })
-        
-      } catch (err) {
-        console.error('Dashboard loading error:', err)
-        error.value = err.response?.data?.message || err.message || 'Failed to load dashboard data'
-      } finally {
-        loading.value = false
-      }
+const firstName = computed(() => {
+  const name = authStore.userName || ''
+  return name.split(' ').slice(0, 2).join(' ') || 'there'
+})
+
+const greeting = computed(() => {
+  const h = new Date().getHours()
+  if (h < 12) return 'Good morning'
+  if (h < 17) return 'Good afternoon'
+  return 'Good evening'
+})
+
+async function loadDashboardData() {
+  try {
+    error.value = null
+    const response = await ApiService.getDashboardSummary()
+
+    if (response.success) {
+      stats.value = response.data.stats
+      attentionInventory.value = response.data.attentionInventory || []
+      actionInvoices.value = response.data.actionInvoices || []
     }
-    
-    function getStockStatus(item) {
-      if (item.qty_on_hand <= 0) return 'Out of Stock'
-      if (item.qty_on_hand <= (item.reorder_level || 10)) return 'Low Stock'
-      return 'In Stock'
-    }
-    
-    function getStockStatusClass(item) {
-      if (item.qty_on_hand <= 0) return 'danger'
-      if (item.qty_on_hand <= (item.reorder_level || 10)) return 'warning'
-      return 'success'
-    }
-    
-    function formatInvoiceStatus(status) {
-      const statusMap = {
-        'draft': 'Draft',
-        'final': 'Finalized',
-        'paid': 'Paid',
-        'overdue': 'Overdue',
-        'cancelled': 'Cancelled'
-      }
-      return statusMap[status] || status
-    }
-    
-    function getInvoiceStatusClass(status) {
-      const classMap = {
-        'draft': 'secondary',
-        'final': 'warning',
-        'paid': 'success',
-        'overdue': 'danger',
-        'cancelled': 'dark'
-      }
-      return classMap[status] || 'secondary'
-    }
-    
-    function getClientName(clientId) {
-      const client = clients.value.find(c => c.id === clientId)
-      return client ? client.name : 'Unknown Client'
-    }
-    
-    // Lifecycle
-    onMounted(() => {
-      loadDashboardData()
-    })
-    
-    return {
-      loading,
-      error,
-      stats,
-      inventoryItems,
-      recentInvoices,
-      clients,
-      topClientName,
-      loadDashboardData,
-      getStockStatus,
-      getStockStatusClass,
-      formatInvoiceStatus,
-      getInvoiceStatusClass,
-      getClientName,
-      formatCurrency,
-      formatDate
-    }
+  } catch (err) {
+    console.error('Dashboard loading error:', err)
+    error.value = err.response?.data?.message || err.message || 'Failed to load dashboard data'
+  } finally {
+    loading.value = false
   }
 }
+
+function formatInvoiceStatus(status) {
+  return { draft: 'Draft', final: 'Unpaid', paid: 'Paid', overdue: 'Overdue' }[status] || status
+}
+
+function getInvoiceStatusClass(status) {
+  return { draft: 'secondary', final: 'warning', paid: 'success', overdue: 'danger' }[status] || 'secondary'
+}
+
+function formatPrice(price) {
+  const n = parseFloat(price)
+  return isNaN(n) ? '0.00' : n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+}
+
+function formatDate(dateString) {
+  if (!dateString) return ''
+  return new Date(dateString).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
+}
+
+function formatShortCurrency(v) {
+  const n = parseFloat(v) || 0
+  if (n >= 1000000) return `₱${(n / 1000000).toFixed(1)}M`
+  if (n >= 1000) return `₱${(n / 1000).toFixed(1)}K`
+  return `₱${n.toFixed(0)}`
+}
+
+onMounted(() => {
+  loadDashboardData()
+})
+
 </script>
 
 <style scoped>
-/* Dashboard Layout */
-.dashboard-container {
-  background: var(--gosevia-bg, #f8fafc);
+/* ─── Base ─── */
+.dashboard-page {
+  padding: 28px 32px 48px;
+  background: #f4f6fa;
   min-height: 100vh;
-  width: 100%;
+  font-family: 'DM Sans', -apple-system, sans-serif;
 }
 
-.main-content {
-  padding: 32px;
-  width: 100%;
-  max-width: 100%;
-}
-
-h1 {
-  margin: 6px 0 16px;
-  font-size: 28px;
-  letter-spacing: -0.01em;
-  color: var(--gosevia-dark, #0f172a);
-}
-
-/* Stats Grid */
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 18px;
+/* ─── Page Header ─── */
+.page-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
   margin-bottom: 24px;
 }
 
-.stat-card {
+.page-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #e8674a;
+  margin-bottom: 4px;
+}
+
+.page-title {
+  font-size: 28px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.5px;
+  margin: 0;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.action-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  background: #fff;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #374151;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.action-btn:hover { border-color: #9ca3af; background: #f9fafb; }
+.action-btn.accent { background: #0f172a; border-color: #0f172a; color: #fff; }
+.action-btn.accent:hover { background: #1e293b; border-color: #1e293b; color: #fff; text-decoration: none; }
+
+/* ─── Loading ─── */
+.loading-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 300px;
+  color: #6b7280;
+  font-size: 15px;
+}
+.loading-spinner {
+  width: 22px;
+  height: 22px;
+  border: 2.5px solid #e5e7eb;
+  border-top-color: #1e3a8a;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ─── KPI Strip ─── */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.kpi-card {
+  background: #fff;
+  border: 1px solid #e9edf4;
   border-radius: 14px;
   padding: 18px;
-  color: #fff;
-  background: #121b26;
-  box-shadow: var(--shadow, 0 2px 8px rgba(17,24,39,.06));
+  position: relative;
+  transition: box-shadow 0.2s, transform 0.2s;
 }
 
-.stat-card.accent {
-  background: var(--gosevia-accent, #ff6b5f);
+.kpi-link {
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+.kpi-link:hover {
+  box-shadow: 0 6px 24px rgba(15,23,42,0.1);
+  transform: translateY(-2px);
+  text-decoration: none;
+  color: inherit;
 }
 
-.stat-label {
-  font-size: 14px;
-  opacity: 0.9;
-  margin-bottom: 8px;
+.kpi-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 10px;
 }
 
-.stat-value {
-  font-size: 40px;
-  font-weight: 800;
-  margin: 8px 0 0;
-  line-height: 1;
+.kpi-icon-wrap {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.stat-value-text {
-  font-size: 20px;
+.kpi-trend {
+  font-size: 11.5px;
   font-weight: 700;
-  margin: 8px 0 0;
-  line-height: 1.2;
+  padding: 3px 8px;
+  border-radius: 20px;
+}
+.kpi-trend.trend-up { background: #dcfce7; color: #166534; }
+.kpi-trend.trend-down { background: #fee2e2; color: #991b1b; }
+.kpi-trend.trend-neutral { background: #f1f5f9; color: #64748b; }
+
+.kpi-value {
+  font-size: 28px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.8px;
+  line-height: 1;
+  margin-bottom: 4px;
 }
 
-/* Section Spacing */
-.section-spacing {
-  height: 18px;
+.kpi-label {
+  font-size: 12.5px;
+  color: #6b7280;
+  font-weight: 500;
 }
 
-/* Card Styles */
-.card {
+/* ─── Dashboard Row ─── */
+.dashboard-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+/* ─── Cards ─── */
+.dash-card {
   background: #fff;
-  border: 1px solid var(--border, #e5e7eb);
+  border: 1px solid #e9edf4;
   border-radius: 14px;
-  box-shadow: var(--shadow, 0 2px 8px rgba(17,24,39,.06));
   overflow: hidden;
 }
 
@@ -377,193 +476,192 @@ h1 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 18px;
-  border-bottom: 1px solid var(--border, #eef2f7);
+  padding: 16px 18px;
+  border-bottom: 1px solid #f1f5f9;
 }
+
+.card-header-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.card-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.card-dot.navy { background: #1e3a8a; }
+.card-dot.orange { background: #e8674a; }
 
 .card-header h2 {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--gosevia-dark, #0f172a);
-}
-
-/* Button Styles */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background: var(--gosevia-accent, #ff6b5f);
-  color: #fff;
-  font-weight: 700;
-  border: 0;
-  border-radius: 12px;
-  padding: 12px 16px;
-  text-decoration: none;
-  cursor: pointer;
-  box-shadow: 0 8px 18px rgba(255,110,97,.35);
-  transition: all 0.2s ease;
-}
-
-.btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 25px rgba(255,110,97,.4);
-  color: #fff;
-  text-decoration: none;
-}
-
-.btn.btn-secondary {
-  background: #fff;
-  color: #111827;
-  border: 1px solid var(--border, #e5e7eb);
-  box-shadow: var(--shadow, 0 2px 8px rgba(17,24,39,.06));
-}
-
-.btn.btn-secondary:hover {
-  background: #f8f9fa;
-  color: #111827;
-}
-
-.btn-sm {
-  padding: 6px 12px;
-  font-size: 14px;
-}
-
-.btn-outline-primary {
-  background: transparent;
-  color: var(--gosevia-accent, #ff6b5f);
-  border: 1px solid var(--gosevia-accent, #ff6b5f);
-  box-shadow: none;
-}
-
-.btn-outline-primary:hover {
-  background: var(--gosevia-accent, #ff6b5f);
-  color: #fff;
-}
-
-/* Table Styles */
-.table-container {
-  width: 100%;
-  overflow-x: auto;
-}
-
-.data-table {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-}
-
-.data-table th,
-.data-table td {
-  padding: 14px 16px;
-  text-align: left;
-  border-bottom: 1px solid var(--border-light, #eef2f7);
   font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+  margin: 0;
 }
+
+.card-count {
+  font-size: 11px;
+  font-weight: 700;
+  background: #f1f5f9;
+  color: #64748b;
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+
+.header-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: #6b7280;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.header-link:hover { color: #0f172a; }
+.header-link.accent { color: #1e3a8a; }
+.header-link.accent:hover { color: #1e40af; }
+
+/* ─── Tables ─── */
+.table-wrap { overflow-x: auto; }
+
+.data-table { width: 100%; border-collapse: collapse; }
 
 .data-table thead th {
-  background: #fafbfd;
+  background: #f8fafc;
+  padding: 11px 16px;
+  font-size: 12px;
   font-weight: 700;
-  color: var(--gosevia-dark, #0f172a);
+  color: #374151;
+  text-align: left;
+  border-bottom: 1px solid #e9edf4;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
-.data-table tbody tr:hover {
-  background-color: #f8f9fa;
+.data-table tbody td {
+  padding: 12px 16px;
+  font-size: 13.5px;
+  color: #374151;
+  border-bottom: 1px solid #f4f6fa;
+  transition: background 0.1s;
 }
+.data-table tbody tr:last-child td { border-bottom: none; }
+.data-table tbody tr:hover td { background: #f8fafc; }
 
-/* Badge Styles */
-.badge {
+.name-cell { font-weight: 600; color: #0f172a; }
+.meta-cell { color: #6b7280; }
+.amount-cell { font-weight: 700; color: #059669; }
+.overdue-text { color: #dc2626; font-weight: 700; }
+
+.stock-value { font-weight: 700; color: #0f172a; }
+.stock-value.zero { color: #dc2626; }
+.unit-text { font-size: 12px; color: #9ca3af; margin-left: 2px; }
+
+/* ─── Status Badges ─── */
+.status-badge {
   display: inline-flex;
   align-items: center;
-  padding: 6px 10px;
-  border-radius: 999px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
   font-weight: 700;
-  font-size: 13px;
 }
+.badge-success { background: #dcfce7; color: #166534; }
+.badge-warning { background: #fef3c7; color: #92400e; }
+.badge-danger { background: #fee2e2; color: #991b1b; }
+.badge-secondary { background: #f1f5f9; color: #374151; }
 
-.badge.success {
-  background: #d1fae5;
-  color: #065f46;
+/* ─── View Button ─── */
+.view-btn {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1e3a8a;
+  text-decoration: none;
+  padding: 4px 10px;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  transition: all 0.15s;
 }
+.view-btn:hover { background: #eff6ff; color: #1e40af; }
 
-.badge.warning {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.badge.danger {
-  background: #fee2e2;
-  color: #991b1b;
-}
-
-.badge.secondary {
-  background: #f3f4f6;
-  color: #374151;
-}
-
-/* Empty State */
-.empty-state {
+/* ─── View All Bar ─── */
+.view-all-bar {
+  padding: 12px 16px;
   text-align: center;
-  padding: 40px 20px;
-  color: var(--muted, #6b7280);
+  border-top: 1px solid #f1f5f9;
+  background: #fafbfd;
+}
+.view-all-link {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e3a8a;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+.view-all-link:hover { color: #1e40af; text-decoration: underline; }
+
+/* ─── Quick Stats Footer ─── */
+.quick-stats {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  background: #fff;
+  border: 1px solid #e9edf4;
+  border-radius: 14px;
+  padding: 14px 24px;
+}
+.quick-stat {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.quick-label { font-size: 12.5px; color: #9ca3af; font-weight: 500; }
+.quick-value { font-size: 13.5px; font-weight: 700; color: #0f172a; }
+.quick-divider { width: 1px; height: 20px; background: #e9edf4; }
+
+/* ─── Empty State ─── */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 36px 20px;
+  text-align: center;
+}
+.empty-state p { font-size: 13.5px; color: #9ca3af; margin: 0; }
+
+/* ─── Error ─── */
+.error-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-left: 3px solid #ef4444;
+  color: #dc2626;
+  font-size: 14px;
+  padding: 12px 16px;
+  border-radius: 10px;
+  margin-top: 14px;
 }
 
-.empty-state i {
-  font-size: 48px;
-  margin-bottom: 16px;
-  opacity: 0.5;
-}
-
-.empty-state p {
-  margin: 0;
-  font-size: 16px;
-}
-
-/* Loading State */
-.spinner-border {
-  width: 3rem;
-  height: 3rem;
-}
-
-/* Responsive Design */
+/* ─── Responsive ─── */
 @media (max-width: 1100px) {
-  .stats-grid {
-    grid-template-columns: 1fr;
-  }
-  
-  .main-content {
-    padding: 24px 16px;
-  }
-  
-  .card-header {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 16px;
-  }
-  
-  .card-header .btn {
-    align-self: flex-start;
-  }
+  .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+  .dashboard-row { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 768px) {
-  .data-table {
-    font-size: 14px;
-  }
-  
-  .data-table th,
-  .data-table td {
-    padding: 10px 12px;
-  }
-  
-  .stat-value {
-    font-size: 32px;
-  }
-  
-  h1 {
-    font-size: 24px;
-  }
+  .dashboard-page { padding: 20px 16px 40px; }
+  .page-header { flex-direction: column; align-items: flex-start; gap: 14px; }
+  .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+  .quick-stats { flex-wrap: wrap; gap: 16px; }
+  .quick-divider { display: none; }
+}
+
+@media (max-width: 480px) {
+  .kpi-strip { grid-template-columns: 1fr; }
 }
 </style>

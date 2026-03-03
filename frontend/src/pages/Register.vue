@@ -468,219 +468,203 @@
   </div>
 </template>
 
-<script>
+<script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
 import { useOrganizationStore } from '../stores/organization.js'
 import { registerSchema } from '../utils/validators.js'
 import ApiService from '../services/api.js'
+const router = useRouter()
+const authStore = useAuthStore()
+const orgStore = useOrganizationStore()
 
-export default {
-  name: 'Register',
-  setup() {
-    const router = useRouter()
-    const authStore = useAuthStore()
-    const orgStore = useOrganizationStore()
+const currentStep = ref(1)
+const focusedField = ref(null)
+const form = ref({
+  name: '', email: '', password: '', password_confirmation: '',
+  org_name: '', business_type: 'mixed', terms: false, selected_plan: 'trial'
+})
+const errors = ref({})
+const error = ref('')
+const success = ref('')
+const isLoading = ref(false)
+const showPassword = ref(false)
+const showConfirmPassword = ref(false)
+const checkingOrgName = ref(false)
+const selectedPlanDetails = ref(null)
 
-    const currentStep = ref(1)
-    const focusedField = ref(null)
-    const form = ref({
-      name: '', email: '', password: '', password_confirmation: '',
-      org_name: '', business_type: 'mixed', terms: false, selected_plan: 'trial'
-    })
-    const errors = ref({})
-    const error = ref('')
-    const success = ref('')
-    const isLoading = ref(false)
-    const showPassword = ref(false)
-    const showConfirmPassword = ref(false)
-    const checkingOrgName = ref(false)
-    const selectedPlanDetails = ref(null)
+const businessTypes = [
+  { value: 'service', label: 'Service', icon: '🔧', desc: 'Consulting, repairs, freelance' },
+  { value: 'product', label: 'Product', icon: '📦', desc: 'Retail, wholesale, manufacturing' },
+  { value: 'mixed', label: 'Mixed', icon: '⚡', desc: 'Both products & services' },
+]
 
-    const businessTypes = [
-      { value: 'service', label: 'Service', icon: '🔧', desc: 'Consulting, repairs, freelance' },
-      { value: 'product', label: 'Product', icon: '📦', desc: 'Retail, wholesale, manufacturing' },
-      { value: 'mixed', label: 'Mixed', icon: '⚡', desc: 'Both products & services' },
-    ]
-
-    const plans = {
-      trial: {
-        name: 'Free Trial', icon: '🎉', price: 0,
-        features: ['Up to 5 User Accounts','Multiple Locations','Inventory Management',
-          'Client Management','Unlimited Invoices','Template Editor & Discounts',
-          'Bulk CSV Import','Enhanced Reports & Export','Priority Support']
-      },
-      basic: {
-        name: 'Basic', icon: '🚀', price: 2499,
-        features: ['1 User Account','Single Location','Inventory Management',
-          'Client Management','Up to 50 Invoices/month','Standard Reports','Email Support']
-      },
-      growth: {
-        name: 'Growth', icon: '⚡', price: 3999,
-        features: ['Up to 5 User Accounts','Multiple Locations','Everything in Basic',
-          'Unlimited Invoices','Template Editor & Discounts','Bulk CSV Import',
-          'Enhanced Reports & Export','Priority Support']
-      }
-    }
-
-    const paidPlans = [
-      { slug: 'basic', name: 'Basic', icon: '🚀', price: 2499, tagline: 'Perfect for solo operators', recommended: false,
-        features: ['1 User Account','Single Location','Inventory Management','Client Management','Up to 50 Invoices/mo','Standard Reports','Email Support'] },
-      { slug: 'growth', name: 'Growth', icon: '⚡', price: 3999, tagline: 'For growing teams', recommended: true,
-        features: ['Up to 5 Users','Multiple Locations','Everything in Basic','Unlimited Invoices','Template Editor','Bulk CSV Import','Enhanced Reports','Priority Support'] },
-    ]
-
-    const progressWidth = computed(() => `${(currentStep.value / 3) * 100}%`)
-
-    const stepHeading = computed(() => {
-      if (currentStep.value === 1) return 'Create your account'
-      if (currentStep.value === 2) return 'Tell us about your business'
-      return 'Choose your plan'
-    })
-
-    const stepSubheading = computed(() => {
-      if (currentStep.value === 1) return 'Start your 14-day free trial — no credit card required'
-      if (currentStep.value === 2) return 'Help us personalize your GoSevia experience'
-      return 'Start free or choose a plan that fits your business'
-    })
-
-    const passwordStrength = computed(() => {
-      const p = form.value.password
-      let s = 0
-      if (p.length >= 8) s++
-      if (/[a-z]/.test(p)) s++
-      if (/[A-Z]/.test(p)) s++
-      if (/\d/.test(p)) s++
-      if (/[@$!%*?&]/.test(p)) s++
-      return s
-    })
-
-    const passwordStrengthText = computed(() => {
-      const t = ['', 'Weak', 'Fair', 'Good', 'Strong', 'Very Strong']
-      return t[passwordStrength.value] || 'Very Weak'
-    })
-
-    const isStepValid = computed(() => {
-      if (currentStep.value === 1) {
-        return form.value.name && form.value.email && form.value.password &&
-          form.value.password_confirmation && !errors.value.name && !errors.value.email &&
-          !errors.value.password && !errors.value.password_confirmation
-      }
-      return true
-    })
-
-    const isFormValid = computed(() =>
-      form.value.org_name && form.value.terms && isStepValid.value &&
-      Object.keys(errors.value).length === 0
-    )
-
-    async function validateField(field) {
-      if (field === 'org_name') { await validateOrgName(); return }
-      try {
-        if (field === 'password_confirmation') registerSchema.validateSyncAt(field, form.value)
-        else registerSchema.validateSyncAt(field, { [field]: form.value[field] })
-        delete errors.value[field]
-      } catch (e) { errors.value[field] = e.message }
-    }
-
-    async function validateOrgName() {
-      const name = form.value.org_name
-      if (!name) { errors.value.org_name = 'Organization name is required'; return }
-      if (name.length < 2) { errors.value.org_name = 'Must be at least 2 characters'; return }
-      checkingOrgName.value = true
-      try {
-        const result = await ApiService.checkOrgName(name)
-        if (!result.available) errors.value.org_name = 'This organization name is already taken'
-        else delete errors.value.org_name
-      } catch { errors.value.org_name = 'Unable to verify availability' }
-      finally { checkingOrgName.value = false }
-    }
-
-    function clearFieldError(field) { if (errors.value[field]) delete errors.value[field] }
-
-    function nextStep() {
-      const fields = ['name', 'email', 'password', 'password_confirmation']
-      let hasErrors = false
-      fields.forEach(f => { validateField(f); if (errors.value[f]) hasErrors = true })
-      if (!hasErrors) currentStep.value++
-    }
-
-    function previousStep() {
-      if (currentStep.value > 1) {
-        if (currentStep.value === 3) selectedPlanDetails.value = null
-        currentStep.value--
-      }
-    }
-
-    async function goToPlanSelection() {
-      if (!form.value.terms) { errors.value.terms = 'You must agree to the terms and conditions'; return }
-      try {
-        await registerSchema.validate(form.value, { abortEarly: false })
-      } catch (ve) {
-        ve.inner.forEach(e => { errors.value[e.path] = e.message })
-        if (errors.value.name || errors.value.email || errors.value.password) currentStep.value = 1
-        return
-      }
-      currentStep.value = 3
-    }
-
-    function selectPlan(slug) {
-      form.value.selected_plan = slug
-      selectedPlanDetails.value = plans[slug]
-    }
-
-    async function confirmPlanAndRegister() {
-      error.value = ''; errors.value = {}; success.value = ''
-      isLoading.value = true
-      try {
-        const result = await authStore.register({
-          name: form.value.name, email: form.value.email,
-          password: form.value.password, password_confirmation: form.value.password_confirmation,
-          org_name: form.value.org_name, business_type: form.value.business_type,
-          plan: form.value.selected_plan
-        })
-        if (result.success) {
-          await orgStore.initializeOrganization()
-          if (form.value.selected_plan !== 'trial') {
-            success.value = 'Account created! Redirecting to payment...'
-            try {
-              const checkout = await ApiService.checkoutSubscription(form.value.selected_plan)
-              if (checkout.data?.checkout_url) {
-                if (checkout.data?.invoice_id) localStorage.setItem('gosevia_pending_invoice', checkout.data.invoice_id)
-                setTimeout(() => { window.location.href = checkout.data.checkout_url }, 1000)
-                return
-              }
-            } catch (e) { console.error('Checkout failed:', e) }
-          }
-          success.value = 'Account created! Redirecting to dashboard...'
-          setTimeout(() => router.push('/'), 1500)
-        } else { error.value = result.error }
-      } catch (e) { error.value = 'An unexpected error occurred. Please try again.' }
-      finally { isLoading.value = false }
-    }
-
-    let orgNameTimeout = null
-    function handleOrgNameInput() {
-      clearFieldError('org_name')
-      if (orgNameTimeout) clearTimeout(orgNameTimeout)
-      orgNameTimeout = setTimeout(() => { if (form.value.org_name) validateOrgName() }, 1000)
-    }
-
-    onMounted(() => document.getElementById('name')?.focus())
-
-    return {
-      currentStep, form, errors, error, success, isLoading,
-      showPassword, showConfirmPassword, checkingOrgName, focusedField,
-      progressWidth, stepHeading, stepSubheading,
-      passwordStrength, passwordStrengthText,
-      isStepValid, isFormValid, selectedPlanDetails,
-      businessTypes, paidPlans, plans,
-      validateField, clearFieldError, handleOrgNameInput,
-      nextStep, previousStep, goToPlanSelection, selectPlan, confirmPlanAndRegister
-    }
+const plans = {
+  trial: {
+    name: 'Free Trial', icon: '🎉', price: 0,
+    features: ['Up to 5 User Accounts','Multiple Locations','Inventory Management',
+      'Client Management','Unlimited Invoices','Template Editor & Discounts',
+      'Bulk CSV Import','Enhanced Reports & Export','Priority Support']
+  },
+  basic: {
+    name: 'Basic', icon: '🚀', price: 2499,
+    features: ['1 User Account','Single Location','Inventory Management',
+      'Client Management','Up to 50 Invoices/month','Standard Reports','Email Support']
+  },
+  growth: {
+    name: 'Growth', icon: '⚡', price: 3999,
+    features: ['Up to 5 User Accounts','Multiple Locations','Everything in Basic',
+      'Unlimited Invoices','Template Editor & Discounts','Bulk CSV Import',
+      'Enhanced Reports & Export','Priority Support']
   }
 }
+
+const paidPlans = [
+  { slug: 'basic', name: 'Basic', icon: '🚀', price: 2499, tagline: 'Perfect for solo operators', recommended: false,
+    features: ['1 User Account','Single Location','Inventory Management','Client Management','Up to 50 Invoices/mo','Standard Reports','Email Support'] },
+  { slug: 'growth', name: 'Growth', icon: '⚡', price: 3999, tagline: 'For growing teams', recommended: true,
+    features: ['Up to 5 Users','Multiple Locations','Everything in Basic','Unlimited Invoices','Template Editor','Bulk CSV Import','Enhanced Reports','Priority Support'] },
+]
+
+const progressWidth = computed(() => `${(currentStep.value / 3) * 100}%`)
+
+const stepHeading = computed(() => {
+  if (currentStep.value === 1) return 'Create your account'
+  if (currentStep.value === 2) return 'Tell us about your business'
+  return 'Choose your plan'
+})
+
+const stepSubheading = computed(() => {
+  if (currentStep.value === 1) return 'Start your 14-day free trial — no credit card required'
+  if (currentStep.value === 2) return 'Help us personalize your GoSevia experience'
+  return 'Start free or choose a plan that fits your business'
+})
+
+const passwordStrength = computed(() => {
+  const p = form.value.password
+  let s = 0
+  if (p.length >= 8) s++
+  if (/[a-z]/.test(p)) s++
+  if (/[A-Z]/.test(p)) s++
+  if (/\d/.test(p)) s++
+  if (/[@$!%*?&]/.test(p)) s++
+  return s
+})
+
+const passwordStrengthText = computed(() => {
+  const t = ['', 'Weak', 'Fair', 'Good', 'Strong', 'Very Strong']
+  return t[passwordStrength.value] || 'Very Weak'
+})
+
+const isStepValid = computed(() => {
+  if (currentStep.value === 1) {
+    return form.value.name && form.value.email && form.value.password &&
+      form.value.password_confirmation && !errors.value.name && !errors.value.email &&
+      !errors.value.password && !errors.value.password_confirmation
+  }
+  return true
+})
+
+const isFormValid = computed(() =>
+  form.value.org_name && form.value.terms && isStepValid.value &&
+  Object.keys(errors.value).length === 0
+)
+
+async function validateField(field) {
+  if (field === 'org_name') { await validateOrgName(); return }
+  try {
+    if (field === 'password_confirmation') registerSchema.validateSyncAt(field, form.value)
+    else registerSchema.validateSyncAt(field, { [field]: form.value[field] })
+    delete errors.value[field]
+  } catch (e) { errors.value[field] = e.message }
+}
+
+async function validateOrgName() {
+  const name = form.value.org_name
+  if (!name) { errors.value.org_name = 'Organization name is required'; return }
+  if (name.length < 2) { errors.value.org_name = 'Must be at least 2 characters'; return }
+  checkingOrgName.value = true
+  try {
+    const result = await ApiService.checkOrgName(name)
+    if (!result.available) errors.value.org_name = 'This organization name is already taken'
+    else delete errors.value.org_name
+  } catch { errors.value.org_name = 'Unable to verify availability' }
+  finally { checkingOrgName.value = false }
+}
+
+function clearFieldError(field) { if (errors.value[field]) delete errors.value[field] }
+
+function nextStep() {
+  const fields = ['name', 'email', 'password', 'password_confirmation']
+  let hasErrors = false
+  fields.forEach(f => { validateField(f); if (errors.value[f]) hasErrors = true })
+  if (!hasErrors) currentStep.value++
+}
+
+function previousStep() {
+  if (currentStep.value > 1) {
+    if (currentStep.value === 3) selectedPlanDetails.value = null
+    currentStep.value--
+  }
+}
+
+async function goToPlanSelection() {
+  if (!form.value.terms) { errors.value.terms = 'You must agree to the terms and conditions'; return }
+  try {
+    await registerSchema.validate(form.value, { abortEarly: false })
+  } catch (ve) {
+    ve.inner.forEach(e => { errors.value[e.path] = e.message })
+    if (errors.value.name || errors.value.email || errors.value.password) currentStep.value = 1
+    return
+  }
+  currentStep.value = 3
+}
+
+function selectPlan(slug) {
+  form.value.selected_plan = slug
+  selectedPlanDetails.value = plans[slug]
+}
+
+async function confirmPlanAndRegister() {
+  error.value = ''; errors.value = {}; success.value = ''
+  isLoading.value = true
+  try {
+    const result = await authStore.register({
+      name: form.value.name, email: form.value.email,
+      password: form.value.password, password_confirmation: form.value.password_confirmation,
+      org_name: form.value.org_name, business_type: form.value.business_type,
+      plan: form.value.selected_plan
+    })
+    if (result.success) {
+      await orgStore.initializeOrganization()
+      if (form.value.selected_plan !== 'trial') {
+        success.value = 'Account created! Redirecting to payment...'
+        try {
+          const checkout = await ApiService.checkoutSubscription(form.value.selected_plan)
+          if (checkout.data?.checkout_url) {
+            if (checkout.data?.invoice_id) localStorage.setItem('gosevia_pending_invoice', checkout.data.invoice_id)
+            setTimeout(() => { window.location.href = checkout.data.checkout_url }, 1000)
+            return
+          }
+        } catch (e) { console.error('Checkout failed:', e) }
+      }
+      success.value = 'Account created! Redirecting to dashboard...'
+      setTimeout(() => router.push('/'), 1500)
+    } else { error.value = result.error }
+  } catch (e) { error.value = 'An unexpected error occurred. Please try again.' }
+  finally { isLoading.value = false }
+}
+
+let orgNameTimeout = null
+function handleOrgNameInput() {
+  clearFieldError('org_name')
+  if (orgNameTimeout) clearTimeout(orgNameTimeout)
+  orgNameTimeout = setTimeout(() => { if (form.value.org_name) validateOrgName() }, 1000)
+}
+
+onMounted(() => document.getElementById('name')?.focus())
+
 </script>
 
 <style scoped>

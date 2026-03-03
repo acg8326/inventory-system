@@ -1,645 +1,607 @@
 <template>
-  <div class="page">
+  <div class="invoices-page">
+
+    <!-- ── Page Header ── -->
     <div class="page-header">
-      <h1>Invoices</h1>
-      
-      <div class="toolbar">
-        <div class="tabs">
-          <button 
-            class="tab" 
-            :class="{ active: activeTab === 'draft' }"
-            @click="activeTab = 'draft'"
-          >
-            Draft
-          </button>
-          <button 
-            class="tab" 
-            :class="{ active: activeTab === 'final' }"
-            @click="activeTab = 'final'"
-          >
-            Final
-          </button>
-          <button 
-            class="tab" 
-            :class="{ active: activeTab === 'paid' }"
-            @click="activeTab = 'paid'"
-          >
-            Paid
-          </button>
-          <button 
-            class="tab" 
-            :class="{ active: activeTab === 'overdue' }"
-            @click="activeTab = 'overdue'"
-          >
-            Overdue
-          </button>
+      <div class="header-left">
+        <div class="page-eyebrow">Invoices</div>
+        <h1 class="page-title">Invoice Management</h1>
+      </div>
+      <div class="header-right">
+        <button v-if="canBulkImport" class="action-btn" @click="showImportModal = true">
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+            <path d="M7.5 2v8M4 7l3.5 3.5L11 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M2 12h11" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          Import CSV
+        </button>
+        <div v-else class="upgrade-hint" title="Upgrade to Growth plan for CSV import">
+          <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+            <rect x="3" y="6" width="7" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/>
+            <path d="M4.5 6V4.5a2 2 0 014 0V6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+          </svg>
+          Import CSV
+          <span class="plan-badge">Growth</span>
         </div>
-        
-        <div class="filters">
-          <input 
-            v-model="filters.startDate" 
-            type="date" 
-            class="input filter-input"
-            placeholder="Start date" 
-          />
-          <select v-model="filters.clientId" class="input filter-input">
-            <option value="">All Clients</option>
-            <option v-for="client in clients" :key="client.id" :value="client.id">
-              {{ client.name }}
-            </option>
-          </select>
+        <button class="action-btn accent" @click="createNewInvoice">
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+            <path d="M7.5 2v11M2 7.5h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          Create Invoice
+        </button>
+      </div>
+    </div>
+
+    <!-- Loading -->
+    <div v-if="isLoading" class="loading-state">
+      <div class="loading-spinner"></div>
+      <span>Loading invoices...</span>
+    </div>
+
+    <template v-else>
+
+      <!-- ── KPI Strip ── -->
+      <div class="kpi-strip">
+        <div class="kpi-card" @click="activeTab = 'all'" style="cursor:pointer">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap" style="background: rgba(30,58,138,0.08)">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <rect x="3" y="2" width="12" height="14" rx="2" stroke="#1e3a8a" stroke-width="1.5"/>
+                <path d="M6 6h6M6 9h6M6 12h4" stroke="#1e3a8a" stroke-width="1.3" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="kpi-trend trend-neutral">total</div>
+          </div>
+          <div class="kpi-value">{{ invoices.length }}</div>
+          <div class="kpi-label">Total Invoices</div>
+        </div>
+
+        <div class="kpi-card" @click="activeTab = 'paid'" style="cursor:pointer">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap" style="background: rgba(16,185,129,0.1)">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <circle cx="9" cy="9" r="7" stroke="#10b981" stroke-width="1.5"/>
+                <path d="M6 9l2 2 4-4" stroke="#10b981" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div class="kpi-trend trend-up">collected</div>
+          </div>
+          <div class="kpi-value">₱{{ formatCurrency(paidRevenue) }}</div>
+          <div class="kpi-label">Paid Revenue</div>
+        </div>
+
+        <div class="kpi-card" @click="activeTab = 'final'" style="cursor:pointer">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap" style="background: rgba(245,158,11,0.1)">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <circle cx="9" cy="9" r="7" stroke="#f59e0b" stroke-width="1.5"/>
+                <path d="M9 5v4M9 12h.01" stroke="#f59e0b" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="kpi-trend" :class="outstandingAmount > 0 ? 'trend-down' : 'trend-up'">
+              {{ outstandingAmount > 0 ? 'pending' : 'clear' }}
+            </div>
+          </div>
+          <div class="kpi-value">₱{{ formatCurrency(outstandingAmount) }}</div>
+          <div class="kpi-label">Outstanding</div>
+        </div>
+
+        <div class="kpi-card" @click="activeTab = 'overdue'" style="cursor:pointer">
+          <div class="kpi-top">
+            <div class="kpi-icon-wrap" style="background: rgba(239,68,68,0.1)">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <circle cx="9" cy="9" r="7" stroke="#ef4444" stroke-width="1.5"/>
+                <path d="M9 5.5v4M9 12h.01" stroke="#ef4444" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div class="kpi-trend" :class="overdueCount > 0 ? 'trend-down' : 'trend-up'">
+              {{ overdueCount > 0 ? 'action needed' : 'none' }}
+            </div>
+          </div>
+          <div class="kpi-value">{{ overdueCount }}</div>
+          <div class="kpi-label">Overdue</div>
         </div>
       </div>
 
-      <div class="section">
-        <h2>Invoices</h2>
-        
-        <!-- Loading State -->
-        <div v-if="isLoading" class="loading-state">
-          <div class="spinner"></div>
-          <p>Loading invoices...</p>
+      <!-- ── Main Content Card ── -->
+      <div class="content-card">
+        <div class="card-toolbar">
+          <!-- Filter Chips -->
+          <div class="chips">
+            <button class="chip" :class="{ active: activeTab === 'all' }" @click="activeTab = 'all'">
+              All <span class="chip-count">{{ invoices.length }}</span>
+            </button>
+            <button class="chip" :class="{ active: activeTab === 'draft' }" @click="activeTab = 'draft'">
+              Draft <span v-if="draftCount > 0" class="chip-count">{{ draftCount }}</span>
+            </button>
+            <button class="chip" :class="{ active: activeTab === 'final' }" @click="activeTab = 'final'">
+              Finalized <span v-if="finalCount > 0" class="chip-count warn">{{ finalCount }}</span>
+            </button>
+            <button class="chip" :class="{ active: activeTab === 'paid' }" @click="activeTab = 'paid'">
+              Paid <span v-if="paidCount > 0" class="chip-count">{{ paidCount }}</span>
+            </button>
+            <button class="chip" :class="{ active: activeTab === 'overdue' }" @click="activeTab = 'overdue'">
+              Overdue <span v-if="overdueCount > 0" class="chip-count danger">{{ overdueCount }}</span>
+            </button>
+          </div>
+
+          <!-- Right side: filters + search -->
+          <div class="toolbar-right">
+            <div class="filter-group">
+              <input
+                v-model="filters.startDate"
+                type="date"
+                class="filter-input"
+                placeholder="From date"
+              />
+              <select v-model="filters.clientId" class="filter-input">
+                <option value="">All Clients</option>
+                <option v-for="client in clients" :key="client.id" :value="client.id">
+                  {{ client.name }}
+                </option>
+              </select>
+            </div>
+            <div class="search-box">
+              <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+                <circle cx="6.5" cy="6.5" r="4.5" stroke="#9ca3af" stroke-width="1.4"/>
+                <path d="M10 10l3 3" stroke="#9ca3af" stroke-width="1.4" stroke-linecap="round"/>
+              </svg>
+              <input v-model="searchQuery" placeholder="Search invoices..." />
+            </div>
+          </div>
         </div>
 
         <!-- Error State -->
-        <div v-else-if="error" class="error-state">
-          <i class="bi bi-exclamation-triangle"></i>
+        <div v-if="error" class="empty-state">
+          <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+            <circle cx="18" cy="18" r="15" stroke="#ef4444" stroke-width="1.5" opacity="0.4"/>
+            <path d="M18 12v8M18 24h.01" stroke="#ef4444" stroke-width="2" stroke-linecap="round"/>
+          </svg>
           <p>{{ error }}</p>
-          <button class="btn secondary" @click="loadInvoices">Retry</button>
+          <button class="action-btn" @click="loadInvoices">Retry</button>
         </div>
 
         <!-- Empty State -->
-        <div v-else-if="filteredInvoices.length === 0" class="empty-state">
-          <i class="bi bi-receipt"></i>
+        <div v-else-if="filteredInvoices.length === 0 && !searchQuery && activeTab === 'all'" class="empty-state">
+          <svg width="44" height="44" viewBox="0 0 44 44" fill="none">
+            <rect x="10" y="6" width="24" height="32" rx="3" stroke="#d1d5db" stroke-width="1.5"/>
+            <path d="M16 16h12M16 22h12M16 28h8" stroke="#d1d5db" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
           <h3>No invoices yet</h3>
           <p>Create your first invoice to get started</p>
-          <button class="btn primary" @click="createNewInvoice">
-            <i class="bi bi-plus"></i>
+          <button class="action-btn accent" @click="createNewInvoice">
+            <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+              <path d="M7.5 2v11M2 7.5h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
             Create Invoice
           </button>
         </div>
 
-        <!-- Invoices Table -->
-        <table v-else class="table">
-          <thead>
-            <tr>
-              <th>Invoice #</th>
-              <th>Client</th>
-              <th>Status</th>
-              <th>Amount</th>
-              <th>Date</th>
-              <th>Due Date</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="invoice in filteredInvoices" :key="invoice.id">
-              <td>
-                <strong class="invoice-number">INV-{{ String(invoice.id).padStart(4, '0') }}</strong>
-              </td>
-              <td>
-                <div class="client-info">
-                  {{ getClientName(invoice.client_id) }}
-                </div>
-              </td>
-              <td>
-                <span 
-                  class="badge" 
-                  :class="getStatusClass(invoice.effective_status || invoice.status)"
-                >
-                  {{ formatStatus(invoice.effective_status || invoice.status) }}
-                </span>
-              </td>
-              <td>
-                <strong class="amount">₱{{ formatPrice(invoice.grand_total) }}</strong>
-              </td>
-              <td>{{ formatDate(invoice.invoice_date || invoice.created_at) }}</td>
-              <td>{{ formatDate(invoice.due_date) || '—' }}</td>
-              <td>
-                <div class="actions">
-                  <button 
-                    class="icon-btn" 
-                    @click="viewInvoice(invoice)"
-                    title="View Invoice"
-                  >
-                    <i class="bi bi-eye"></i>
-                  </button>
-                  <button 
-                    v-if="invoice.status === 'draft'"
-                    class="icon-btn" 
-                    @click="editInvoice(invoice)"
-                    title="Edit Invoice"
-                  >
-                    <i class="bi bi-pencil"></i>
-                  </button>
-                  <button 
-                    v-if="invoice.status === 'draft'"
-                    class="icon-btn" 
-                    @click="finalizeInvoice(invoice)"
-                    title="Finalize Invoice"
-                  >
-                    <i class="bi bi-check-circle"></i>
-                  </button>
-                  <button 
-                    v-if="invoice.status === 'final'"
-                    class="icon-btn success" 
-                    @click="markAsPaid(invoice)"
-                    title="Mark as Paid"
-                  >
-                    <i class="bi bi-cash-coin"></i>
-                  </button>
-                  <button 
-                    class="icon-btn" 
-                    @click="printInvoice(invoice)"
-                    title="Print Invoice"
-                  >
-                    <i class="bi bi-printer"></i>
-                  </button>
-                  <button 
-                    class="icon-btn" 
-                    @click="emailInvoice(invoice)"
-                    title="Email Invoice"
-                  >
-                    <i class="bi bi-envelope"></i>
-                  </button>
-                  <button 
-                    v-if="invoice.status === 'draft'"
-                    class="icon-btn danger" 
-                    @click="deleteInvoice(invoice)"
-                    title="Delete Invoice"
-                  >
-                    <i class="bi bi-trash"></i>
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div class="table-footer">
-          <div class="summary-stats">
-            <div class="stat">
-              <span class="stat-label">Total Invoices:</span>
-              <span class="stat-value">{{ filteredInvoices.length }}</span>
-            </div>
-            <div class="stat">
-              <span class="stat-label">Total Amount:</span>
-              <span class="stat-value">₱{{ formatPrice(totalAmount) }}</span>
-            </div>
-          </div>
-          
-          <div class="action-buttons">
-            <button v-if="canBulkImport" class="btn secondary" @click="showImportModal = true">
-              <i class="bi bi-upload"></i>
-              Import CSV
-            </button>
-            <div v-else class="upgrade-hint-badge" title="Upgrade to Growth plan for CSV import">
-              <i class="bi bi-lock"></i>
-              Import CSV
-              <span class="badge-text">Growth</span>
-            </div>
-            <button class="btn primary" @click="createNewInvoice">
-              <i class="bi bi-plus"></i>
-              Create New
-            </button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Invoice Details Modal -->
-    <div v-if="showInvoiceModal" class="modal-overlay" @click="closeModal">
-      <div class="modal large" @click.stop>
-        <div class="modal-header">
-          <h2>Invoice #INV-{{ String(selectedInvoice?.id).padStart(4, '0') }}</h2>
-          <span 
-            class="pill" 
-            :class="getStatusClass(selectedInvoice?.effective_status || selectedInvoice?.status)"
-          >
-            {{ formatStatus(selectedInvoice?.effective_status || selectedInvoice?.status) }}
-          </span>
-          <button class="btn-close" @click="closeModal">
-            <i class="bi bi-x"></i>
-          </button>
+        <!-- Search/Filter Empty -->
+        <div v-else-if="filteredInvoices.length === 0" class="empty-state">
+          <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+            <circle cx="16" cy="16" r="10" stroke="#d1d5db" stroke-width="1.5"/>
+            <path d="M24 24l6 6" stroke="#d1d5db" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <h3>No results found</h3>
+          <p>Try adjusting your search or filter</p>
         </div>
 
-        <div class="modal-body">
-          <div class="invoice-details">
-            <!-- Invoice Header Info -->
-            <div class="detail-section">
-              <div class="invoice-header-grid">
-                <div class="detail-item">
-                  <label>Client</label>
-                  <span>{{ getClientName(selectedInvoice?.client_id) }}</span>
-                </div>
-                <div class="detail-item">
-                  <label>Invoice Date</label>
-                  <span>{{ formatDate(selectedInvoice?.invoice_date || selectedInvoice?.created_at) }}</span>
-                </div>
-                <div class="detail-item">
-                  <label>Due Date</label>
-                  <span>{{ formatDate(selectedInvoice?.due_date) || 'Not set' }}</span>
-                </div>
-                <div class="detail-item">
-                  <label>Status</label>
-                  <span 
-                    class="badge" 
-                    :class="getStatusClass(selectedInvoice?.effective_status || selectedInvoice?.status)"
+        <!-- ── Invoice Table ── -->
+        <div v-else class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Invoice #</th>
+                <th>Client</th>
+                <th>Status</th>
+                <th>Amount</th>
+                <th>Invoice Date</th>
+                <th>Due Date</th>
+                <th class="actions-th">Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="invoice in filteredInvoices" :key="invoice.id">
+                <td class="name-cell">
+                  <div>INV-{{ String(invoice.id).padStart(4, '0') }}</div>
+                </td>
+                <td class="meta-cell">{{ getClientName(invoice.client_id) }}</td>
+                <td>
+                  <span
+                    class="status-badge"
+                    :class="'badge-' + getStatusClass(invoice.effective_status || invoice.status)"
                   >
-                    {{ formatStatus(selectedInvoice?.effective_status || selectedInvoice?.status) }}
+                    {{ formatStatus(invoice.effective_status || invoice.status) }}
                   </span>
-                </div>
-              </div>
-            </div>
+                </td>
+                <td class="amount-cell">₱{{ formatCurrency(invoice.grand_total) }}</td>
+                <td class="meta-cell">{{ formatDate(invoice.invoice_date || invoice.created_at) }}</td>
+                <td class="meta-cell">{{ formatDate(invoice.due_date) || '—' }}</td>
+                <td>
+                  <div class="row-actions">
+                    <!-- View -->
+                    <button class="row-btn" @click="viewInvoice(invoice)" title="View Details">
+                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                        <path d="M1 7s2.5-4.5 6-4.5S13 7 13 7s-2.5 4.5-6 4.5S1 7 1 7z" stroke="currentColor" stroke-width="1.2"/>
+                        <circle cx="7" cy="7" r="2" stroke="currentColor" stroke-width="1.2"/>
+                      </svg>
+                    </button>
+                    <!-- Edit (draft only) -->
+                    <button v-if="invoice.status === 'draft'" class="row-btn" @click="editInvoice(invoice)" title="Edit">
+                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                        <path d="M10.5 1.5l2 2-8.5 8.5H2v-2l8.5-8.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+                      </svg>
+                    </button>
+                    <!-- Finalize (draft only) -->
+                    <button v-if="invoice.status === 'draft'" class="row-btn finalize" @click="finalizeInvoice(invoice)" title="Finalize">
+                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                        <circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.2"/>
+                        <path d="M4.5 7l2 2 3.5-3.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </button>
+                    <!-- Mark Paid (final / overdue) -->
+                    <button v-if="invoice.status === 'final' || (invoice.effective_status || invoice.status) === 'overdue'" class="row-btn paid" @click="confirmMarkPaid(invoice)" title="Mark as Paid">
+                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                        <circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.2"/>
+                        <path d="M7 4v1M7 9v1M5.5 6.5c0-.8.7-1.5 1.5-1.5s1.5.5 1.5 1.2c0 .8-.6 1.1-1.5 1.3-1 .2-1.5.6-1.5 1.3 0 .7.7 1.2 1.5 1.2s1.5-.7 1.5-1.5" stroke="currentColor" stroke-width="1" stroke-linecap="round"/>
+                      </svg>
+                    </button>
+                    <!-- Print -->
+                    <button class="row-btn" @click="printInvoice(invoice)" title="Download PDF">
+                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                        <path d="M3.5 5V1.5h7V5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                        <rect x="1.5" y="5" width="11" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/>
+                        <path d="M3.5 10v2.5h7V10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </button>
+                    <!-- Email -->
+                    <button class="row-btn" @click="emailInvoice(invoice)" title="Email Invoice">
+                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                        <rect x="1.5" y="3" width="11" height="8" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+                        <path d="M1.5 4.5L7 8l5.5-3.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                    </button>
+                    <!-- Delete (draft only) -->
+                    <button v-if="invoice.status === 'draft'" class="row-btn danger" @click="confirmDelete(invoice)" title="Delete">
+                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                        <path d="M3 4h8l-.75 8.25a1 1 0 01-1 .75H4.75a1 1 0 01-1-.75L3 4z" stroke="currentColor" stroke-width="1.2"/>
+                        <path d="M1.5 4h11M5.5 2h3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+                      </svg>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
-            <!-- Line Items -->
-            <div class="detail-section">
-              <h3>Line Items</h3>
-              <div v-if="invoiceLines.length === 0" class="empty-message">
-                Loading line items...
-              </div>
-              <table v-else class="table">
-                <thead>
-                  <tr>
-                    <th>Item</th>
-                    <th>Qty</th>
-                    <th>Unit Price</th>
-                    <th>Amount</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="line in invoiceLines" :key="line.id">
-                    <td>{{ getProductName(line.product_id) }}</td>
-                    <td>{{ line.qty }}</td>
-                    <td>₱{{ formatPrice(line.final_price) }}</td>
-                    <td>₱{{ formatPrice(line.qty * line.final_price) }}</td>
-                  </tr>
-                </tbody>
-              </table>
+        <!-- Table Footer -->
+        <div v-if="filteredInvoices.length > 0" class="table-footer">
+          <div class="footer-stats">
+            <div class="footer-stat">
+              <span class="footer-stat-label">Showing</span>
+              <span class="footer-stat-value">{{ filteredInvoices.length }} invoices</span>
             </div>
-
-            <!-- Totals -->
-            <div class="detail-section">
-              <div class="totals">
-                <div class="totals-grid">
-                  <div class="total-row">
-                    <span>Subtotal</span>
-                    <span>₱{{ formatPrice(selectedInvoice?.subtotal) }}</span>
-                  </div>
-                  <div class="total-row">
-                    <span>Discount</span>
-                    <span>−₱{{ formatPrice(selectedInvoice?.discount_total) }}</span>
-                  </div>
-                  <div class="total-row">
-                    <span>Tax</span>
-                    <span>₱{{ formatPrice(selectedInvoice?.tax_total) }}</span>
-                  </div>
-                  <div class="total-row grand-total">
-                    <span>Total</span>
-                    <span>₱{{ formatPrice(selectedInvoice?.grand_total) }}</span>
-                  </div>
-                </div>
-              </div>
+            <div class="footer-divider"></div>
+            <div class="footer-stat">
+              <span class="footer-stat-label">Total Amount</span>
+              <span class="footer-stat-value">₱{{ formatCurrency(totalAmount) }}</span>
             </div>
           </div>
         </div>
-
-        <div class="modal-footer">
-          <button 
-            v-if="selectedInvoice?.status === 'draft'"
-            class="btn secondary" 
-            @click="editInvoice(selectedInvoice)"
-          >
-            <i class="bi bi-pencil"></i>
-            Edit
-          </button>
-          <button 
-            v-if="selectedInvoice?.status === 'draft'"
-            class="btn primary" 
-            @click="finalizeInvoice(selectedInvoice)"
-          >
-            <i class="bi bi-check-circle"></i>
-            Finalize
-          </button>
-          <button class="btn secondary" @click="printInvoice(selectedInvoice)">
-            <i class="bi bi-printer"></i>
-            Print
-          </button>
-          <button class="btn secondary" @click="emailInvoice(selectedInvoice)">
-            <i class="bi bi-envelope"></i>
-            Email
-          </button>
-          <button class="btn secondary" @click="closeModal">
-            Close
-          </button>
-        </div>
       </div>
-    </div>
+    </template>
+
+    <!-- ═══════════════════════════════════════ -->
+    <!-- ──           MODALS                 ── -->
+    <!-- ═══════════════════════════════════════ -->
 
     <!-- Finalize Confirmation Modal -->
-    <div v-if="showFinalizeModal" class="modal-overlay" @click="closeFinalizeModal">
-      <div class="modal" @click.stop>
-        <div class="modal-header">
-          <h2>Finalize Invoice</h2>
-          <button class="btn-close" @click="closeFinalizeModal">
-            <i class="bi bi-x"></i>
-          </button>
-        </div>
-
-        <div class="modal-body">
-          <p class="lead">Are you sure you want to finalize this invoice?</p>
-          <div class="amounts">
-            <div class="amounts-row">
-              <span>Subtotal</span>
-              <strong>₱{{ formatPrice(invoiceToFinalize?.subtotal) }}</strong>
-            </div>
-            <div class="amounts-row">
-              <span>Discount</span>
-              <strong>−₱{{ formatPrice(invoiceToFinalize?.discount_total) }}</strong>
-            </div>
-            <div class="amounts-row">
-              <span>Tax</span>
-              <strong>₱{{ formatPrice(invoiceToFinalize?.tax_total) }}</strong>
-            </div>
-            <div class="amounts-row total-row">
-              <span>Total</span>
-              <span>₱{{ formatPrice(invoiceToFinalize?.grand_total) }}</span>
-            </div>
+    <Transition name="fade">
+      <div v-if="showFinalizeModal" class="modal-overlay" @click="closeFinalizeModal">
+        <div class="gs-modal" @click.stop>
+          <div class="modal-header">
+            <h2>Finalize Invoice</h2>
+            <button class="modal-close" @click="closeFinalizeModal">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <path d="M5 5l8 8M13 5l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </button>
           </div>
-          <div class="finalize-date">
-            Finalizing on {{ formatDateTime(new Date()) }}
+          <div class="modal-body">
+            <p class="modal-lead">Are you sure you want to finalize this invoice? This action cannot be undone.</p>
+            <div class="amounts-card">
+              <div class="amounts-row">
+                <span>Subtotal</span>
+                <span>₱{{ formatCurrency(invoiceToFinalize?.subtotal) }}</span>
+              </div>
+              <div class="amounts-row">
+                <span>Discount</span>
+                <span>−₱{{ formatCurrency(invoiceToFinalize?.discount_total) }}</span>
+              </div>
+              <div class="amounts-row">
+                <span>Tax</span>
+                <span>₱{{ formatCurrency(invoiceToFinalize?.tax_total) }}</span>
+              </div>
+              <div class="amounts-row grand">
+                <span>Total</span>
+                <span>₱{{ formatCurrency(invoiceToFinalize?.grand_total) }}</span>
+              </div>
+            </div>
+            <div class="finalize-note">Finalizing on {{ formatDateTime(new Date()) }}</div>
           </div>
-        </div>
-
-        <div class="modal-footer">
-          <button class="btn secondary" @click="closeFinalizeModal" :disabled="isProcessing">
-            Cancel
-          </button>
-          <button 
-            class="btn primary" 
-            @click="confirmFinalize"
-            :disabled="isProcessing"
-          >
-            <span v-if="isProcessing" class="spinner"></span>
-            Finalize Invoice
-          </button>
+          <div class="modal-footer">
+            <button class="modal-btn secondary" @click="closeFinalizeModal" :disabled="isProcessing">Cancel</button>
+            <button class="modal-btn primary" @click="confirmFinalize" :disabled="isProcessing">
+              <span v-if="isProcessing" class="btn-spinner"></span>
+              Finalize Invoice
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </Transition>
 
     <!-- Email Invoice Modal -->
-    <div v-if="showEmailModal" class="modal-overlay" @click="closeEmailModal">
-      <div class="modal email-modal" @click.stop>
-        <div class="modal-header">
-          <h2>Email Invoice</h2>
-          <button class="btn-close" @click="closeEmailModal">
-            <i class="bi bi-x"></i>
-          </button>
-        </div>
-
-        <div class="modal-body">
-          <p class="lead">Send invoice #INV-{{ String(selectedInvoiceForEmail?.id).padStart(4, '0') }} to client</p>
-          
-          <form @submit.prevent="sendInvoiceEmail" class="email-form">
-            <div class="field">
-              <label for="emailTo">To *</label>
-              <input
-                id="emailTo"
-                v-model="emailForm.to"
-                type="email"
-                placeholder="client@example.com"
-                required
-                :disabled="isSendingEmail"
-              />
-            </div>
-            
-            <div class="field-row">
+    <Transition name="fade">
+      <div v-if="showEmailModal" class="modal-overlay" @click="closeEmailModal">
+        <div class="gs-modal" @click.stop>
+          <div class="modal-header">
+            <h2>Email Invoice</h2>
+            <button class="modal-close" @click="closeEmailModal">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <path d="M5 5l8 8M13 5l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </button>
+          </div>
+          <div class="modal-body">
+            <p class="modal-lead">Send invoice #INV-{{ String(selectedInvoiceForEmail?.id).padStart(4, '0') }} to client</p>
+            <form @submit.prevent="sendInvoiceEmail" class="form-grid email-form">
+              <div class="field full">
+                <label for="emailTo">To *</label>
+                <input id="emailTo" v-model="emailForm.to" type="email" placeholder="client@example.com" required :disabled="isSendingEmail" />
+              </div>
               <div class="field">
                 <label for="emailCc">CC</label>
-                <input
-                  id="emailCc"
-                  v-model="emailForm.cc"
-                  type="email"
-                  placeholder="cc@example.com"
-                  :disabled="isSendingEmail"
-                />
+                <input id="emailCc" v-model="emailForm.cc" type="email" placeholder="cc@example.com" :disabled="isSendingEmail" />
               </div>
-              
               <div class="field">
                 <label for="emailBcc">BCC</label>
-                <input
-                  id="emailBcc"
-                  v-model="emailForm.bcc"
-                  type="email"
-                  placeholder="bcc@example.com"
-                  :disabled="isSendingEmail"
-                />
+                <input id="emailBcc" v-model="emailForm.bcc" type="email" placeholder="bcc@example.com" :disabled="isSendingEmail" />
               </div>
-            </div>
-            
-            <div class="field">
-              <label for="emailSubject">Subject</label>
-              <input
-                id="emailSubject"
-                v-model="emailForm.subject"
-                type="text"
-                placeholder="Invoice from your company"
-                :disabled="isSendingEmail"
-              />
-              <div class="field-help">Leave blank to use default subject</div>
-            </div>
-            
-            <div class="field">
-              <label for="emailMessage">Custom Message (Optional)</label>
-              <textarea
-                id="emailMessage"
-                v-model="emailForm.message"
-                rows="4"
-                placeholder="Add a personal message to the email..."
-                :disabled="isSendingEmail"
-              ></textarea>
-              <div class="field-help">Leave blank to use default professional email template</div>
-            </div>
-            
-            <div class="email-info">
-              <i class="bi bi-paperclip"></i>
-              <span>The invoice PDF will be automatically attached to this email.</span>
-            </div>
-          </form>
-        </div>
-
-        <div class="modal-footer">
-          <button class="btn secondary" @click="closeEmailModal" :disabled="isSendingEmail">
-            Cancel
-          </button>
-          <button 
-            class="btn primary" 
-            @click="sendInvoiceEmail"
-            :disabled="isSendingEmail || !emailForm.to"
-          >
-            <span v-if="isSendingEmail" class="spinner-small"></span>
-            <i v-else class="bi bi-send"></i>
-            Send Email
-          </button>
+              <div class="field full">
+                <label for="emailSubject">Subject</label>
+                <input id="emailSubject" v-model="emailForm.subject" type="text" placeholder="Invoice from your company" :disabled="isSendingEmail" />
+                <div class="field-help">Leave blank to use default subject</div>
+              </div>
+              <div class="field full">
+                <label for="emailMessage">Custom Message (Optional)</label>
+                <textarea id="emailMessage" v-model="emailForm.message" rows="4" placeholder="Add a personal message to the email..." :disabled="isSendingEmail"></textarea>
+                <div class="field-help">Leave blank to use default professional email template</div>
+              </div>
+              <div class="field full">
+                <div class="email-info">
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                    <path d="M7 1v8M4 5.5L7 9l3-3.5" stroke="#166534" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M2 10.5h10" stroke="#166534" stroke-width="1.2" stroke-linecap="round"/>
+                  </svg>
+                  <span>The invoice PDF will be automatically attached.</span>
+                </div>
+              </div>
+            </form>
+          </div>
+          <div class="modal-footer">
+            <button class="modal-btn secondary" @click="closeEmailModal" :disabled="isSendingEmail">Cancel</button>
+            <button class="modal-btn primary" @click="sendInvoiceEmail" :disabled="isSendingEmail || !emailForm.to">
+              <span v-if="isSendingEmail" class="btn-spinner"></span>
+              <svg v-else width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M1.5 7L12.5 1.5 9 12.5 7 8.5 1.5 7z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+              </svg>
+              Send Email
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </Transition>
 
     <!-- CSV Import Modal -->
-    <div v-if="showImportModal" class="modal-overlay" @click="closeImportModal">
-      <div class="modal import-modal" @click.stop>
-        <div class="modal-header">
-          <h2>Import Invoices from CSV</h2>
-          <button class="btn-close" @click="closeImportModal">
-            <i class="bi bi-x"></i>
-          </button>
-        </div>
-        
-        <div class="modal-body">
-          <!-- Step 1: Upload -->
-          <div v-if="importStep === 'upload'" class="import-step">
-            <div class="import-instructions">
-              <h3>Upload your CSV file</h3>
-              <p>Your CSV file should include invoice details with one row per line item. Invoices with the same invoice_number will be grouped together.</p>
-              
-              <a 
-                :href="apiBaseUrl + '/import/template/invoices'"
-                class="btn secondary download-template-btn"
-                download
-              >
-                <i class="bi bi-download"></i>
-                Download Template
-              </a>
-            </div>
-            
-            <div 
-              class="file-drop-zone"
-              :class="{ 'drag-over': isDragOver }"
-              @dragover.prevent="isDragOver = true"
-              @dragleave.prevent="isDragOver = false"
-              @drop.prevent="handleFileDrop"
-            >
-              <i class="bi bi-cloud-upload"></i>
-              <p>Drag and drop your CSV file here, or</p>
-              <label class="file-input-label">
-                <input 
-                  type="file" 
-                  accept=".csv,.txt"
-                  @change="handleFileSelect"
-                  ref="fileInput"
-                />
-                <span class="btn primary">Choose File</span>
-              </label>
-              <p v-if="importFile" class="selected-file">
-                <i class="bi bi-file-earmark-text"></i>
-                {{ importFile.name }}
-              </p>
-            </div>
-            
-            <div v-if="importFile" class="import-actions">
-              <button class="btn secondary" @click="importFile = null">Clear</button>
-              <button class="btn primary" @click="previewImport" :disabled="isImporting">
-                <span v-if="isImporting" class="spinner-small"></span>
-                Preview Import
-              </button>
-            </div>
+    <Transition name="fade">
+      <div v-if="showImportModal" class="modal-overlay" @click="closeImportModal">
+        <div class="gs-modal import-modal" @click.stop>
+          <div class="modal-header">
+            <h2>Import Invoices from CSV</h2>
+            <button class="modal-close" @click="closeImportModal">
+              <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                <path d="M5 5l8 8M13 5l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+              </svg>
+            </button>
           </div>
-          
-          <!-- Step 2: Preview -->
-          <div v-if="importStep === 'preview'" class="import-step">
-            <div class="import-preview-header">
-              <h3>Preview Import</h3>
-              <p>{{ importPreviewData.total_count }} records found. Showing first {{ importPreviewData.preview_count }}.</p>
-            </div>
-            
-            <div class="preview-table-wrapper">
-              <table class="preview-table">
-                <thead>
-                  <tr>
-                    <th v-for="header in importPreviewData.headers" :key="header">
-                      {{ header }}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr v-for="(record, index) in importPreviewData.records" :key="index">
-                    <td v-for="header in importPreviewData.headers" :key="header">
-                      {{ record[header] || '—' }}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            
-            <div class="import-actions">
-              <button class="btn secondary" @click="importStep = 'upload'">Back</button>
-              <button class="btn primary" @click="executeImport" :disabled="isImporting">
-                <span v-if="isImporting" class="spinner-small"></span>
-                Import {{ importPreviewData.total_count }} Records
-              </button>
-            </div>
-          </div>
-          
-          <!-- Step 3: Results -->
-          <div v-if="importStep === 'results'" class="import-step">
-            <div class="import-results">
-              <div class="result-icon" :class="importResults.success ? 'success' : 'error'">
-                <i :class="importResults.success ? 'bi bi-check-circle' : 'bi bi-x-circle'"></i>
+          <div class="modal-body">
+            <!-- Step 1: Upload -->
+            <div v-if="importStep === 'upload'" class="import-step">
+              <div class="import-instructions">
+                <h3>Upload your CSV file</h3>
+                <p>Your CSV should include invoice details with one row per line item. Invoices with the same invoice_number will be grouped together.</p>
+                <a :href="apiBaseUrl + '/import/template/invoices'" class="modal-btn secondary" download>
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                    <path d="M7 2v8M4 7l3 3 3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M2 11h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+                  </svg>
+                  Download Template
+                </a>
               </div>
-              
-              <h3>{{ importResults.success ? 'Import Complete!' : 'Import Failed' }}</h3>
-              <p>{{ importResults.message }}</p>
-              
-              <div v-if="importResults.data" class="result-stats">
-                <div class="stat">
-                  <span class="stat-number success">{{ importResults.data.imported }}</span>
-                  <span class="stat-label">Invoices Imported</span>
-                </div>
-                <div class="stat">
-                  <span class="stat-number info">{{ importResults.data.lines_imported }}</span>
-                  <span class="stat-label">Line Items</span>
-                </div>
-                <div class="stat">
-                  <span class="stat-number warning">{{ importResults.data.skipped }}</span>
-                  <span class="stat-label">Skipped</span>
-                </div>
-                <div v-if="importResults.data.clients_created > 0" class="stat">
-                  <span class="stat-number info">{{ importResults.data.clients_created }}</span>
-                  <span class="stat-label">Clients Created</span>
-                </div>
+              <div class="file-drop-zone" :class="{ 'drag-over': isDragOver }" @dragover.prevent="isDragOver = true" @dragleave.prevent="isDragOver = false" @drop.prevent="handleFileDrop">
+                <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+                  <path d="M18 22V6M12 12l6-6 6 6" stroke="#9ca3af" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                  <path d="M6 26h24" stroke="#9ca3af" stroke-width="1.8" stroke-linecap="round"/>
+                </svg>
+                <p>Drag and drop your CSV file here, or</p>
+                <label class="file-input-label">
+                  <input type="file" accept=".csv,.txt" @change="handleFileSelect" />
+                  <span class="modal-btn primary">Choose File</span>
+                </label>
+                <p v-if="importFile" class="selected-file">{{ importFile.name }}</p>
               </div>
-              
-              <div v-if="importResults.data?.errors?.length" class="import-errors">
-                <h4>Errors:</h4>
-                <ul>
-                  <li v-for="(err, index) in importResults.data.errors.slice(0, 10)" :key="index">
-                    <strong>Invoice {{ err.invoice || 'Unknown' }}:</strong>
-                    {{ formatImportError(err) }}
-                  </li>
-                </ul>
-                <p v-if="importResults.data.errors.length > 10" class="more-errors">
-                  ... and {{ importResults.data.errors.length - 10 }} more errors
-                </p>
+              <div v-if="importFile" class="import-actions">
+                <button class="modal-btn secondary" @click="importFile = null">Clear</button>
+                <button class="modal-btn primary" @click="previewImport" :disabled="isImporting">
+                  <span v-if="isImporting" class="btn-spinner"></span>
+                  Preview Import
+                </button>
               </div>
             </div>
-            
-            <div class="import-actions">
-              <button class="btn primary" @click="finishImport">Done</button>
+            <!-- Step 2: Preview -->
+            <div v-if="importStep === 'preview'" class="import-step">
+              <div class="import-preview-header">
+                <h3>Preview Import</h3>
+                <p>{{ importPreviewData.total_count }} records found. Showing first {{ importPreviewData.preview_count }}.</p>
+              </div>
+              <div class="preview-table-wrapper">
+                <table class="preview-table">
+                  <thead>
+                    <tr>
+                      <th v-for="header in importPreviewData.headers" :key="header">{{ header }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="(record, index) in importPreviewData.records" :key="index">
+                      <td v-for="header in importPreviewData.headers" :key="header">{{ record[header] || '—' }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="import-actions">
+                <button class="modal-btn secondary" @click="importStep = 'upload'">Back</button>
+                <button class="modal-btn primary" @click="executeImport" :disabled="isImporting">
+                  <span v-if="isImporting" class="btn-spinner"></span>
+                  Import {{ importPreviewData.total_count }} Records
+                </button>
+              </div>
+            </div>
+            <!-- Step 3: Results -->
+            <div v-if="importStep === 'results'" class="import-step">
+              <div class="import-results">
+                <div class="result-icon" :class="importResults.success ? 'success' : 'error'">
+                  <svg v-if="importResults.success" width="32" height="32" viewBox="0 0 32 32" fill="none">
+                    <circle cx="16" cy="16" r="14" stroke="currentColor" stroke-width="2"/>
+                    <path d="M10 16l4 4 8-8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <svg v-else width="32" height="32" viewBox="0 0 32 32" fill="none">
+                    <circle cx="16" cy="16" r="14" stroke="currentColor" stroke-width="2"/>
+                    <path d="M11 11l10 10M21 11l-10 10" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                  </svg>
+                </div>
+                <h3>{{ importResults.success ? 'Import Complete!' : 'Import Failed' }}</h3>
+                <p>{{ importResults.message }}</p>
+                <div v-if="importResults.data" class="result-stats">
+                  <div class="result-stat">
+                    <span class="result-num success">{{ importResults.data.imported }}</span>
+                    <span class="result-label">Invoices</span>
+                  </div>
+                  <div class="result-stat">
+                    <span class="result-num" style="color:#2563eb">{{ importResults.data.lines_imported }}</span>
+                    <span class="result-label">Line Items</span>
+                  </div>
+                  <div class="result-stat">
+                    <span class="result-num warning">{{ importResults.data.skipped }}</span>
+                    <span class="result-label">Skipped</span>
+                  </div>
+                  <div v-if="importResults.data.clients_created > 0" class="result-stat">
+                    <span class="result-num" style="color:#2563eb">{{ importResults.data.clients_created }}</span>
+                    <span class="result-label">Clients Created</span>
+                  </div>
+                </div>
+                <div v-if="importResults.data?.errors?.length" class="import-errors">
+                  <h4>Errors:</h4>
+                  <ul>
+                    <li v-for="(err, index) in importResults.data.errors.slice(0, 10)" :key="index">
+                      <strong>Invoice {{ err.invoice || 'Unknown' }}:</strong>
+                      {{ formatImportError(err) }}
+                    </li>
+                  </ul>
+                </div>
+              </div>
+              <div class="import-actions">
+                <button class="modal-btn primary" @click="finishImport">Done</button>
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+    </Transition>
 
-    <!-- Success/Error Messages -->
-    <div v-if="successMessage" class="alert success">
-      <i class="bi bi-check-circle"></i>
-      {{ successMessage }}
-    </div>
+    <!-- Mark as Paid Confirmation Modal -->
+    <Transition name="fade">
+      <div v-if="showPaidConfirm" class="modal-overlay" @click="showPaidConfirm = false">
+        <div class="gs-modal confirm-modal" @click.stop>
+          <div class="confirm-icon success-icon">
+            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+              <circle cx="14" cy="14" r="11" stroke="#059669" stroke-width="1.8"/>
+              <path d="M9 14l3.5 3.5 6.5-6.5" stroke="#059669" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <h2>Mark as Paid</h2>
+          <p>Mark invoice <strong>#INV-{{ String(invoiceToMarkPaid?.id).padStart(4, '0') }}</strong> as paid for <strong>₱{{ formatCurrency(invoiceToMarkPaid?.grand_total) }}</strong>?</p>
+          <div class="confirm-actions">
+            <button class="modal-btn secondary" @click="showPaidConfirm = false">Cancel</button>
+            <button class="modal-btn success" @click="executeMarkPaid">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.2"/>
+                <path d="M4.5 7l2 2 3.5-3.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              Mark Paid
+            </button>
+          </div>
+        </div>
+      </div>
+    </Transition>
 
-    <div v-if="errorMessage" class="alert error">
-      <i class="bi bi-exclamation-triangle"></i>
-      {{ errorMessage }}
-    </div>
+    <!-- Delete Confirmation Modal -->
+    <Transition name="fade">
+      <div v-if="showDeleteConfirm" class="modal-overlay" @click="showDeleteConfirm = false">
+        <div class="gs-modal confirm-modal" @click.stop>
+          <div class="confirm-icon">
+            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+              <path d="M6 8h16l-1.5 16.5a2 2 0 01-2 1.5H9.5a2 2 0 01-2-1.5L6 8z" stroke="#dc2626" stroke-width="1.6"/>
+              <path d="M3 8h22M10 4h8" stroke="#dc2626" stroke-width="1.6" stroke-linecap="round"/>
+              <path d="M11 12v8M14 12v8M17 12v8" stroke="#dc2626" stroke-width="1.3" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <h2>Delete Invoice</h2>
+          <p>Are you sure you want to delete <strong>#INV-{{ String(invoiceToDelete?.id).padStart(4, '0') }}</strong>? This action cannot be undone.</p>
+          <div class="confirm-actions">
+            <button class="modal-btn secondary" @click="showDeleteConfirm = false">Cancel</button>
+            <button class="modal-btn danger" @click="executeDelete">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M3 4h8l-.75 8.25a1 1 0 01-1 .75H4.75a1 1 0 01-1-.75L3 4z" stroke="currentColor" stroke-width="1.2"/>
+                <path d="M1.5 4h11M5.5 2h3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
+              </svg>
+              Delete
+            </button>
+          </div>
+        </div>
+      </div>
+    </Transition>
+
+    <!-- ── Toast Alerts ── -->
+    <Transition name="toast">
+      <div v-if="successMessage" class="toast success">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M5.5 8l2 2 3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        {{ successMessage }}
+      </div>
+    </Transition>
+    <Transition name="toast">
+      <div v-if="errorMessage" class="toast error">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/>
+          <path d="M8 5v3.5M8 11h.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+        {{ errorMessage }}
+      </div>
+    </Transition>
   </div>
 </template>
 
@@ -656,7 +618,7 @@ const orgStore = useOrganizationStore()
 const canBulkImport = computed(() => orgStore.canBulkImport)
 
 // State Management
-const activeTab = ref('draft')
+const activeTab = ref('all')
 const invoices = ref([])
 const clients = ref([])
 const products = ref([])
@@ -666,18 +628,22 @@ const isProcessing = ref(false)
 const error = ref('')
 const successMessage = ref('')
 const errorMessage = ref('')
+const searchQuery = ref('')
 
 // Modals
-const showInvoiceModal = ref(false)
 const showFinalizeModal = ref(false)
 const showEmailModal = ref(false)
 const showImportModal = ref(false)
+const showDeleteConfirm = ref(false)
+const showPaidConfirm = ref(false)
 const selectedInvoice = ref(null)
 const invoiceToFinalize = ref(null)
+const invoiceToDelete = ref(null)
+const invoiceToMarkPaid = ref(null)
 const selectedInvoiceForEmail = ref(null)
 
 // Import state
-const importStep = ref('upload') // upload, preview, results
+const importStep = ref('upload')
 const importFile = ref(null)
 const importPreviewData = ref({ headers: [], records: [], total_count: 0, preview_count: 0 })
 const importResults = ref({ success: false, message: '', data: null })
@@ -686,47 +652,35 @@ const isDragOver = ref(false)
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
 
 // Email form
-const emailForm = ref({
-  to: '',
-  cc: '',
-  bcc: '',
-  subject: '',
-  message: ''
-})
+const emailForm = ref({ to: '', cc: '', bcc: '', subject: '', message: '' })
 const isSendingEmail = ref(false)
 
 // Filters
-const filters = ref({
-  startDate: '',
-  clientId: ''
-})
+const filters = ref({ startDate: '', clientId: '' })
 
-// Computed Properties
-const hasAuthToken = computed(() => {
-  return !!localStorage.getItem('auth_token')
-})
-
+// ── Computed ──
 const filteredInvoices = computed(() => {
   let filtered = invoices.value.filter(invoice => {
-    // Use effective_status for filtering (handles overdue calculation from backend)
     const effectiveStatus = invoice.effective_status || invoice.status
-    
-    // Status filter
     const statusMatch = activeTab.value === 'all' || effectiveStatus === activeTab.value
-    
-    // Date filter (use invoice_date if available, fallback to created_at)
     const invoiceDate = invoice.invoice_date || invoice.created_at
-    const dateMatch = !filters.value.startDate || 
-      new Date(invoiceDate) >= new Date(filters.value.startDate)
-    
-    // Client filter
-    const clientMatch = !filters.value.clientId || 
-      invoice.client_id === parseInt(filters.value.clientId)
-    
-    return statusMatch && dateMatch && clientMatch
+    const dateMatch = !filters.value.startDate || new Date(invoiceDate) >= new Date(filters.value.startDate)
+    const clientMatch = !filters.value.clientId || invoice.client_id === parseInt(filters.value.clientId)
+
+    // Search filter
+    let searchMatch = true
+    if (searchQuery.value) {
+      const q = searchQuery.value.toLowerCase()
+      const invNum = 'INV-' + String(invoice.id).padStart(4, '0')
+      const clientName = getClientName(invoice.client_id)
+      searchMatch =
+        invNum.toLowerCase().includes(q) ||
+        clientName.toLowerCase().includes(q) ||
+        String(invoice.grand_total).includes(q)
+    }
+
+    return statusMatch && dateMatch && clientMatch && searchMatch
   })
-  
-  // Sort by invoice_date (or created_at as fallback)
   return filtered.sort((a, b) => {
     const dateA = new Date(a.invoice_date || a.created_at)
     const dateB = new Date(b.invoice_date || b.created_at)
@@ -735,39 +689,38 @@ const filteredInvoices = computed(() => {
 })
 
 const totalAmount = computed(() => {
-  return filteredInvoices.value.reduce((sum, invoice) => sum + parseFloat(invoice.grand_total), 0)
+  return filteredInvoices.value.reduce((sum, inv) => sum + parseFloat(inv.grand_total || 0), 0)
 })
 
-// Lifecycle
+const paidRevenue = computed(() => {
+  return invoices.value
+    .filter(inv => (inv.effective_status || inv.status) === 'paid')
+    .reduce((sum, inv) => sum + parseFloat(inv.grand_total || 0), 0)
+})
+
+const outstandingAmount = computed(() => {
+  return invoices.value
+    .filter(inv => ['draft', 'final', 'overdue'].includes(inv.effective_status || inv.status))
+    .reduce((sum, inv) => sum + parseFloat(inv.grand_total || 0), 0)
+})
+
+const draftCount = computed(() => invoices.value.filter(inv => (inv.effective_status || inv.status) === 'draft').length)
+const finalCount = computed(() => invoices.value.filter(inv => (inv.effective_status || inv.status) === 'final').length)
+const paidCount = computed(() => invoices.value.filter(inv => (inv.effective_status || inv.status) === 'paid').length)
+const overdueCount = computed(() => invoices.value.filter(inv => (inv.effective_status || inv.status) === 'overdue').length)
+
+// ── Lifecycle ──
 onMounted(async () => {
-  await Promise.all([
-    loadInvoices(),
-    loadClients(),
-    loadProducts()
-  ])
+  await Promise.all([loadInvoices(), loadClients(), loadProducts()])
 })
 
-// Watchers
-watch(activeTab, () => {
-  loadInvoices()
-})
-
-watch(filters, () => {
-  // Reactive filtering via computed property
-}, { deep: true })
-
-// Methods
+// ── Methods ──
 const loadInvoices = async () => {
   try {
     isLoading.value = true
     error.value = ''
-    
-    console.log('Loading invoices...')
     const response = await ApiService.getInvoices()
-    console.log('Invoices API response:', response)
-    
     invoices.value = response || []
-    console.log('Loaded invoices count:', invoices.value.length)
   } catch (err) {
     console.error('Error loading invoices:', err)
     if (err.response?.status === 401) {
@@ -787,7 +740,6 @@ const loadClients = async () => {
     clients.value = response || []
   } catch (err) {
     console.error('Error loading clients:', err)
-    // Don't show error for secondary data
   }
 }
 
@@ -797,94 +749,47 @@ const loadProducts = async () => {
     products.value = response.data || []
   } catch (err) {
     console.error('Error loading products:', err)
-    // Don't show error for secondary data
   }
 }
 
-const loadInvoiceLines = async (invoiceId) => {
-  try {
-    invoiceLines.value = []
-    
-    const response = await ApiService.getInvoice(invoiceId)
-    
-    // API returns the invoice object directly with lines array
-    if (response && response.lines) {
-      invoiceLines.value = response.lines
-    }
-  } catch (err) {
-    console.error('Error loading invoice lines:', err)
-    invoiceLines.value = []
-  }
-}
-
-const createNewInvoice = () => {
-  router.push('/invoices/new')
-}
-
-const viewInvoice = (invoice) => {
-  router.push(`/invoices/${invoice.id}`)
-}
-
-const editInvoice = (invoice) => {
-  // Both view and edit use the same InvoiceDetail component
-  router.push(`/invoices/${invoice.id}`)
-}
+const createNewInvoice = () => { router.push('/invoices/new') }
+const viewInvoice = (invoice) => { router.push(`/invoices/${invoice.id}`) }
+const editInvoice = (invoice) => { router.push(`/invoices/${invoice.id}`) }
 
 const finalizeInvoice = (invoice) => {
   invoiceToFinalize.value = invoice
   showFinalizeModal.value = true
 }
 
-const markAsPaid = async (invoice) => {
-  if (!confirm('Mark this invoice as paid?')) {
-    return
-  }
-  
+const confirmMarkPaid = (invoice) => {
+  invoiceToMarkPaid.value = invoice
+  showPaidConfirm.value = true
+}
+
+const executeMarkPaid = async () => {
+  const invoice = invoiceToMarkPaid.value
+  if (!invoice) return
+  showPaidConfirm.value = false
+  invoiceToMarkPaid.value = null
+
   try {
     isProcessing.value = true
     errorMessage.value = ''
-    
     const response = await ApiService.post(`/invoices/${invoice.id}/mark-paid`, {
       payment_date: new Date().toISOString().split('T')[0]
     })
-    
     if (response.data) {
       successMessage.value = 'Invoice marked as paid!'
-      
-      // Update the invoice in our list
       const index = invoices.value.findIndex(inv => inv.id === invoice.id)
       if (index !== -1) {
-        invoices.value[index] = { 
-          ...invoices.value[index], 
-          status: 'paid', 
-          effective_status: 'paid',
-          paid_at: response.data.paid_at 
-        }
+        invoices.value[index] = { ...invoices.value[index], status: 'paid', effective_status: 'paid', paid_at: response.data.paid_at }
       }
-      
-      // Update selected invoice if in modal
-      if (selectedInvoice.value?.id === invoice.id) {
-        selectedInvoice.value = { 
-          ...selectedInvoice.value, 
-          status: 'paid',
-          effective_status: 'paid',
-          paid_at: response.data.paid_at 
-        }
-      }
-      
-      // Clear success message after delay
-      setTimeout(() => {
-        successMessage.value = ''
-      }, 3000)
+      setTimeout(() => { successMessage.value = '' }, 3000)
     }
   } catch (err) {
     console.error('Error marking invoice as paid:', err)
     errorMessage.value = err.response?.data?.error || err.message || 'Failed to mark invoice as paid'
-    
-    // Clear error message after delay
-    setTimeout(() => {
-      errorMessage.value = ''
-    }, 5000)
+    setTimeout(() => { errorMessage.value = '' }, 5000)
   } finally {
     isProcessing.value = false
   }
@@ -892,115 +797,76 @@ const markAsPaid = async (invoice) => {
 
 const confirmFinalize = async () => {
   if (!invoiceToFinalize.value) return
-  
   try {
     isProcessing.value = true
     errorMessage.value = ''
-    
-    console.log('Finalizing invoice:', invoiceToFinalize.value.id)
     const response = await ApiService.finalizeInvoice(invoiceToFinalize.value.id)
-    console.log('Finalize response:', response)
-    
     if (response) {
       successMessage.value = 'Invoice finalized successfully!'
-      
-      // Update the invoice in our list
       const index = invoices.value.findIndex(inv => inv.id === invoiceToFinalize.value.id)
       if (index !== -1) {
         invoices.value[index] = { ...invoices.value[index], status: 'final', finalized_at: new Date().toISOString() }
       }
-      
-      // Update selected invoice if in modal
-      if (selectedInvoice.value?.id === invoiceToFinalize.value.id) {
-        selectedInvoice.value = { ...selectedInvoice.value, status: 'final', finalized_at: new Date().toISOString() }
-      }
-      
       closeFinalizeModal()
-      
-      // Clear success message after delay
-      setTimeout(() => {
-        successMessage.value = ''
-      }, 3000)
+      setTimeout(() => { successMessage.value = '' }, 3000)
     } else {
       throw new Error('Failed to finalize invoice')
     }
   } catch (err) {
     console.error('Error finalizing invoice:', err)
     errorMessage.value = err.response?.data?.message || err.message || 'Failed to finalize invoice'
-    
-    // Clear error message after delay
-    setTimeout(() => {
-      errorMessage.value = ''
-    }, 5000)
+    setTimeout(() => { errorMessage.value = '' }, 5000)
   } finally {
     isProcessing.value = false
   }
 }
 
-const deleteInvoice = async (invoice) => {
-  if (!confirm('Are you sure you want to delete this invoice?')) {
-    return
-  }
-  
+const confirmDelete = (invoice) => {
+  invoiceToDelete.value = invoice
+  showDeleteConfirm.value = true
+}
+
+const executeDelete = async () => {
+  const invoice = invoiceToDelete.value
+  if (!invoice) return
+  showDeleteConfirm.value = false
+  invoiceToDelete.value = null
+
   try {
     const response = await ApiService.delete(`/invoices/${invoice.id}`)
-    
-    // ApiService.delete() returns response.data directly
     if (response.success || response.deleted) {
       successMessage.value = 'Invoice deleted successfully!'
-      
-      // Remove from our list
       invoices.value = invoices.value.filter(inv => inv.id !== invoice.id)
-      
-      // Clear success message after delay
-      setTimeout(() => {
-        successMessage.value = ''
-      }, 3000)
+      setTimeout(() => { successMessage.value = '' }, 3000)
     } else {
       throw new Error(response.message || response.error || 'Failed to delete invoice')
     }
   } catch (err) {
     console.error('Error deleting invoice:', err)
     errorMessage.value = err.response?.data?.message || err.message || 'Failed to delete invoice'
-    
-    // Clear error message after delay
-    setTimeout(() => {
-      errorMessage.value = ''
-    }, 5000)
+    setTimeout(() => { errorMessage.value = '' }, 5000)
   }
 }
 
 const printInvoice = async (invoice) => {
   try {
     successMessage.value = 'Generating PDF...'
-    
     const response = await ApiService.downloadInvoicePdf(invoice.id)
-    
-    // Create blob and download
     const blob = new Blob([response.data], { type: 'application/pdf' })
     const url = window.URL.createObjectURL(blob)
-    
-    // Create temporary link and trigger download
     const link = document.createElement('a')
     link.href = url
     link.setAttribute('download', `Invoice-${invoice.id}-${new Date().toISOString().split('T')[0]}.pdf`)
     document.body.appendChild(link)
     link.click()
-    
-    // Cleanup
     window.URL.revokeObjectURL(url)
     document.body.removeChild(link)
-    
     successMessage.value = 'PDF downloaded successfully!'
-    setTimeout(() => {
-      successMessage.value = ''
-    }, 3000)
+    setTimeout(() => { successMessage.value = '' }, 3000)
   } catch (err) {
     console.error('Error generating PDF:', err)
     errorMessage.value = err.response?.data?.error || 'Failed to generate PDF'
-    setTimeout(() => {
-      errorMessage.value = ''
-    }, 5000)
+    setTimeout(() => { errorMessage.value = '' }, 5000)
   }
 }
 
@@ -1013,13 +879,7 @@ const emailInvoice = (invoice) => {
 const loadEmailPreview = async (invoiceId) => {
   try {
     const response = await ApiService.previewInvoiceEmail(invoiceId)
-    emailForm.value = {
-      to: response.to || '',
-      cc: '',
-      bcc: '',
-      subject: response.subject || '',
-      message: '' // Use default
-    }
+    emailForm.value = { to: response.to || '', cc: '', bcc: '', subject: response.subject || '', message: '' }
   } catch (err) {
     console.error('Error loading email preview:', err)
   }
@@ -1027,9 +887,7 @@ const loadEmailPreview = async (invoiceId) => {
 
 const sendInvoiceEmail = async () => {
   if (!selectedInvoiceForEmail.value) return
-  
   isSendingEmail.value = true
-  
   try {
     const options = {}
     if (emailForm.value.to) options.to = emailForm.value.to
@@ -1037,41 +895,28 @@ const sendInvoiceEmail = async () => {
     if (emailForm.value.bcc) options.bcc = emailForm.value.bcc
     if (emailForm.value.subject) options.subject = emailForm.value.subject
     if (emailForm.value.message) options.message = emailForm.value.message
-    
     const response = await ApiService.sendInvoiceEmail(selectedInvoiceForEmail.value.id, options)
-    
     if (response.success) {
       successMessage.value = response.message || 'Invoice sent successfully!'
       closeEmailModal()
-      
-      // Refresh invoices to update status
       await loadInvoices()
     } else {
       errorMessage.value = response.message || 'Failed to send email'
     }
-    
-    setTimeout(() => {
-      successMessage.value = ''
-      errorMessage.value = ''
-    }, 5000)
+    setTimeout(() => { successMessage.value = ''; errorMessage.value = '' }, 5000)
   } catch (err) {
     console.error('Error sending email:', err)
     errorMessage.value = err.response?.data?.message || 'Failed to send email'
-    setTimeout(() => {
-      errorMessage.value = ''
-    }, 5000)
+    setTimeout(() => { errorMessage.value = '' }, 5000)
   } finally {
     isSendingEmail.value = false
   }
 }
 
-const closeEmailModal = () => {
-  showEmailModal.value = false
-  selectedInvoiceForEmail.value = null
-  emailForm.value = { to: '', cc: '', bcc: '', subject: '', message: '' }
-}
+const closeFinalizeModal = () => { showFinalizeModal.value = false; invoiceToFinalize.value = null }
+const closeEmailModal = () => { showEmailModal.value = false; selectedInvoiceForEmail.value = null; emailForm.value = { to: '', cc: '', bcc: '', subject: '', message: '' } }
 
-// Import Methods
+// Import methods
 const closeImportModal = () => {
   showImportModal.value = false
   importStep.value = 'upload'
@@ -1083,9 +928,7 @@ const closeImportModal = () => {
 
 const handleFileSelect = (event) => {
   const file = event.target.files[0]
-  if (file) {
-    importFile.value = file
-  }
+  if (file) importFile.value = file
 }
 
 const handleFileDrop = (event) => {
@@ -1101,16 +944,12 @@ const handleFileDrop = (event) => {
 
 const previewImport = async () => {
   if (!importFile.value) return
-  
   isImporting.value = true
-  
   try {
     const formData = new FormData()
     formData.append('file', importFile.value)
     formData.append('type', 'invoices')
-    
     const response = await ApiService.previewCsvImport(formData)
-    
     if (response.success) {
       importPreviewData.value = response.data
       importStep.value = 'preview'
@@ -1129,1196 +968,871 @@ const previewImport = async () => {
 
 const executeImport = async () => {
   if (!importFile.value) return
-  
   isImporting.value = true
-  
   try {
     const formData = new FormData()
     formData.append('file', importFile.value)
-    
     const response = await ApiService.importInvoices(formData)
-    
-    importResults.value = {
-      success: response.success,
-      message: response.message,
-      data: response.data
-    }
+    importResults.value = { success: response.success, message: response.message, data: response.data }
     importStep.value = 'results'
-    
-    // Refresh invoices list
-    if (response.success) {
-      await loadInvoices()
-    }
+    if (response.success) await loadInvoices()
   } catch (err) {
     console.error('Import error:', err)
-    importResults.value = {
-      success: false,
-      message: err.response?.data?.message || 'Import failed',
-      data: null
-    }
+    importResults.value = { success: false, message: err.response?.data?.message || 'Import failed', data: null }
     importStep.value = 'results'
   } finally {
     isImporting.value = false
   }
 }
 
-const finishImport = () => {
-  closeImportModal()
-}
+const finishImport = () => { closeImportModal() }
 
 const formatImportError = (err) => {
-  if (err.errors) {
-    return Object.values(err.errors).flat().join(', ')
-  }
+  if (err.errors) return Object.values(err.errors).flat().join(', ')
   return 'Unknown error'
 }
 
-const closeModal = () => {
-  showInvoiceModal.value = false
-  selectedInvoice.value = null
-  invoiceLines.value = []
-}
-
-const closeFinalizeModal = () => {
-  showFinalizeModal.value = false
-  invoiceToFinalize.value = null
-}
-
-// Helper Functions
+// ── Helper Functions ──
 const getClientName = (clientId) => {
   const client = clients.value.find(c => c.id === clientId)
   return client ? client.name : 'Unknown Client'
 }
 
-const getProductName = (productId) => {
-  const product = products.value.find(p => p.id === productId)
-  return product ? product.name : 'Unknown Product'
-}
-
 const getStatusClass = (status) => {
-  const statusClasses = {
-    draft: 'secondary',
-    final: 'warning',
-    paid: 'success',
-    overdue: 'danger'
-  }
-  return statusClasses[status] || 'secondary'
+  const m = { draft: 'neutral', final: 'warning', paid: 'success', overdue: 'danger' }
+  return m[status] || 'neutral'
 }
 
 const formatStatus = (status) => {
-  const statusLabels = {
-    draft: 'Draft',
-    final: 'Final',
-    paid: 'Paid',
-    overdue: 'Overdue'
-  }
-  return statusLabels[status] || status
+  const m = { draft: 'Draft', final: 'Finalized', paid: 'Paid', overdue: 'Overdue' }
+  return m[status] || status
 }
 
 const formatDate = (dateString) => {
   if (!dateString) return ''
-  const date = new Date(dateString)
-  return date.toLocaleDateString()
+  return new Date(dateString).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 const formatDateTime = (date) => {
-  return date.toLocaleString()
+  return date.toLocaleString('en-US', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }
 
-const formatPrice = (price) => {
-  const numPrice = parseFloat(price)
-  return isNaN(numPrice) ? '0.00' : numPrice.toFixed(2)
+const formatCurrency = (value) => {
+  const num = parseFloat(value) || 0
+  return num.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 </script>
 
 <style scoped>
-.page {
-  width: 100%;
-  padding: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background: transparent;
+/* ─── Base ─── */
+.invoices-page {
+  padding: 28px 32px 48px;
+  background: #f4f6fa;
   min-height: 100vh;
-  color: #1f2937;
-  /* Override global grid layout */
-  display: block !important;
-  grid-template-columns: none !important;
+  font-family: 'DM Sans', -apple-system, sans-serif;
 }
 
-/* Header */
+/* ─── Page Header ─── */
 .page-header {
-  background: #ffffff;
-  border-radius: 0;
-  padding: 2rem;
-  box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.1);
-  margin: 0 0 1rem 0;
-  border: none;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.page-header h1 {
-  margin: 0 0 2rem;
-  font-size: 2rem;
-  font-weight: 700;
-  color: #1f2937;
-}
-
-/* Toolbar */
-.toolbar {
   display: flex;
+  align-items: flex-end;
   justify-content: space-between;
-  align-items: center;
-  gap: 2rem;
-  flex-wrap: wrap;
-  margin-bottom: 2rem;
+  margin-bottom: 24px;
 }
-
-.tabs {
-  display: flex;
-  gap: 0.5rem;
-  background: #f3f4f6;
-  padding: 0.25rem;
-  border-radius: 8px;
+.header-left { flex: 1; }
+.page-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #e8674a;
+  margin-bottom: 4px;
 }
-
-.tab {
-  padding: 0.75rem 1.5rem;
-  border: none;
-  background: transparent;
-  border-radius: 6px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s;
-  color: #6b7280;
-}
-
-.tab:hover {
-  background: #e5e7eb;
-  color: #374151;
-}
-
-.tab.active {
-  background: #ff6b5f;
-  color: white;
-  box-shadow: 0 2px 4px rgba(255, 107, 95, 0.2);
-}
-
-.filters {
-  display: flex;
-  gap: 1rem;
-  align-items: center;
-}
-
-.filter-input {
-  min-width: 150px;
-}
-
-/* Section */
-.section {
-  background: #ffffff;
-  border-radius: 0;
-  padding: 2rem;
-  box-shadow: none;
-  border: none;
+.page-title {
+  font-size: 28px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.5px;
   margin: 0;
 }
-
-.section h2 {
-  margin: 0 0 1.5rem;
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: #1f2937;
-}
-
-/* Loading, Error, Empty States */
-.loading-state, .error-state, .empty-state {
-  text-align: center;
-  padding: 4rem 2rem;
-  color: #6b7280;
-}
-
-.loading-state .spinner {
-  width: 3rem;
-  height: 3rem;
-  margin: 0 auto 1rem;
-  border: 3px solid #f3f4f6;
-  border-top: 3px solid #ff6b5f;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-}
-
-.error-state i {
-  font-size: 3rem;
-  color: #ef4444;
-  margin-bottom: 1rem;
-}
-
-.empty-state i {
-  font-size: 4rem;
-  color: #d1d5db;
-  margin-bottom: 1rem;
-}
-
-.empty-state h3 {
-  margin: 0 0 0.5rem;
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: #374151;
-}
-
-.empty-state p {
-  margin: 0 0 2rem;
-  color: #6b7280;
-}
-
-/* Table */
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-bottom: 1rem;
-  table-layout: auto;
-}
-
-.table th {
-  text-align: left;
-  padding: 1rem;
-  font-weight: 600;
-  color: #374151;
-  border-bottom: 2px solid #e5e7eb;
-  background: #f9fafb;
-}
-
-.table td {
-  padding: 1rem;
-  border-bottom: 1px solid #e5e7eb;
-  vertical-align: middle;
-}
-
-.table tbody tr:hover {
-  background: #f9fafb;
-}
-
-.invoice-number {
-  color: #ff6b5f;
-  font-weight: 600;
-}
-
-.client-info {
-  font-weight: 500;
-  color: #374151;
-}
-
-.amount {
-  color: #059669;
-  font-weight: 600;
-}
-
-/* Badges */
-.badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.375rem 0.75rem;
-  border-radius: 6px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  text-transform: capitalize;
-}
-
-.badge.secondary {
-  background: #f3f4f6;
-  color: #374151;
-}
-
-.badge.warning {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.badge.success {
-  background: #d1fae5;
-  color: #065f46;
-}
-
-.badge.danger {
-  background: #fee2e2;
-  color: #991b1b;
-}
-
-/* Pills (for modal headers) */
-.pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.5rem 1rem;
-  border-radius: 20px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  text-transform: capitalize;
-}
-
-.pill.secondary {
-  background: #f3f4f6;
-  color: #374151;
-}
-
-.pill.warning {
-  background: #fef3c7;
-  color: #92400e;
-}
-
-.pill.success {
-  background: #d1fae5;
-  color: #065f46;
-}
-
-.pill.danger {
-  background: #fee2e2;
-  color: #991b1b;
-}
-
-/* Actions */
-.actions {
+.header-right {
   display: flex;
-  gap: 0.5rem;
   align-items: center;
+  gap: 8px;
+}
+.action-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  background: #fff;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #374151;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-decoration: none;
+  white-space: nowrap;
+  font-family: inherit;
+}
+.action-btn:hover { border-color: #9ca3af; background: #f9fafb; }
+.action-btn.accent { background: #0f172a; border-color: #0f172a; color: #fff; }
+.action-btn.accent:hover { background: #1e293b; }
+
+.upgrade-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  background: #f9fafb;
+  border: 1.5px dashed #d1d5db;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #9ca3af;
+  cursor: not-allowed;
+  white-space: nowrap;
+}
+.plan-badge {
+  background: #dbeafe;
+  color: #1e40af;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 
-.icon-btn {
-  width: 2.5rem;
-  height: 2.5rem;
-  border: none;
-  border-radius: 6px;
-  background: #f3f4f6;
-  color: #6b7280;
-  cursor: pointer;
-  transition: all 0.2s;
+/* ─── Loading ─── */
+.loading-state {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1rem;
+  gap: 12px;
+  height: 300px;
+  color: #6b7280;
+  font-size: 15px;
+}
+.loading-spinner {
+  width: 22px;
+  height: 22px;
+  border: 2.5px solid #e5e7eb;
+  border-top-color: #1e3a8a;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ─── KPI Strip ─── */
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.kpi-card {
+  background: #fff;
+  border: 1px solid #e9edf4;
+  border-radius: 14px;
+  padding: 18px;
+  transition: box-shadow 0.2s, transform 0.2s;
+}
+.kpi-card:hover {
+  box-shadow: 0 6px 24px rgba(15,23,42,0.08);
+  transform: translateY(-2px);
+}
+.kpi-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.kpi-icon-wrap {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.kpi-trend {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 20px;
+}
+.kpi-trend.trend-up { background: #dcfce7; color: #166534; }
+.kpi-trend.trend-down { background: #fee2e2; color: #991b1b; }
+.kpi-trend.trend-neutral { background: #f1f5f9; color: #64748b; }
+.kpi-value {
+  font-size: 28px;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.8px;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+.kpi-label {
+  font-size: 12.5px;
+  color: #6b7280;
+  font-weight: 500;
 }
 
-.icon-btn:hover {
-  background: #e5e7eb;
+/* ─── Content Card ─── */
+.content-card {
+  background: #fff;
+  border: 1px solid #e9edf4;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.card-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px;
+  gap: 16px;
+  border-bottom: 1px solid #f1f5f9;
+  flex-wrap: wrap;
+}
+
+/* ─── Chips ─── */
+.chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  background: #f8fafc;
+  border: 1px solid #e9edf4;
+  border-radius: 20px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: inherit;
+}
+.chip:hover { border-color: #cbd5e1; color: #374151; }
+.chip.active {
+  background: #0f172a;
+  color: #fff;
+  border-color: #0f172a;
+}
+.chip-count {
+  background: rgba(100,116,139,0.15);
+  padding: 1px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 700;
+}
+.chip.active .chip-count { background: rgba(255,255,255,0.2); }
+.chip-count.warn { background: #fef3c7; color: #92400e; }
+.chip-count.danger { background: #fee2e2; color: #991b1b; }
+.chip.active .chip-count.warn,
+.chip.active .chip-count.danger { background: rgba(255,255,255,0.2); color: #fff; }
+
+/* ─── Toolbar Right (Filters + Search) ─── */
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.filter-group {
+  display: flex;
+  gap: 8px;
+}
+.filter-input {
+  padding: 7px 12px;
+  background: #f8fafc;
+  border: 1px solid #e9edf4;
+  border-radius: 10px;
+  font-size: 13px;
+  color: #0f172a;
+  font-family: inherit;
+  min-width: 130px;
+  transition: all 0.15s;
+}
+.filter-input:focus {
+  outline: none;
+  border-color: #1e3a8a;
+  box-shadow: 0 0 0 3px rgba(30,58,138,0.08);
+}
+
+/* ─── Search ─── */
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  background: #f8fafc;
+  border: 1px solid #e9edf4;
+  border-radius: 10px;
+  min-width: 200px;
+}
+.search-box input {
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 13.5px;
+  color: #0f172a;
+  width: 100%;
+  font-family: inherit;
+}
+.search-box input::placeholder { color: #9ca3af; }
+
+/* ─── Table ─── */
+.table-wrap { overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; }
+.data-table thead th {
+  background: #f8fafc;
+  padding: 11px 16px;
+  font-size: 12px;
+  font-weight: 700;
   color: #374151;
+  text-align: left;
+  border-bottom: 1px solid #e9edf4;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
+.data-table tbody td {
+  padding: 12px 16px;
+  font-size: 13.5px;
+  color: #374151;
+  border-bottom: 1px solid #f4f6fa;
+  transition: background 0.1s;
+}
+.data-table tbody tr:last-child td { border-bottom: none; }
+.data-table tbody tr:hover td { background: #f8fafc; }
+.name-cell { font-weight: 600; color: #0f172a; }
+.meta-cell { color: #6b7280; }
+.amount-cell { font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
+.actions-th { text-align: center; }
 
-.icon-btn.danger:hover {
-  background: #fee2e2;
+/* ─── Status Badges ─── */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+.badge-success { background: #dcfce7; color: #166534; }
+.badge-warning { background: #fef3c7; color: #92400e; }
+.badge-danger { background: #fee2e2; color: #991b1b; }
+.badge-neutral { background: #f1f5f9; color: #64748b; }
+
+/* ─── Row Actions ─── */
+.row-actions {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+}
+.row-btn {
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #6b7280;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.row-btn:hover {
+  background: #f1f5f9;
+  border-color: #e9edf4;
+  color: #0f172a;
+}
+.row-btn.danger:hover {
+  background: #fef2f2;
+  border-color: #fecaca;
   color: #dc2626;
 }
-
-.icon-btn.success:hover {
-  background: #d1fae5;
+.row-btn.finalize:hover {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1e40af;
+}
+.row-btn.paid:hover {
+  background: #ecfdf5;
+  border-color: #a7f3d0;
   color: #059669;
 }
 
-/* Table Footer */
+/* ─── Table Footer ─── */
 .table-footer {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  padding-top: 1.5rem;
-  border-top: 1px solid #e5e7eb;
-  flex-wrap: wrap;
-  gap: 1rem;
+  padding: 14px 18px;
+  border-top: 1px solid #f1f5f9;
 }
-
-.summary-stats {
+.footer-stats {
   display: flex;
-  gap: 2rem;
   align-items: center;
+  gap: 16px;
+}
+.footer-stat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.footer-stat-label {
+  font-size: 12.5px;
+  color: #9ca3af;
+  font-weight: 500;
+}
+.footer-stat-value {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.footer-divider {
+  width: 1px;
+  height: 18px;
+  background: #e9edf4;
 }
 
-.stat {
+/* ─── Empty State ─── */
+.empty-state {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 48px 24px;
+  text-align: center;
+}
+.empty-state h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.empty-state p {
+  font-size: 13.5px;
+  color: #9ca3af;
+  margin: 0;
 }
 
-.stat-label {
-  color: #6b7280;
-  font-size: 0.875rem;
-}
-
-.stat-value {
-  font-weight: 600;
-  color: #1f2937;
-  font-size: 1.125rem;
-}
-
-/* Modals */
+/* ─── Modals ─── */
 .modal-overlay {
   position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
+  inset: 0;
+  background: rgba(15,23,42,0.4);
+  backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
   padding: 1rem;
 }
-
-.modal {
-  background: #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+.gs-modal {
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 20px 40px rgba(15,23,42,0.15);
   max-width: 600px;
   width: 100%;
   max-height: 90vh;
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  color: #1f2937;
-  border: 1px solid #e5e7eb;
 }
-
-.modal.large {
-  max-width: 900px;
-}
-
+.gs-modal.import-modal { max-width: 700px; }
 .modal-header {
-  padding: 1.5rem 2rem;
-  border-bottom: 1px solid #e5e7eb;
+  padding: 20px 24px;
+  border-bottom: 1px solid #f1f5f9;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
 }
-
 .modal-header h2 {
   margin: 0;
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: #1f2937;
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
 }
-
-.btn-close {
-  width: 2.5rem;
-  height: 2.5rem;
-  border: none;
-  border-radius: 6px;
-  background: #f3f4f6;
-  color: #6b7280;
-  cursor: pointer;
-  transition: all 0.2s;
+.modal-close {
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.25rem;
+  border: none;
+  border-radius: 10px;
+  background: #f8fafc;
+  color: #6b7280;
+  cursor: pointer;
+  transition: all 0.15s;
 }
-
-.btn-close:hover {
-  background: #e5e7eb;
-  color: #374151;
-}
-
+.modal-close:hover { background: #f1f5f9; color: #0f172a; }
 .modal-body {
-  padding: 2rem;
+  padding: 24px;
   overflow-y: auto;
   flex: 1;
 }
-
 .modal-footer {
-  padding: 1.5rem 2rem;
-  border-top: 1px solid #e5e7eb;
+  padding: 16px 24px;
+  border-top: 1px solid #f1f5f9;
   display: flex;
-  gap: 1rem;
+  gap: 10px;
   justify-content: flex-end;
   flex-shrink: 0;
 }
-
-/* Invoice Details */
-.invoice-details {
-  display: flex;
-  flex-direction: column;
-  gap: 2rem;
-}
-
-.detail-section h3 {
-  margin: 0 0 1rem;
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: #1f2937;
-}
-
-.invoice-header-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1.5rem;
-}
-
-.detail-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.detail-item label {
-  font-weight: 500;
-  color: #6b7280;
-  font-size: 0.875rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.detail-item span {
-  font-weight: 500;
-  color: #1f2937;
-}
-
-.empty-message {
-  text-align: center;
-  color: #6b7280;
-  padding: 2rem;
-  font-style: italic;
-}
-
-/* Totals */
-.totals {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.totals-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  min-width: 300px;
-}
-
-.total-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.5rem 0;
-}
-
-.total-row.grand-total {
-  border-top: 2px solid #e5e7eb;
-  padding-top: 1rem;
-  font-weight: 600;
-  font-size: 1.125rem;
-  color: #1f2937;
-}
-
-/* Finalize Modal */
-.lead {
-  font-size: 1.125rem;
-  margin: 0 0 1.5rem;
+.modal-lead {
+  font-size: 14px;
   color: #374151;
+  margin: 0 0 20px;
+  line-height: 1.5;
 }
 
-.amounts {
-  background: #f9fafb;
-  border-radius: 8px;
-  padding: 1.5rem;
-  margin-bottom: 1rem;
+/* ─── Amounts Card (Finalize) ─── */
+.amounts-card {
+  background: #f8fafc;
+  border: 1px solid #e9edf4;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
 }
-
 .amounts-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.5rem 0;
-}
-
-.amounts-row.total-row {
-  border-top: 2px solid #e5e7eb;
-  padding-top: 1rem;
-  margin-top: 1rem;
-  font-weight: 600;
-  font-size: 1.125rem;
-}
-
-.finalize-date {
-  text-align: center;
-  color: #6b7280;
-  font-style: italic;
-  font-size: 0.875rem;
-}
-
-/* Form Elements */
-.input {
-  width: 100%;
-  padding: 0.75rem 1rem;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  font-size: 1rem;
-  transition: all 0.2s;
-  background: #ffffff;
-  color: #1f2937;
-}
-
-.input:focus {
-  outline: none;
-  border-color: #ff6b5f;
-  box-shadow: 0 0 0 3px rgba(255, 107, 95, 0.1);
-}
-
-.input::placeholder {
-  color: #9ca3af;
-}
-
-/* Buttons */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.5rem;
-  border: none;
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-  text-decoration: none;
-  font-size: 0.875rem;
-}
-
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.btn.primary {
-  background: #ff6b5f;
-  color: white;
-}
-
-.btn.primary:hover:not(:disabled) {
-  background: #ff5a4d;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(255, 107, 95, 0.3);
-}
-
-.btn.secondary {
-  background: #f3f4f6;
+  padding: 8px 0;
+  font-size: 14px;
   color: #374151;
 }
-
-.btn.secondary:hover:not(:disabled) {
-  background: #e5e7eb;
+.amounts-row.grand {
+  border-top: 2px solid #e5e7eb;
+  margin-top: 8px;
+  padding-top: 12px;
+  font-weight: 700;
+  font-size: 16px;
+  color: #0f172a;
+}
+.finalize-note {
+  text-align: center;
+  color: #9ca3af;
+  font-size: 12.5px;
+  font-style: italic;
 }
 
-/* Alerts */
-.alert {
-  position: fixed;
-  top: 2rem;
-  right: 2rem;
-  padding: 1rem 1.5rem;
-  border-radius: 8px;
-  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-  z-index: 1001;
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  max-width: 400px;
-  font-weight: 500;
-}
-
-.alert.success {
-  background: #d1fae5;
-  color: #065f46;
-  border: 1px solid #a7f3d0;
-}
-
-.alert.error {
-  background: #fee2e2;
-  color: #991b1b;
-  border: 1px solid #fca5a5;
-}
-
-.alert i {
-  font-size: 1.25rem;
-}
-
-/* Animations */
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.spinner {
-  width: 1rem;
-  height: 1rem;
-  border: 2px solid transparent;
-  border-top: 2px solid currentColor;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-}
-
-/* Responsive */
-@media (max-width: 768px) {
-  .page-header {
-    padding: 1.5rem;
-  }
-  
-  .section {
-    padding: 1.5rem;
-  }
-  
-  .toolbar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  
-  .filters {
-    justify-content: stretch;
-  }
-  
-  .filter-input {
-    min-width: auto;
-    flex: 1;
-  }
-  
-  .table-footer {
-    flex-direction: column;
-    text-align: center;
-  }
-  
-  .summary-stats {
-    justify-content: center;
-  }
-  
-  .modal {
-    margin: 1rem;
-    max-width: calc(100vw - 2rem);
-  }
-  
-  .modal-footer {
-    flex-wrap: wrap;
-  }
-  
-  .invoice-header-grid {
-    grid-template-columns: 1fr;
-  }
-  
-  .totals {
-    justify-content: stretch;
-  }
-  
-  .totals-grid {
-    min-width: auto;
-  }
-}
-
-@media (max-width: 480px) {
-  .tabs {
-    flex-wrap: wrap;
-  }
-  
-  .tab {
-    flex: 1;
-    text-align: center;
-    min-width: 0;
-  }
-  
-  .actions {
-    flex-wrap: wrap;
-  }
-  
-  .table {
-    font-size: 0.875rem;
-  }
-  
-  .table th,
-  .table td {
-    padding: 0.75rem 0.5rem;
-  }
-}
-
-/* Email Modal Styles */
-.email-modal {
-  max-width: 600px;
-  width: 90vw;
-}
-
-.email-form {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-}
-
-.field-row {
+/* ─── Form ─── */
+.form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1rem;
+  gap: 16px;
 }
-
-.email-form .field {
-  margin-bottom: 0;
-}
-
-.email-form label {
-  display: block;
-  margin-bottom: 0.5rem;
-  font-weight: 500;
+.form-grid .field.full { grid-column: 1 / -1; }
+.email-form { gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label {
+  font-size: 13px;
+  font-weight: 600;
   color: #374151;
-  font-size: 0.875rem;
 }
-
-.email-form input,
-.email-form textarea {
+.field input,
+.field textarea,
+.field select {
   width: 100%;
-  border: 1px solid #d1d5db;
-  background: #ffffff;
-  padding: 0.75rem;
-  border-radius: 8px;
-  font-size: 1rem;
-  color: #1f2937;
-  transition: all 0.2s;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  color: #0f172a;
+  transition: all 0.15s;
+  font-family: inherit;
+  box-sizing: border-box;
 }
-
-.email-form input:focus,
-.email-form textarea:focus {
+.field input:focus,
+.field textarea:focus,
+.field select:focus {
   outline: none;
-  border-color: #ff6b5f;
-  box-shadow: 0 0 0 3px rgba(255, 107, 95, 0.1);
+  border-color: #1e3a8a;
+  box-shadow: 0 0 0 3px rgba(30,58,138,0.08);
 }
-
-.email-form input::placeholder,
-.email-form textarea::placeholder {
-  color: #9ca3af;
-}
-
-.field-help {
-  font-size: 0.75rem;
-  color: #6b7280;
-  margin-top: 0.25rem;
-}
+.field input::placeholder,
+.field textarea::placeholder { color: #9ca3af; }
+.field-help { color: #9ca3af; font-size: 12px; }
 
 .email-info {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 1rem;
-  background: #f0fdf4;
-  border-radius: 8px;
+  gap: 8px;
+  padding: 10px 14px;
+  background: #ecfdf5;
+  border-radius: 10px;
   color: #166534;
-  font-size: 0.875rem;
+  font-size: 13px;
+  font-weight: 500;
 }
 
-.email-info i {
-  font-size: 1.25rem;
+/* ─── Modal Buttons ─── */
+.modal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 18px;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+  text-decoration: none;
+  font-family: inherit;
 }
-
-.spinner-small {
+.modal-btn.secondary {
+  background: #fff;
+  color: #374151;
+}
+.modal-btn.secondary:hover { background: #f8fafc; border-color: #9ca3af; }
+.modal-btn.primary {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #fff;
+}
+.modal-btn.primary:hover { background: #1e293b; }
+.modal-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-spinner {
   width: 14px;
   height: 14px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: white;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #fff;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
   display: inline-block;
-  margin-right: 0.5rem;
 }
 
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-/* Action Buttons */
-.action-buttons {
-  display: flex;
-  gap: 0.75rem;
-  align-items: center;
-}
-
-/* Upgrade hint badge for locked features */
-.upgrade-hint-badge {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
-  background: #f9fafb;
-  color: #9ca3af;
-  border: 1px dashed #d1d5db;
-  border-radius: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: not-allowed;
-}
-
-.upgrade-hint-badge .badge-text {
-  background: #dbeafe;
-  color: #1e40af;
-  padding: 2px 8px;
-  border-radius: 10px;
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-}
-
-/* Import Modal Styles */
-.import-modal {
-  max-width: 700px;
-  width: 90vw;
-}
-
-.import-step {
-  min-height: 300px;
-}
-
-.import-instructions {
+/* ─── Confirm Modals (Delete / Mark Paid) ─── */
+.confirm-modal {
+  max-width: 400px;
   text-align: center;
-  margin-bottom: 2rem;
+  padding: 32px 28px 24px;
+  display: block;
+  margin: 0 auto;
 }
-
-.import-instructions h3 {
-  margin: 0 0 0.5rem;
-  font-size: 1.25rem;
-  font-weight: 600;
-  color: #1f2937;
-}
-
-.import-instructions p {
-  margin: 0 0 1.5rem;
-  color: #6b7280;
-  font-size: 0.95rem;
-}
-
-.download-template-btn {
-  display: inline-flex;
+.confirm-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: #fee2e2;
+  color: #dc2626;
+  display: flex;
   align-items: center;
-  gap: 0.5rem;
+  justify-content: center;
+  margin: 0 auto 16px;
+}
+.confirm-icon.success-icon {
+  background: #dcfce7;
+  color: #059669;
+}
+.confirm-modal h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.confirm-modal p {
+  margin: 0 0 24px;
+  font-size: 14px;
+  color: #6b7280;
+  line-height: 1.5;
+}
+.confirm-modal strong { color: #0f172a; }
+.confirm-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.modal-btn.danger {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #fff;
+}
+.modal-btn.danger:hover {
+  background: #b91c1c;
+  border-color: #b91c1c;
+}
+.modal-btn.success {
+  background: #059669;
+  border-color: #059669;
+  color: #fff;
+}
+.modal-btn.success:hover {
+  background: #047857;
+  border-color: #047857;
 }
 
+/* ─── Import Modal ─── */
+.import-step { min-height: 280px; }
+.import-instructions { text-align: center; margin-bottom: 24px; }
+.import-instructions h3 { margin: 0 0 6px; font-size: 16px; font-weight: 700; color: #0f172a; }
+.import-instructions p { color: #6b7280; font-size: 13.5px; margin-bottom: 12px; }
 .file-drop-zone {
   border: 2px dashed #d1d5db;
-  border-radius: 12px;
-  padding: 3rem 2rem;
+  border-radius: 14px;
+  padding: 40px 24px;
   text-align: center;
   transition: all 0.2s;
-  background: #f9fafb;
+  background: #fafbfd;
 }
-
-.file-drop-zone:hover,
-.file-drop-zone.drag-over {
-  border-color: #ff6b5f;
-  background: #fff5f4;
-}
-
-.file-drop-zone i {
-  font-size: 3rem;
-  color: #9ca3af;
-  margin-bottom: 1rem;
-  display: block;
-}
-
-.file-drop-zone p {
-  margin: 0 0 1rem;
-  color: #6b7280;
-}
-
-.file-input-label {
-  cursor: pointer;
-}
-
-.file-input-label input {
-  display: none;
-}
-
+.file-drop-zone.drag-over { border-color: #1e3a8a; background: #eff6ff; }
+.file-drop-zone p { color: #6b7280; margin: 8px 0; font-size: 13.5px; }
+.file-input-label { cursor: pointer; }
+.file-input-label input { display: none; }
 .selected-file {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  margin-top: 1rem;
-  padding: 0.75rem;
-  background: #ffffff;
+  margin-top: 12px;
+  padding: 8px 14px;
+  background: #dcfce7;
   border-radius: 8px;
-  border: 1px solid #e5e7eb;
-  color: #374151;
-  font-weight: 500;
+  color: #166534;
+  font-weight: 600;
+  font-size: 13px;
+  display: inline-block;
 }
-
 .import-actions {
   display: flex;
-  justify-content: center;
-  gap: 1rem;
-  margin-top: 2rem;
-  padding-top: 1.5rem;
-  border-top: 1px solid #e5e7eb;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #f1f5f9;
 }
-
-.import-preview-header {
-  margin-bottom: 1.5rem;
-}
-
-.import-preview-header h3 {
-  margin: 0 0 0.5rem;
-  font-size: 1.125rem;
-  font-weight: 600;
-  color: #1f2937;
-}
-
-.import-preview-header p {
-  margin: 0;
-  color: #6b7280;
-  font-size: 0.875rem;
-}
-
+.import-preview-header { margin-bottom: 16px; }
+.import-preview-header h3 { margin: 0 0 4px; font-size: 16px; font-weight: 700; color: #0f172a; }
+.import-preview-header p { margin: 0; color: #6b7280; font-size: 13px; }
 .preview-table-wrapper {
+  overflow-x: auto;
+  border: 1px solid #e9edf4;
+  border-radius: 10px;
   max-height: 300px;
-  overflow: auto;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
+  overflow-y: auto;
 }
-
-.preview-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.875rem;
-}
-
+.preview-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .preview-table th {
+  background: #f8fafc;
+  padding: 10px 12px;
+  text-align: left;
+  font-weight: 700;
+  color: #374151;
+  border-bottom: 1px solid #e9edf4;
   position: sticky;
   top: 0;
-  background: #f3f4f6;
-  padding: 0.75rem;
-  text-align: left;
-  font-weight: 600;
-  color: #374151;
-  border-bottom: 1px solid #e5e7eb;
   white-space: nowrap;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
-
 .preview-table td {
-  padding: 0.75rem;
-  border-bottom: 1px solid #e5e7eb;
-  color: #4b5563;
+  padding: 10px 12px;
+  border-bottom: 1px solid #f4f6fa;
+  color: #374151;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
-
-.preview-table tbody tr:hover {
-  background: #f9fafb;
-}
-
-.import-results {
-  text-align: center;
-  padding: 2rem 0;
-}
-
+.preview-table tr:last-child td { border-bottom: none; }
+.import-results { text-align: center; padding: 24px; }
 .result-icon {
-  width: 80px;
-  height: 80px;
+  width: 72px;
+  height: 72px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0 auto 1.5rem;
+  margin: 0 auto 16px;
 }
-
-.result-icon.success {
-  background: #dcfce7;
-}
-
-.result-icon.success i {
-  font-size: 2.5rem;
-  color: #16a34a;
-}
-
-.result-icon.error {
-  background: #fee2e2;
-}
-
-.result-icon.error i {
-  font-size: 2.5rem;
-  color: #dc2626;
-}
-
-.import-results h3 {
-  margin: 0 0 0.5rem;
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: #1f2937;
-}
-
-.import-results p {
-  margin: 0 0 2rem;
-  color: #6b7280;
-}
-
-.result-stats {
-  display: flex;
-  justify-content: center;
-  gap: 2rem;
-  flex-wrap: wrap;
-  margin-bottom: 1.5rem;
-}
-
-.result-stats .stat {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.25rem;
-}
-
-.stat-number {
-  font-size: 2rem;
-  font-weight: 700;
-}
-
-.stat-number.success {
-  color: #16a34a;
-}
-
-.stat-number.warning {
-  color: #d97706;
-}
-
-.stat-number.info {
-  color: #2563eb;
-}
-
+.result-icon.success { background: #dcfce7; color: #059669; }
+.result-icon.error { background: #fee2e2; color: #dc2626; }
+.import-results h3 { margin: 0 0 6px; font-size: 18px; font-weight: 700; color: #0f172a; }
+.import-results > p { color: #6b7280; font-size: 13.5px; margin-bottom: 16px; }
+.result-stats { display: flex; justify-content: center; gap: 40px; margin-bottom: 16px; }
+.result-stat { text-align: center; }
+.result-num { display: block; font-size: 28px; font-weight: 800; }
+.result-num.success { color: #059669; }
+.result-num.warning { color: #d97706; }
+.result-label { color: #6b7280; font-size: 13px; }
 .import-errors {
   text-align: left;
   background: #fef2f2;
   border: 1px solid #fecaca;
-  border-radius: 8px;
-  padding: 1rem;
-  margin-top: 1.5rem;
+  border-radius: 10px;
+  padding: 14px;
+  max-height: 150px;
+  overflow-y: auto;
 }
+.import-errors h4 { margin: 0 0 6px; color: #991b1b; font-size: 13px; }
+.import-errors ul { margin: 0; padding-left: 18px; }
+.import-errors li { color: #b91c1c; font-size: 12.5px; margin-bottom: 3px; }
 
-.import-errors h4 {
-  margin: 0 0 0.75rem;
-  font-size: 0.875rem;
+/* ─── Fade Transition ─── */
+.fade-enter-active { transition: opacity 0.2s ease; }
+.fade-leave-active { transition: opacity 0.15s ease; }
+.fade-enter-from,
+.fade-leave-to { opacity: 0; }
+
+/* ─── Toasts ─── */
+.toast {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  padding: 12px 18px;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(15,23,42,0.12);
+  z-index: 1001;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
   font-weight: 600;
-  color: #991b1b;
+  max-width: 400px;
 }
+.toast.success { background: #dcfce7; color: #166534; border: 1px solid #a7f3d0; }
+.toast.error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+.toast-enter-active { transition: all 0.3s ease; }
+.toast-leave-active { transition: all 0.2s ease; }
+.toast-enter-from { opacity: 0; transform: translateY(-12px) scale(0.95); }
+.toast-leave-to { opacity: 0; transform: translateY(-8px); }
 
-.import-errors ul {
-  margin: 0;
-  padding-left: 1.25rem;
-  font-size: 0.875rem;
-  color: #7f1d1d;
+/* ─── Responsive ─── */
+@media (max-width: 1100px) {
+  .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+  .toolbar-right { flex-direction: column; align-items: stretch; }
+  .filter-group { flex-wrap: wrap; }
 }
-
-.import-errors li {
-  margin-bottom: 0.5rem;
+@media (max-width: 768px) {
+  .invoices-page { padding: 20px 16px 40px; }
+  .page-header { flex-direction: column; align-items: flex-start; gap: 14px; }
+  .header-right { flex-wrap: wrap; }
+  .kpi-strip { grid-template-columns: repeat(2, 1fr); }
+  .card-toolbar { flex-direction: column; align-items: stretch; }
+  .search-box { min-width: auto; }
+  .chips { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 4px; }
+  .chip { flex-shrink: 0; }
+  .form-grid { grid-template-columns: 1fr; }
+  .modal { max-width: calc(100vw - 2rem); }
 }
-
-.more-errors {
-  margin: 0.75rem 0 0;
-  font-size: 0.75rem;
-  color: #991b1b;
-  font-style: italic;
-}
-
 @media (max-width: 480px) {
-  .field-row {
-    grid-template-columns: 1fr;
-  }
-  
-  .action-buttons {
-    flex-direction: column;
-    width: 100%;
-  }
-  
-  .action-buttons .btn {
-    width: 100%;
-  }
+  .kpi-strip { grid-template-columns: 1fr; }
+  .row-actions { gap: 1px; }
+  .row-btn { width: 26px; height: 26px; }
+  .data-table thead th,
+  .data-table tbody td { padding: 10px 8px; font-size: 12px; }
+  .filter-group { flex-direction: column; }
+  .filter-input { min-width: auto; }
 }
 </style>

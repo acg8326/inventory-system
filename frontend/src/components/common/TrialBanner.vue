@@ -36,68 +36,53 @@
   </div>
 </template>
 
-<script>
+<script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useOrganizationStore } from '../../stores/organization.js'
+const orgStore = useOrganizationStore()
+const dismissed = ref(false)
 
-export default {
-  name: 'TrialBanner',
-  setup() {
-    const orgStore = useOrganizationStore()
-    const dismissed = ref(false)
+const subscriptionStatus = computed(() => orgStore.subscriptionStatus)
+const daysRemaining = computed(() => orgStore.subscriptionDaysRemaining)
+const isTrial = computed(() => orgStore.isTrial)
+const isPastDue = computed(() => orgStore.isPastDue)
+const urgency = computed(() => orgStore.subscriptionUrgency)
 
-    const subscriptionStatus = computed(() => orgStore.subscriptionStatus)
-    const daysRemaining = computed(() => orgStore.subscriptionDaysRemaining)
-    const isTrial = computed(() => orgStore.isTrial)
-    const isPastDue = computed(() => orgStore.isPastDue)
-    const urgency = computed(() => orgStore.subscriptionUrgency)
+const showBanner = computed(() => {
+  // Show banner for past_due users (payment overdue warning)
+  if (isPastDue.value && !dismissed.value) return true
+  // Show banner for trial users with days remaining
+  return isTrial.value && daysRemaining.value > 0 && !dismissed.value
+})
 
-    const showBanner = computed(() => {
-      // Show banner for past_due users (payment overdue warning)
-      if (isPastDue.value && !dismissed.value) return true
-      // Show banner for trial users with days remaining
-      return isTrial.value && daysRemaining.value > 0 && !dismissed.value
-    })
+const urgencyClass = computed(() => {
+  if (isPastDue.value) return 'urgency-past-due'
+  if (urgency.value === 'critical') return 'urgency-critical'
+  if (urgency.value === 'high') return 'urgency-high'
+  if (urgency.value === 'medium') return 'urgency-medium'
+  return 'urgency-low'
+})
 
-    const urgencyClass = computed(() => {
-      if (isPastDue.value) return 'urgency-past-due'
-      if (urgency.value === 'critical') return 'urgency-critical'
-      if (urgency.value === 'high') return 'urgency-high'
-      if (urgency.value === 'medium') return 'urgency-medium'
-      return 'urgency-low'
-    })
-
-    function dismissBanner() {
-      dismissed.value = true
-      sessionStorage.setItem('trialBannerDismissed', 'true')
-    }
-
-    function scrollToBilling() {
-      // Navigate to settings with billing section
-      setTimeout(() => {
-        const billingSection = document.querySelector('[data-section="billing"]')
-        if (billingSection) {
-          billingSection.scrollIntoView({ behavior: 'smooth' })
-        }
-      }, 100)
-    }
-
-    onMounted(() => {
-      // Check if banner was dismissed this session
-      dismissed.value = sessionStorage.getItem('trialBannerDismissed') === 'true'
-    })
-
-    return {
-      showBanner,
-      daysRemaining,
-      urgency,
-      isPastDue,
-      urgencyClass,
-      dismissBanner,
-      scrollToBilling,
-    }
-  }
+function dismissBanner() {
+  dismissed.value = true
+  sessionStorage.setItem('trialBannerDismissed', 'true')
 }
+
+function scrollToBilling() {
+  // Navigate to settings with billing section
+  setTimeout(() => {
+    const billingSection = document.querySelector('[data-section="billing"]')
+    if (billingSection) {
+      billingSection.scrollIntoView({ behavior: 'smooth' })
+    }
+  }, 100)
+}
+
+onMounted(() => {
+  // Check if banner was dismissed this session
+  dismissed.value = sessionStorage.getItem('trialBannerDismissed') === 'true'
+})
+
 </script>
 
 <style scoped>

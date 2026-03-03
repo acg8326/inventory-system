@@ -181,108 +181,90 @@
   </Transition>
 </template>
 
-<script>
+<script setup>
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useOrganizationStore } from '../../stores/organization.js'
 import { useAuthStore } from '../../stores/auth.js'
 import ApiService from '../../services/api.js'
+const router = useRouter()
+const orgStore = useOrganizationStore()
+const authStore = useAuthStore()
 
-export default {
-  name: 'ExpiredTrialOverlay',
-  setup() {
-    const router = useRouter()
-    const orgStore = useOrganizationStore()
-    const authStore = useAuthStore()
-    
-    const selectedPlan = ref(orgStore.plan || 'growth')
-    const subscribing = ref(false)
+const selectedPlan = ref(orgStore.plan || 'growth')
+const subscribing = ref(false)
 
-    const isPending = computed(() => orgStore.subscription?.original_status === 'pending')
-    const isCancelled = computed(() => orgStore.subscription?.original_status === 'cancelled')
-    const isExpiredFromPaid = computed(() => {
-      const sub = orgStore.subscription
-      return sub?.original_status === 'expired' && sub?.was_paid
-    })
-    const startingTrial = ref(false)
+const isPending = computed(() => orgStore.subscription?.original_status === 'pending')
+const isCancelled = computed(() => orgStore.subscription?.original_status === 'cancelled')
+const isExpiredFromPaid = computed(() => {
+  const sub = orgStore.subscription
+  return sub?.original_status === 'expired' && sub?.was_paid
+})
+const startingTrial = ref(false)
 
-    async function startTrial() {
-      startingTrial.value = true
-      try {
-        const response = await ApiService.startTrial()
-        if (response.success) {
-          // Refresh subscription state — overlay will disappear
-          await orgStore.loadSubscriptionStatus()
-          await orgStore.loadPlanData()
-          router.push('/')
-        } else {
-          alert(response.error || 'Could not start trial. Please try again.')
-        }
-      } catch (error) {
-        console.error('Start trial error:', error)
-        alert('Could not start trial. Please try again.')
-      } finally {
-        startingTrial.value = false
-      }
+async function startTrial() {
+  startingTrial.value = true
+  try {
+    const response = await ApiService.startTrial()
+    if (response.success) {
+      // Refresh subscription state — overlay will disappear
+      await orgStore.loadSubscriptionStatus()
+      await orgStore.loadPlanData()
+      router.push('/')
+    } else {
+      alert(response.error || 'Could not start trial. Please try again.')
     }
-
-    const showOverlay = computed(() => {
-      // Show overlay when subscription is expired
-      // But not on settings page (allow user to access account)
-      const currentPath = router.currentRoute.value?.path || ''
-      const isSettingsPage = currentPath.startsWith('/settings')
-      const isProfilePage = currentPath.startsWith('/profile')
-      
-      return orgStore.isSubscriptionExpired && !isSettingsPage && !isProfilePage
-    })
-
-    async function subscribe() {
-      subscribing.value = true
-      try {
-        const response = await ApiService.checkoutSubscription(selectedPlan.value)
-        
-        if (response.data?.checkout_url) {
-          // Store invoice ID for verification after redirect
-          if (response.data?.invoice_id) {
-            localStorage.setItem('gosevia_pending_invoice', response.data.invoice_id)
-          }
-          // Redirect to Xendit payment page
-          window.location.href = response.data.checkout_url
-        } else if (response.data?.mode === 'manual') {
-          // Xendit not configured yet
-          alert(response.data.instructions || 'Please contact support to set up your subscription.')
-          router.push('/settings')
-        } else {
-          alert(response.message || 'Please contact support to set up your subscription.')
-          router.push('/settings')
-        }
-      } catch (error) {
-        console.error('Subscription error:', error)
-        alert('Failed to start subscription. Please try again or contact support.')
-      } finally {
-        subscribing.value = false
-      }
-    }
-
-    async function logout() {
-      await authStore.logout()
-      router.push('/login')
-    }
-
-    return {
-      showOverlay,
-      selectedPlan,
-      subscribing,
-      isPending,
-      isCancelled,
-      isExpiredFromPaid,
-      startingTrial,
-      startTrial,
-      subscribe,
-      logout,
-    }
+  } catch (error) {
+    console.error('Start trial error:', error)
+    alert('Could not start trial. Please try again.')
+  } finally {
+    startingTrial.value = false
   }
 }
+
+const showOverlay = computed(() => {
+  // Show overlay when subscription is expired
+  // But not on settings page (allow user to access account)
+  const currentPath = router.currentRoute.value?.path || ''
+  const isSettingsPage = currentPath.startsWith('/settings')
+  const isProfilePage = currentPath.startsWith('/profile')
+  
+  return orgStore.isSubscriptionExpired && !isSettingsPage && !isProfilePage
+})
+
+async function subscribe() {
+  subscribing.value = true
+  try {
+    const response = await ApiService.checkoutSubscription(selectedPlan.value)
+    
+    if (response.data?.checkout_url) {
+      // Store invoice ID for verification after redirect
+      if (response.data?.invoice_id) {
+        localStorage.setItem('gosevia_pending_invoice', response.data.invoice_id)
+      }
+      // Redirect to Xendit payment page
+      window.location.href = response.data.checkout_url
+    } else if (response.data?.mode === 'manual') {
+      // Xendit not configured yet
+      alert(response.data.instructions || 'Please contact support to set up your subscription.')
+      router.push('/settings')
+    } else {
+      alert(response.message || 'Please contact support to set up your subscription.')
+      router.push('/settings')
+    }
+  } catch (error) {
+    console.error('Subscription error:', error)
+    alert('Failed to start subscription. Please try again or contact support.')
+  } finally {
+    subscribing.value = false
+  }
+}
+
+async function logout() {
+  await authStore.logout()
+  router.push('/login')
+}
+
 </script>
 
 <style scoped>
