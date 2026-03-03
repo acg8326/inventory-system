@@ -1,13 +1,13 @@
 <template>
-  <div id="app">
+  <div id="app" :class="{ 'auth-layout': isAuthPage }">
     <!-- Trial Banner (shows for trial users) -->
     <TrialBanner v-if="authStore.isAuthenticated" />
     
     <!-- Expired Trial Overlay (blocks app when trial expired) -->
     <ExpiredTrialOverlay v-if="authStore.isAuthenticated" />
     
-    <!-- Navigation Bar -->
-    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <!-- Navigation Bar (hidden on auth pages) -->
+    <nav v-if="!isAuthPage" class="navbar navbar-expand-lg navbar-dark bg-dark">
       <div class="container-fluid px-3 px-lg-4">
         <router-link class="navbar-brand d-flex align-items-center" to="/">
           <img src="@/assets/logo.png" alt="GoSevia" height="50" class="me-2">
@@ -73,15 +73,6 @@
               </router-link>
             </li>
           </ul>
-          
-          <!-- Theme Toggle (hidden for now) -->
-          <!-- <button
-            class="btn btn-link nav-link theme-toggle-btn me-2"
-            @click="toggleTheme"
-            :title="isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode'"
-          >
-            <i class="bi" :class="isDark ? 'bi-sun-fill' : 'bi-moon-fill'"></i>
-          </button> -->
 
           <!-- Notification Bell -->
           <NotificationBell v-if="authStore.isAuthenticated" class="me-2" />
@@ -128,7 +119,7 @@
     </nav>
 
     <!-- Main Content -->
-    <main class="main-content">
+    <main :class="isAuthPage ? 'auth-content' : 'main-content'">
       <!-- Loading Overlay -->
       <LoadingSpinner 
         v-if="isInitializing" 
@@ -168,7 +159,7 @@
 
 <script>
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
 import { useOrganizationStore } from '../stores/organization.js'
 import LoadingSpinner from '../components/common/LoadingSpinner.vue'
@@ -188,6 +179,7 @@ export default {
   },
   setup() {
     const router = useRouter()
+    const route = useRoute()
     const authStore = useAuthStore()
     const orgStore = useOrganizationStore()
     
@@ -195,6 +187,13 @@ export default {
     const globalError = ref('')
     const { isDark, initTheme, toggleTheme } = useTheme()
     
+    // Auth pages that should have no navbar and full-screen layout
+    const AUTH_ROUTES = ['/login', '/register', '/forgot-password', '/reset-password']
+    
+    const isAuthPage = computed(() => 
+      AUTH_ROUTES.some(path => route.path.startsWith(path))
+    )
+
     // Computed properties
     const userInitials = computed(() => getInitials(authStore.userName))
     const avatarColor = computed(() => getAvatarColor(authStore.userName))
@@ -202,10 +201,7 @@ export default {
     // Methods
     async function initializeApp() {
       try {
-        // Initialize authentication
         authStore.initializeAuth()
-        
-        // If user is authenticated, load organization data
         if (authStore.isAuthenticated) {
           await orgStore.initializeOrganization()
         }
@@ -217,15 +213,9 @@ export default {
       }
     }
     
-    function handleProfile() {
-      // Navigate to profile page
-      router.push('/profile')
-    }
-    
     async function handleLogout() {
       try {
         await authStore.logout()
-        // Small delay to ensure state is cleared, then redirect
         await new Promise(resolve => setTimeout(resolve, 100))
         router.push('/login')
       } catch (error) {
@@ -238,7 +228,6 @@ export default {
       globalError.value = ''
     }
     
-    // Lifecycle
     onMounted(() => {
       initTheme()
       initializeApp()
@@ -251,7 +240,7 @@ export default {
       globalError,
       userInitials,
       avatarColor,
-      handleProfile,
+      isAuthPage,
       handleLogout,
       clearGlobalError,
       isDark,
@@ -262,6 +251,18 @@ export default {
 </script>
 
 <style scoped>
+/* ── Auth layout: full screen, no scroll ── */
+#app.auth-layout {
+  height: 100vh;
+  overflow: hidden;
+}
+
+.auth-content {
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* ── App layout: normal scrollable content ── */
 .navbar-brand {
   font-weight: 800;
   font-size: clamp(20px, 2.2vw, 24px);
@@ -337,7 +338,6 @@ export default {
   font-size: 0.875rem;
 }
 
-/* Locked/Disabled module styles */
 .nav-link.disabled-module {
   opacity: 0.6;
   position: relative;
@@ -347,26 +347,6 @@ export default {
   font-size: 0.7rem;
   opacity: 0.8;
   color: #ffc107;
-}
-
-.theme-toggle-btn {
-  color: rgba(255, 255, 255, 0.8) !important;
-  font-size: 1.15rem;
-  padding: 0.5rem 0.65rem;
-  border-radius: var(--r-sm);
-  transition: all 0.2s ease;
-  text-decoration: none;
-  line-height: 1;
-}
-
-.theme-toggle-btn:hover {
-  color: #ffffff !important;
-  background-color: rgba(255, 255, 255, 0.1);
-  transform: translateY(-1px);
-}
-
-.theme-toggle-btn .bi-sun-fill {
-  color: #fbbf24;
 }
 
 .toast-container .toast {
@@ -380,7 +360,8 @@ export default {
 }
 
 .main-content {
-  min-height: calc(100vh - 76px);
+  height: calc(100vh - 76px);
+  overflow-y: auto;
   background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
   width: 100%;
   padding: 0;
@@ -390,6 +371,7 @@ export default {
 @media (max-width: 768px) {
   .main-content {
     padding: 0;
+    height: calc(100vh - 60px);
   }
   
   .navbar-brand {

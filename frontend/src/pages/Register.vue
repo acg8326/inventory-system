@@ -1,524 +1,494 @@
 <template>
-  <div class="page" :class="{ 'fullwidth-step': currentStep === 3 }">
-    <!-- Marketing Section -->
-    <div class="marketing">
-      <div class="brand">
-        <img src="@/assets/logo.png" alt="GoSevia" class="brand-logo">
-      </div>
-      
-      <div class="hero-copy">
-        <h1>Start Your Business Journey</h1>
-        <p class="subtitle">
-          Join thousands of businesses using GoSevia to streamline their operations, track inventory, and grow their revenue.
-        </p>
-        
-        <!-- <div class="sample card">
-          <div class="sample-title">Customer Growth</div>
-          <div class="mini-chart">
-            <svg viewBox="0 0 400 120">
-              <rect x="20" y="90" width="15" height="20" rx="2"></rect>
-              <rect x="45" y="75" width="15" height="35" rx="2"></rect>
-              <rect x="70" y="60" width="15" height="50" rx="2"></rect>
-              <rect x="95" y="45" width="15" height="65" rx="2"></rect>
-              <rect x="120" y="30" width="15" height="80" rx="2"></rect>
-              <rect x="145" y="20" width="15" height="90" rx="2"></rect>
-              <rect x="170" y="10" width="15" height="100" rx="2"></rect>
-              <rect x="195" y="5" width="15" height="105" rx="2"></rect>
-            </svg>
-          </div>
-        </div> -->
-        <div class="banner">
-          <img src="@/assets/banner.png" alt="GoSevia Features" class="banner-image">
+  <div class="register-page" :class="{ 'plan-step': currentStep === 3 }">
+
+    <!-- ── Left Panel (hidden on step 3) ── -->
+    <div class="left-panel" v-if="currentStep !== 3">
+      <div class="left-inner">
+
+        <div class="brand">
+          <span class="brand-name">GoSevia</span>
+          <span class="brand-arrow">▶</span>
         </div>
+
+        <div class="hero-copy">
+          <div class="eyebrow">Join 500+ Filipino businesses</div>
+          <h1 class="hero-title">Start your business journey today.</h1>
+          <p class="hero-sub">
+            Inventory, invoicing, and client management — everything you need to run and grow your business.
+          </p>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat">
+            <span class="stat-num">14</span>
+            <span class="stat-label">Day free trial</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat">
+            <span class="stat-num">₱0</span>
+            <span class="stat-label">To get started</span>
+          </div>
+          <div class="stat-divider"></div>
+          <div class="stat">
+            <span class="stat-num">5 min</span>
+            <span class="stat-label">Setup time</span>
+          </div>
+        </div>
+
+        <!-- Step progress visual -->
+        <div class="left-steps">
+          <div class="left-step" :class="{ done: currentStep > 1, active: currentStep === 1 }">
+            <div class="left-step-dot">
+              <svg v-if="currentStep > 1" width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <path d="M2 6l3 3 5-5" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span v-else>1</span>
+            </div>
+            <div class="left-step-info">
+              <div class="left-step-label">Personal Information</div>
+              <div class="left-step-desc">Name, email & password</div>
+            </div>
+          </div>
+          <div class="left-step-line" :class="{ done: currentStep > 1 }"></div>
+          <div class="left-step" :class="{ done: currentStep > 2, active: currentStep === 2 }">
+            <div class="left-step-dot">
+              <svg v-if="currentStep > 2" width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <path d="M2 6l3 3 5-5" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span v-else>2</span>
+            </div>
+            <div class="left-step-info">
+              <div class="left-step-label">Organization Details</div>
+              <div class="left-step-desc">Business name & type</div>
+            </div>
+          </div>
+          <div class="left-step-line" :class="{ done: currentStep > 2 }"></div>
+          <div class="left-step" :class="{ active: currentStep === 3 }">
+            <div class="left-step-dot"><span>3</span></div>
+            <div class="left-step-info">
+              <div class="left-step-label">Choose Your Plan</div>
+              <div class="left-step-desc">Free trial or paid plan</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="trust-badges">
+          <div class="badge"><span class="badge-icon">🔒</span> SSL Encrypted</div>
+          <div class="badge"><span class="badge-icon">🇵🇭</span> PH-based support</div>
+          <div class="badge"><span class="badge-icon">✓</span> No credit card needed</div>
+        </div>
+
       </div>
     </div>
 
-    <!-- Registration Section -->
-    <div class="auth">
-      <div class="auth-card card" :class="{ 'wide-card': currentStep === 3 }">
-        <h2 class="auth-title">{{ currentStep === 3 ? 'Choose Your Plan' : 'Create Your Account' }}</h2>
-        <p class="subtitle" style="color: var(--muted); margin-bottom: var(--space);">
-          Step {{ currentStep }} of 3 - {{ stepTitle }}
-        </p>
+    <!-- ── Right Panel: Form ── -->
+    <div class="right-panel" :class="{ 'full-width': currentStep === 3 }">
+      <div class="form-container" :class="{ 'wide': currentStep === 3 }">
 
-        <!-- Progress Indicator -->
-        <div class="progress-container">
-          <div class="progress-bar" :style="{ width: progressWidth }"></div>
+        <!-- Mobile brand -->
+        <div class="mobile-brand">
+          <span class="brand-name">GoSevia</span>
+          <span class="brand-arrow">▶</span>
         </div>
 
-        <!-- Error Alert -->
-        <div v-if="error" class="alert error">
-          <div class="alert-icon">
-            <i class="bi bi-exclamation-triangle-fill"></i>
+        <!-- Header -->
+        <div class="form-header">
+          <div class="step-badge">Step {{ currentStep }} of 3</div>
+          <h2>{{ stepHeading }}</h2>
+          <p>{{ stepSubheading }}</p>
+          <!-- Progress bar -->
+          <div class="progress-track">
+            <div class="progress-fill" :style="{ width: progressWidth }"></div>
           </div>
+        </div>
+
+        <!-- Error -->
+        <div v-if="error" class="alert-error">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M8 5v3.5M8 11h.01" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
           {{ error }}
         </div>
 
-        <!-- Success Alert -->
-        <div v-if="success" class="alert" style="background: #10b981; color: white;">
-          <div class="alert-icon">
-            <i class="bi bi-check-circle-fill"></i>
-          </div>
+        <!-- Success -->
+        <div v-if="success" class="alert-success">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.5"/>
+            <path d="M5 8l2 2 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
           {{ success }}
         </div>
 
-        <!-- Registration Form -->
-        <form @submit.prevent="handleRegister" class="form" novalidate>
-          
-          <!-- Step 1: Personal Information -->
-          <div v-show="currentStep === 1" class="step-content">
-            <h3 style="color: var(--ink); margin-bottom: var(--space); font-size: 18px; font-weight: 600;">
-              <i class="bi bi-person me-2"></i>Personal Information
-            </h3>
-                  
-            <!-- Full Name -->
-            <div class="field">
-              <label for="name">Full Name</label>
-              <input
-                id="name"
-                v-model="form.name"
-                type="text"
-                placeholder="Enter your full name"
-                autocomplete="name"
-                :disabled="isLoading"
-                @blur="validateField('name')"
-                @input="clearFieldError('name')"
-              />
-              <div v-if="errors.name" class="error-message">
-                {{ errors.name }}
+        <!-- ── STEP 1: Personal Information ── -->
+        <div v-show="currentStep === 1" class="step-fields">
+
+          <div class="field-group">
+            <label for="name">Full Name</label>
+            <div class="input-wrap" :class="{ 'has-error': errors.name, 'is-focused': focusedField === 'name' }">
+              <svg class="input-icon" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <circle cx="8" cy="5" r="3" stroke="currentColor" stroke-width="1.3"/>
+                <path d="M2 13c0-3 2-5 6-5s6 2 6 5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+              </svg>
+              <input id="name" v-model="form.name" type="text" placeholder="Enter your full name"
+                autocomplete="name" :disabled="isLoading"
+                @focus="focusedField = 'name'" @blur="focusedField = null; validateField('name')"
+                @input="clearFieldError('name')" />
+            </div>
+            <span v-if="errors.name" class="field-error">{{ errors.name }}</span>
+          </div>
+
+          <div class="field-group">
+            <label for="email">Email Address</label>
+            <div class="input-wrap" :class="{ 'has-error': errors.email, 'is-focused': focusedField === 'email' }">
+              <svg class="input-icon" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <rect x="1" y="3" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.3"/>
+                <path d="M1 5.5l7 4.5 7-4.5" stroke="currentColor" stroke-width="1.3"/>
+              </svg>
+              <input id="email" v-model="form.email" type="email" placeholder="you@company.com"
+                autocomplete="email" :disabled="isLoading"
+                @focus="focusedField = 'email'" @blur="focusedField = null; validateField('email')"
+                @input="clearFieldError('email')" />
+            </div>
+            <span v-if="errors.email" class="field-error">{{ errors.email }}</span>
+          </div>
+
+          <div class="field-group">
+            <label for="password">Password</label>
+            <div class="input-wrap" :class="{ 'has-error': errors.password, 'is-focused': focusedField === 'password' }">
+              <svg class="input-icon" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <rect x="3" y="7" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.3"/>
+                <path d="M5 7V5a3 3 0 016 0v2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+              </svg>
+              <input id="password" v-model="form.password" :type="showPassword ? 'text' : 'password'"
+                placeholder="Create a secure password" autocomplete="new-password" :disabled="isLoading"
+                @focus="focusedField = 'password'" @blur="focusedField = null; validateField('password')"
+                @input="clearFieldError('password')" />
+              <button type="button" class="eye-btn" @click="showPassword = !showPassword" tabindex="-1">
+                <svg v-if="!showPassword" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z" stroke="currentColor" stroke-width="1.3"/>
+                  <circle cx="8" cy="8" r="2" stroke="currentColor" stroke-width="1.3"/>
+                </svg>
+                <svg v-else width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <path d="M2 2l12 12M6.5 6.6A2 2 0 0010 10M4 4.3C2.4 5.4 1 8 1 8s2.5 5 7 5a7 7 0 003.7-1.1M7 3.1A7 7 0 0115 8s-.8 1.7-2 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+                </svg>
+              </button>
+            </div>
+            <div v-if="form.password" class="strength-bar">
+              <div class="strength-segments">
+                <div v-for="i in 5" :key="i" class="strength-seg"
+                  :class="{ filled: passwordStrength >= i, [`level-${passwordStrength}`]: passwordStrength >= i }"></div>
+              </div>
+              <span class="strength-label" :class="`strength-${passwordStrength}`">{{ passwordStrengthText }}</span>
+            </div>
+            <span v-if="errors.password" class="field-error">{{ errors.password }}</span>
+          </div>
+
+          <div class="field-group">
+            <label for="password_confirmation">Confirm Password</label>
+            <div class="input-wrap" :class="{ 'has-error': errors.password_confirmation, 'is-focused': focusedField === 'password_confirmation' }">
+              <svg class="input-icon" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <rect x="3" y="7" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.3"/>
+                <path d="M5 7V5a3 3 0 016 0v2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+              </svg>
+              <input id="password_confirmation" v-model="form.password_confirmation"
+                :type="showConfirmPassword ? 'text' : 'password'" placeholder="Confirm your password"
+                autocomplete="new-password" :disabled="isLoading"
+                @focus="focusedField = 'password_confirmation'" @blur="focusedField = null; validateField('password_confirmation')"
+                @input="clearFieldError('password_confirmation')" />
+              <button type="button" class="eye-btn" @click="showConfirmPassword = !showConfirmPassword" tabindex="-1">
+                <svg v-if="!showConfirmPassword" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <path d="M1 8s2.5-5 7-5 7 5 7 5-2.5 5-7 5-7-5-7-5z" stroke="currentColor" stroke-width="1.3"/>
+                  <circle cx="8" cy="8" r="2" stroke="currentColor" stroke-width="1.3"/>
+                </svg>
+                <svg v-else width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <path d="M2 2l12 12M6.5 6.6A2 2 0 0010 10M4 4.3C2.4 5.4 1 8 1 8s2.5 5 7 5a7 7 0 003.7-1.1M7 3.1A7 7 0 0115 8s-.8 1.7-2 3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+                </svg>
+              </button>
+            </div>
+            <span v-if="errors.password_confirmation" class="field-error">{{ errors.password_confirmation }}</span>
+          </div>
+
+          <button type="button" class="submit-btn" @click="nextStep" :disabled="!isStepValid">
+            Continue
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </button>
+
+          <div class="login-hint">
+            Already have an account?
+            <router-link to="/login" class="login-link">Sign in here</router-link>
+          </div>
+
+        </div>
+
+        <!-- ── STEP 2: Organization Details ── -->
+        <div v-show="currentStep === 2" class="step-fields">
+
+          <div class="field-group">
+            <label for="org_name">Organization Name</label>
+            <div class="input-wrap" :class="{ 'has-error': errors.org_name, 'is-focused': focusedField === 'org_name' }">
+              <svg class="input-icon" width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <rect x="1" y="4" width="14" height="10" rx="1.5" stroke="currentColor" stroke-width="1.3"/>
+                <path d="M5 4V3a2 2 0 014 0v1" stroke="currentColor" stroke-width="1.3"/>
+                <path d="M5 9h2m2 0h2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+              </svg>
+              <input id="org_name" v-model="form.org_name" type="text"
+                placeholder="Enter your organization name" :disabled="isLoading"
+                @focus="focusedField = 'org_name'" @blur="focusedField = null; validateField('org_name')"
+                @input="handleOrgNameInput" />
+              <div v-if="checkingOrgName" class="input-status-icon spin-icon">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                  <circle cx="7" cy="7" r="5.5" stroke="#9ca3af" stroke-width="1.5" stroke-dasharray="8 8"/>
+                </svg>
+              </div>
+              <div v-else-if="form.org_name && !errors.org_name" class="input-status-icon ok-icon">
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                  <circle cx="7" cy="7" r="6" fill="#10b981" fill-opacity="0.15"/>
+                  <path d="M4 7l2 2 4-4" stroke="#10b981" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+            </div>
+            <span v-if="errors.org_name" class="field-error">{{ errors.org_name }}</span>
+            <span v-else-if="checkingOrgName" class="field-hint">Checking availability...</span>
+          </div>
+
+          <div class="field-group">
+            <label>Business Type</label>
+            <div class="biz-type-grid">
+              <div v-for="bt in businessTypes" :key="bt.value"
+                class="biz-type-card"
+                :class="{ selected: form.business_type === bt.value }"
+                @click="form.business_type = bt.value">
+                <div class="biz-type-icon">{{ bt.icon }}</div>
+                <div class="biz-type-name">{{ bt.label }}</div>
+                <div class="biz-type-desc">{{ bt.desc }}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="checkbox-label">
+              <input v-model="form.terms" type="checkbox" :disabled="isLoading" />
+              <span class="checkbox-custom"></span>
+              I agree to the
+              <a href="#" class="inline-link">Terms of Service</a>
+              and
+              <a href="#" class="inline-link">Privacy Policy</a>
+            </label>
+            <span v-if="errors.terms" class="field-error">{{ errors.terms }}</span>
+          </div>
+
+          <div class="nav-row">
+            <button type="button" class="back-btn" @click="previousStep" :disabled="isLoading">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M13 8H3M7 4L3 8l4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              Back
+            </button>
+            <button type="button" class="submit-btn flex-1" @click="goToPlanSelection" :disabled="!isFormValid || isLoading">
+              Choose Plan
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </button>
+          </div>
+
+        </div>
+
+        <!-- ── STEP 3: Plan Selection ── -->
+        <div v-show="currentStep === 3" class="step-fields plan-step-fields">
+
+          <!-- Plan Cards (before confirming) -->
+          <div v-if="!selectedPlanDetails" class="plans-layout">
+
+            <!-- Trial Card -->
+            <div class="trial-card" :class="{ selected: form.selected_plan === 'trial' }" @click="selectPlan('trial')">
+              <div class="trial-card-inner">
+                <div class="trial-left">
+                  <div class="trial-icon">🚀</div>
+                  <div>
+                    <div class="trial-name">Start Free for 14 Days</div>
+                    <div class="trial-sub">Full Growth features — no credit card required</div>
+                    <div class="trial-perks">
+                      <span>✓ Up to 5 Users</span>
+                      <span>✓ Unlimited Invoices</span>
+                      <span>✓ Advanced Reports</span>
+                      <span>✓ All Features</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="trial-right">
+                  <div class="trial-price">FREE</div>
+                  <div class="trial-dur">14 days</div>
+                  <button type="button" class="trial-btn" :class="{ active: form.selected_plan === 'trial' }">
+                    {{ form.selected_plan === 'trial' ? '✓ Selected' : 'Start Trial' }}
+                  </button>
+                </div>
               </div>
             </div>
 
-            <!-- Email -->
-            <div class="field">
-              <label for="email">Email Address</label>
-              <input
-                id="email"
-                v-model="form.email"
-                type="email"
-                placeholder="Enter your email address"
-                autocomplete="email"
-                :disabled="isLoading"
-                @blur="validateField('email')"
-                @input="clearFieldError('email')"
-              />
-              <div v-if="errors.email" class="error-message">
-                {{ errors.email }}
-              </div>
-            </div>
+            <div class="plans-divider"><span>or choose a paid plan</span></div>
 
-            <!-- Password -->
-            <div class="field">
-              <label for="password">Password</label>
-              <div class="password-wrapper">
-                <input
-                  id="password"
-                  v-model="form.password"
-                  :type="showPassword ? 'text' : 'password'"
-                  placeholder="Create a secure password"
-                  autocomplete="new-password"
-                  :disabled="isLoading"
-                  @blur="validateField('password')"
-                  @input="clearFieldError('password'); if (form.password_confirmation) validateField('password_confirmation')"
-                />
-                <button type="button" class="password-eye" @click="showPassword = !showPassword" tabindex="-1">
-                  <i class="bi" :class="showPassword ? 'bi-eye-slash' : 'bi-eye'"></i>
+            <!-- Paid Plans -->
+            <div class="paid-plans-grid">
+              <div v-for="plan in paidPlans" :key="plan.slug"
+                class="plan-card" :class="{ selected: form.selected_plan === plan.slug, recommended: plan.recommended }"
+                @click="selectPlan(plan.slug)">
+                <div v-if="plan.recommended" class="plan-badge">BEST VALUE</div>
+                <div class="plan-icon">{{ plan.icon }}</div>
+                <div class="plan-name">{{ plan.name }}</div>
+                <div class="plan-price">
+                  <span class="plan-currency">₱</span>
+                  <span class="plan-amount">{{ plan.price.toLocaleString() }}</span>
+                  <span class="plan-period">/mo</span>
+                </div>
+                <div class="plan-tagline">{{ plan.tagline }}</div>
+                <ul class="plan-features">
+                  <li v-for="f in plan.features" :key="f">
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <path d="M2.5 7l3 3 6-6" stroke="#10b981" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    {{ f }}
+                  </li>
+                </ul>
+                <button type="button" class="plan-select-btn" :class="{ active: form.selected_plan === plan.slug }">
+                  {{ form.selected_plan === plan.slug ? '✓ Selected' : `Select ${plan.name}` }}
                 </button>
               </div>
-              <div v-if="errors.password" class="error-message">
-                {{ errors.password }}
-              </div>
-              <!-- Password Strength Indicator -->
-              <div v-if="form.password" :class="['password-strength', passwordStrengthClass]">
-                Password strength: {{ passwordStrengthText }}
-              </div>
             </div>
 
-            <!-- Confirm Password -->
-            <div class="field">
-              <label for="password_confirmation">Confirm Password</label>
-              <div class="password-wrapper">
-                <input
-                  id="password_confirmation"
-                  v-model="form.password_confirmation"
-                  :type="showConfirmPassword ? 'text' : 'password'"
-                  placeholder="Confirm your password"
-                  autocomplete="new-password"
-                  :disabled="isLoading"
-                  @blur="validateField('password_confirmation')"
-                  @input="clearFieldError('password_confirmation')"
-                />
-                <button type="button" class="password-eye" @click="showConfirmPassword = !showConfirmPassword" tabindex="-1">
-                  <i class="bi" :class="showConfirmPassword ? 'bi-eye-slash' : 'bi-eye'"></i>
+          </div>
+
+          <!-- Confirmation View -->
+          <div v-else class="confirm-layout">
+            <div class="confirm-card" :class="{ 'trial-confirm': form.selected_plan === 'trial' }">
+
+              <div class="confirm-header">
+                <div class="confirm-icon">{{ selectedPlanDetails.icon }}</div>
+                <h3>{{ form.selected_plan === 'trial' ? '14-Day Free Trial' : selectedPlanDetails.name + ' Plan' }}</h3>
+                <div class="confirm-price" v-if="form.selected_plan === 'trial'">
+                  <span class="confirm-free">FREE</span>
+                  <span class="confirm-period">for 14 days</span>
+                </div>
+                <div class="confirm-price" v-else>
+                  <span class="confirm-currency">₱</span>
+                  <span class="confirm-amount">{{ selectedPlanDetails.price.toLocaleString() }}</span>
+                  <span class="confirm-period">/month</span>
+                </div>
+              </div>
+
+              <div class="confirm-features">
+                <div class="confirm-features-title">
+                  {{ form.selected_plan === 'trial' ? 'Full Growth access includes:' : "What's included:" }}
+                </div>
+                <div class="confirm-features-grid">
+                  <div v-for="f in selectedPlanDetails.features" :key="f" class="confirm-feature">
+                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <path d="M2.5 7l3 3 6-6" stroke="#10b981" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    {{ f }}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Trial info -->
+              <div v-if="form.selected_plan === 'trial'" class="trial-info">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <circle cx="8" cy="8" r="7" stroke="#10b981" stroke-width="1.3"/>
+                  <path d="M8 7v4M8 5.5h.01" stroke="#10b981" stroke-width="1.3" stroke-linecap="round"/>
+                </svg>
+                <div>
+                  <strong>No credit card required.</strong>
+                  After 14 days, choose Basic (₱2,499/mo) or Growth (₱3,999/mo) to continue.
+                </div>
+              </div>
+
+              <!-- Payment summary -->
+              <div v-else class="payment-summary">
+                <div class="payment-row">
+                  <span>{{ selectedPlanDetails.name }} Plan</span>
+                  <span class="payment-amount">₱{{ selectedPlanDetails.price.toLocaleString() }}/mo</span>
+                </div>
+                <div class="payment-row muted">
+                  <span>Billed monthly</span>
+                  <span>Cancel anytime</span>
+                </div>
+                <div class="payment-note">
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                    <rect x="1" y="3" width="12" height="9" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
+                    <path d="M1 6h12" stroke="currentColor" stroke-width="1.2"/>
+                  </svg>
+                  You'll be redirected to our secure Xendit payment page
+                </div>
+              </div>
+
+              <div class="confirm-actions">
+                <button type="button" class="back-btn" @click="selectedPlanDetails = null">
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                    <path d="M13 8H3M7 4L3 8l4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  Change Plan
+                </button>
+                <button type="button" class="submit-btn flex-1"
+                  :class="{ 'green-btn': form.selected_plan === 'trial' }"
+                  @click="confirmPlanAndRegister" :disabled="isLoading">
+                  <span v-if="isLoading" class="btn-spinner"></span>
+                  <template v-if="!isLoading">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                      <path v-if="form.selected_plan === 'trial'" d="M8 2l1.5 3 3.5.5-2.5 2.5.5 3.5L8 10l-3 1.5.5-3.5L3 5.5l3.5-.5L8 2z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
+                      <rect v-else x="3" y="7" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.3"/>
+                      <path v-if="form.selected_plan !== 'trial'" d="M5 7V5a3 3 0 016 0v2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+                    </svg>
+                    {{ form.selected_plan === 'trial' ? 'Start Free Trial' : 'Create Account & Pay' }}
+                  </template>
+                  <template v-else>Creating account...</template>
                 </button>
               </div>
-              <div v-if="errors.password_confirmation" class="error-message">
-                {{ errors.password_confirmation }}
-              </div>
+
             </div>
           </div>
 
-          <!-- Step 2: Organization Information -->
-          <div v-show="currentStep === 2" class="step-content">
-            <h3 style="color: var(--ink); margin-bottom: var(--space); font-size: 18px; font-weight: 600;">
-              <i class="bi bi-building me-2"></i>Organization Information
-            </h3>
-                  
-            <!-- Organization Name -->
-            <div class="field">
-              <label for="org_name">Organization Name</label>
-              <div class="input-with-status">
-                <input
-                  id="org_name"
-                  v-model="form.org_name"
-                  type="text"
-                  placeholder="Enter your organization name"
-                  :disabled="isLoading"
-                  @blur="validateField('org_name')"
-                  @input="handleOrgNameInput"
-                />
-                <div v-if="checkingOrgName" class="input-status">
-                  <i class="bi bi-arrow-clockwise spin"></i>
-                </div>
-                <div v-else-if="form.org_name && !errors.org_name" class="input-status success">
-                  <i class="bi bi-check-circle-fill"></i>
-                </div>
-              </div>
-              <div v-if="errors.org_name" class="error-message">
-                {{ errors.org_name }}
-              </div>
-              <div v-else-if="checkingOrgName" class="checking-message">
-                Checking availability...
-              </div>
-            </div>
-
-            <!-- Business Type -->
-            <div class="field">
-              <label>Business Type</label>
-              <div class="business-type-grid">
-                <div 
-                  class="business-type-option"
-                  :class="{ selected: form.business_type === 'service' }"
-                  @click="form.business_type = 'service'"
-                >
-                  <i class="bi bi-tools" style="font-size: 1.5rem; margin-bottom: 8px;"></i>
-                  <div>Service</div>
-                </div>
-                <div 
-                  class="business-type-option"
-                  :class="{ selected: form.business_type === 'product' }"
-                  @click="form.business_type = 'product'"
-                >
-                  <i class="bi bi-box-seam" style="font-size: 1.5rem; margin-bottom: 8px;"></i>
-                  <div>Product</div>
-                </div>
-                <div 
-                  class="business-type-option"
-                  :class="{ selected: form.business_type === 'mixed' }"
-                  @click="form.business_type = 'mixed'"
-                >
-                  <i class="bi bi-grid" style="font-size: 1.5rem; margin-bottom: 8px;"></i>
-                  <div>Mixed</div>
-                </div>
-              </div>
-              <small style="color: var(--muted); font-size: 14px;">Choose the type that best describes your business</small>
-            </div>
-
-            <!-- Terms and Conditions -->
-            <div class="field">
-              <label class="checkbox">
-                <input
-                  id="terms"
-                  v-model="form.terms"
-                  type="checkbox"
-                  :disabled="isLoading"
-                />
-                I agree to the 
-                <a href="#" class="link">Terms of Service</a> 
-                and 
-                <a href="#" class="link">Privacy Policy</a>
-              </label>
-              <div v-if="errors.terms" class="error-message">
-                {{ errors.terms }}
-              </div>
-            </div>
-          </div>
-
-          <!-- Step 3: Plan Selection -->
-          <div v-show="currentStep === 3" class="step-content plan-selection-step">
-            <!-- Plan Selection View -->
-            <div v-if="!selectedPlanDetails" class="plan-selection-layout">
-              
-              <!-- Trial Hero Card -->
-              <div 
-                class="trial-hero-card"
-                :class="{ 'selected': form.selected_plan === 'trial' }"
-                @click="selectPlan('trial')"
-              >
-                <div class="trial-content">
-                  <div class="trial-left">
-                    <div class="trial-icon-wrap">
-                      <i class="bi bi-rocket-takeoff-fill"></i>
-                    </div>
-                    <div>
-                      <h3 class="trial-title">Start Free for 14 Days</h3>
-                      <p class="trial-subtitle">Full access to all Growth features — no credit card required</p>
-                    </div>
-                  </div>
-                  <div class="trial-right">
-                    <div class="trial-price-tag">
-                      <span class="trial-free">FREE</span>
-                      <span class="trial-duration">for 14 days</span>
-                    </div>
-                    <button type="button" class="btn trial-select-btn" :class="{ 'active': form.selected_plan === 'trial' }">
-                      <i class="bi" :class="form.selected_plan === 'trial' ? 'bi-check-circle-fill' : 'bi-arrow-right-circle'"></i>
-                      {{ form.selected_plan === 'trial' ? 'Selected' : 'Start Free Trial' }}
-                    </button>
-                  </div>
-                </div>
-                <div class="trial-perks">
-                  <span><i class="bi bi-check2"></i> Up to 5 Users</span>
-                  <span><i class="bi bi-check2"></i> Unlimited Invoices</span>
-                  <span><i class="bi bi-check2"></i> Advanced Reports</span>
-                  <span><i class="bi bi-check2"></i> All Growth Features</span>
-                </div>
-              </div>
-
-              <!-- Divider -->
-              <div class="plans-divider">
-                <span>or choose a paid plan</span>
-              </div>
-
-              <!-- Paid Plans Grid -->
-              <div class="plans-grid">
-                <!-- Basic Plan -->
-                <div 
-                  class="plan-card"
-                  :class="{ 'selected': form.selected_plan === 'basic' }"
-                  @click="selectPlan('basic')"
-                >
-                  <div class="plan-header">
-                    <div class="plan-icon">🚀</div>
-                    <h3 class="plan-name">Basic</h3>
-                    <div class="plan-price">
-                      <span class="currency">₱</span>
-                      <span class="amount">2,499</span>
-                      <span class="period">/month</span>
-                    </div>
-                    <p class="plan-tagline">Perfect for solo operators</p>
-                  </div>
-                  <ul class="plan-features">
-                    <li><i class="bi bi-check-circle-fill"></i> 1 User Account</li>
-                    <li><i class="bi bi-check-circle-fill"></i> Single Location</li>
-                    <li><i class="bi bi-check-circle-fill"></i> Inventory Management</li>
-                    <li><i class="bi bi-check-circle-fill"></i> Client Management</li>
-                    <li><i class="bi bi-check-circle-fill"></i> Up to 50 Invoices/mo</li>
-                    <li><i class="bi bi-check-circle-fill"></i> Standard Reports</li>
-                    <li><i class="bi bi-check-circle-fill"></i> Email Support</li>
-                  </ul>
-                  <button type="button" class="btn plan-select-btn" :class="{ 'primary': form.selected_plan === 'basic' }">
-                    {{ form.selected_plan === 'basic' ? '✓ Selected' : 'Select Basic' }}
-                  </button>
-                </div>
-
-                <!-- Growth Plan -->
-                <div 
-                  class="plan-card recommended"
-                  :class="{ 'selected': form.selected_plan === 'growth' }"
-                  @click="selectPlan('growth')"
-                >
-                  <div class="recommended-badge">BEST VALUE</div>
-                  <div class="plan-header">
-                    <div class="plan-icon">⚡</div>
-                    <h3 class="plan-name">Growth</h3>
-                    <div class="plan-price">
-                      <span class="currency">₱</span>
-                      <span class="amount">3,999</span>
-                      <span class="period">/month</span>
-                    </div>
-                    <p class="plan-tagline">For growing teams</p>
-                  </div>
-                  <ul class="plan-features">
-                    <li><i class="bi bi-check-circle-fill"></i> Up to 5 Users</li>
-                    <li><i class="bi bi-check-circle-fill"></i> Multiple Locations</li>
-                    <li><i class="bi bi-check-circle-fill"></i> Everything in Basic</li>
-                    <li><i class="bi bi-check-circle-fill"></i> Unlimited Invoices</li>
-                    <li><i class="bi bi-check-circle-fill"></i> Template Editor &amp; Discounts</li>
-                    <li><i class="bi bi-check-circle-fill"></i> Bulk CSV Import</li>
-                    <li><i class="bi bi-check-circle-fill"></i> Enhanced Reports &amp; Export</li>
-                    <li><i class="bi bi-check-circle-fill"></i> Priority Support</li>
-                  </ul>
-                  <button type="button" class="btn plan-select-btn" :class="{ 'primary': form.selected_plan === 'growth' }">
-                    {{ form.selected_plan === 'growth' ? '✓ Selected' : 'Select Growth' }}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Plan Confirmation View -->
-            <div v-else class="plan-confirmation">
-              <div class="confirmation-card" :class="{ 'trial-confirmation': form.selected_plan === 'trial' }">
-                <div class="confirmation-header" :class="{ 'trial-header': form.selected_plan === 'trial' }">
-                  <div class="plan-icon-lg">{{ selectedPlanDetails.icon }}</div>
-                  <h3>{{ form.selected_plan === 'trial' ? '14-Day Free Trial' : selectedPlanDetails.name + ' Plan' }}</h3>
-                  <p class="plan-price-lg" v-if="form.selected_plan === 'trial'">
-                    <span class="trial-free-lg">FREE</span>
-                    <span class="period">for 14 days</span>
-                  </p>
-                  <p class="plan-price-lg" v-else>
-                    <span class="currency">₱</span>{{ selectedPlanDetails.price.toLocaleString() }}<span class="period">/month</span>
-                  </p>
-                </div>
-
-                <div class="confirmation-features">
-                  <h4>{{ form.selected_plan === 'trial' ? 'Full Growth access includes:' : 'What\'s included:' }}</h4>
-                  <ul>
-                    <li v-for="feature in selectedPlanDetails.features" :key="feature">
-                      <i class="bi bi-check-circle-fill"></i> {{ feature }}
-                    </li>
-                  </ul>
-                </div>
-
-                <!-- Trial Info -->
-                <div v-if="form.selected_plan === 'trial'" class="trial-info-section">
-                  <div class="trial-info-box">
-                    <i class="bi bi-info-circle-fill"></i>
-                    <div>
-                      <strong>No credit card required</strong>
-                      <p>Your free trial starts immediately. After 14 days, choose Basic (₱2,499/mo) or Growth (₱3,999/mo) to continue.</p>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Payment required for paid plans -->
-                <div v-else class="billing-section">
-                  <h4>Payment</h4>
-                  <div class="payment-info-box">
-                    <div class="payment-info-row">
-                      <i class="bi bi-credit-card-fill"></i>
-                      <div>
-                        <strong>Card details required</strong>
-                        <p>You'll be redirected to our secure payment page after creating your account.</p>
-                      </div>
-                    </div>
-                    <div class="payment-summary">
-                      <div class="payment-summary-row">
-                        <span>{{ selectedPlanDetails.name }} Plan</span>
-                        <span class="payment-amount">₱{{ selectedPlanDetails.price.toLocaleString() }}/mo</span>
-                      </div>
-                      <div class="payment-summary-row muted">
-                        <span>Billed monthly</span>
-                        <span>Cancel anytime</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="confirmation-actions">
-                  <button type="button" class="btn outline" @click="selectedPlanDetails = null">
-                    <i class="bi bi-arrow-left"></i> Change Plan
-                  </button>
-                  <button 
-                    type="button" 
-                    class="btn" 
-                    :class="form.selected_plan === 'trial' ? 'trial-cta' : 'primary'"
-                    @click="confirmPlanAndRegister" 
-                    :disabled="isLoading"
-                  >
-                    <span v-if="isLoading" class="spinner"></span>
-                    <template v-if="isLoading">{{ form.selected_plan === 'trial' ? 'Creating Account...' : 'Creating Account...' }}</template>
-                    <template v-else-if="form.selected_plan === 'trial'">
-                      <i class="bi bi-rocket-takeoff"></i> Start Free Trial
-                    </template>
-                    <template v-else>
-                      <i class="bi bi-lock-fill"></i> Create Account &amp; Pay
-                    </template>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Navigation Buttons -->
-          <div class="step-navigation" v-show="currentStep < 3 || !selectedPlanDetails">
-            <!-- Back Button -->
-            <button
-              v-if="currentStep > 1"
-              type="button"
-              class="btn outline"
-              @click="previousStep"
-              :disabled="isLoading"
-            >
-              <i class="bi bi-arrow-left"></i>Back
-            </button>
-            <div v-else></div>
-
-            <!-- Next Button for Steps 1 and 2 -->
-            <button
-              v-if="currentStep === 1"
-              type="button"
-              class="btn primary"
-              @click="nextStep"
-              :disabled="!isStepValid"
-            >
-              Next<i class="bi bi-arrow-right"></i>
-            </button>
-            <button
-              v-else-if="currentStep === 2"
-              type="button"
-              class="btn primary"
-              @click="goToPlanSelection"
-              :disabled="!isFormValid"
-            >
-              Choose Plan<i class="bi bi-arrow-right"></i>
+          <!-- Back button when on plan selection (not confirmation) -->
+          <div v-if="!selectedPlanDetails" class="plan-back-row">
+            <button type="button" class="back-btn" @click="previousStep">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                <path d="M13 8H3M7 4L3 8l4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              Back to Organization Details
             </button>
           </div>
 
-          <!-- Login Link -->
-          <div class="hint" v-show="currentStep < 3">
-            Already have an account? 
-            <router-link to="/login" class="link">
-              Sign in here
-            </router-link>
-          </div>
-        </form>
+        </div>
+
       </div>
     </div>
+
   </div>
 </template>
 
 <script>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
 import { useOrganizationStore } from '../stores/organization.js'
-import AlertMessage from '../components/common/AlertMessage.vue'
 import { registerSchema } from '../utils/validators.js'
 import ApiService from '../services/api.js'
 
 export default {
   name: 'Register',
-  components: {
-    AlertMessage
-  },
   setup() {
     const router = useRouter()
     const authStore = useAuthStore()
     const orgStore = useOrganizationStore()
-    
-    // Form state
+
     const currentStep = ref(1)
+    const focusedField = ref(null)
     const form = ref({
-      name: '',
-      email: '',
-      password: '',
-      password_confirmation: '',
-      org_name: '',
-      business_type: 'mixed',
-      terms: false,
-      selected_plan: 'trial' // Default to free trial
+      name: '', email: '', password: '', password_confirmation: '',
+      org_name: '', business_type: 'mixed', terms: false, selected_plan: 'trial'
     })
-    
     const errors = ref({})
     const error = ref('')
     const success = ref('')
@@ -527,1203 +497,680 @@ export default {
     const showConfirmPassword = ref(false)
     const checkingOrgName = ref(false)
     const selectedPlanDetails = ref(null)
-    
-    // Plan definitions
+
+    const businessTypes = [
+      { value: 'service', label: 'Service', icon: '🔧', desc: 'Consulting, repairs, freelance' },
+      { value: 'product', label: 'Product', icon: '📦', desc: 'Retail, wholesale, manufacturing' },
+      { value: 'mixed', label: 'Mixed', icon: '⚡', desc: 'Both products & services' },
+    ]
+
     const plans = {
       trial: {
-        name: 'Free Trial',
-        icon: '🎉',
-        price: 0,
-        features: [
-          'Up to 5 User Accounts',
-          'Multiple Locations',
-          'Inventory Management',
-          'Client Management',
-          'Unlimited Invoices',
-          'Template Editor & Discounts',
-          'Bulk CSV Import',
-          'Enhanced Reports & Export',
-          'Priority Support',
-        ]
+        name: 'Free Trial', icon: '🎉', price: 0,
+        features: ['Up to 5 User Accounts','Multiple Locations','Inventory Management',
+          'Client Management','Unlimited Invoices','Template Editor & Discounts',
+          'Bulk CSV Import','Enhanced Reports & Export','Priority Support']
       },
       basic: {
-        name: 'Basic',
-        icon: '🚀',
-        price: 2499,
-        features: [
-          '1 User Account',
-          'Single Location',
-          'Inventory Management',
-          'Client Management',
-          'Up to 50 Invoices/month',
-          'Standard Reports',
-          'Email Support'
-        ]
+        name: 'Basic', icon: '🚀', price: 2499,
+        features: ['1 User Account','Single Location','Inventory Management',
+          'Client Management','Up to 50 Invoices/month','Standard Reports','Email Support']
       },
       growth: {
-        name: 'Growth',
-        icon: '⚡',
-        price: 3999,
-        features: [
-          'Up to 5 User Accounts',
-          'Multiple Locations',
-          'Everything in Basic',
-          'Unlimited Invoices',
-          'Template Editor & Discounts',
-          'Bulk CSV Import',
-          'Enhanced Reports & Export',
-          'Priority Support'
-        ]
+        name: 'Growth', icon: '⚡', price: 3999,
+        features: ['Up to 5 User Accounts','Multiple Locations','Everything in Basic',
+          'Unlimited Invoices','Template Editor & Discounts','Bulk CSV Import',
+          'Enhanced Reports & Export','Priority Support']
       }
     }
-    
-    // Computed
-    const currentYear = computed(() => new Date().getFullYear())
-    
+
+    const paidPlans = [
+      { slug: 'basic', name: 'Basic', icon: '🚀', price: 2499, tagline: 'Perfect for solo operators', recommended: false,
+        features: ['1 User Account','Single Location','Inventory Management','Client Management','Up to 50 Invoices/mo','Standard Reports','Email Support'] },
+      { slug: 'growth', name: 'Growth', icon: '⚡', price: 3999, tagline: 'For growing teams', recommended: true,
+        features: ['Up to 5 Users','Multiple Locations','Everything in Basic','Unlimited Invoices','Template Editor','Bulk CSV Import','Enhanced Reports','Priority Support'] },
+    ]
+
     const progressWidth = computed(() => `${(currentStep.value / 3) * 100}%`)
-    
-    const stepTitle = computed(() => {
-      if (currentStep.value === 1) return 'Personal Information'
-      if (currentStep.value === 2) return 'Organization Details'
-      return 'Choose Your Plan'
+
+    const stepHeading = computed(() => {
+      if (currentStep.value === 1) return 'Create your account'
+      if (currentStep.value === 2) return 'Tell us about your business'
+      return 'Choose your plan'
     })
-    
+
+    const stepSubheading = computed(() => {
+      if (currentStep.value === 1) return 'Start your 14-day free trial — no credit card required'
+      if (currentStep.value === 2) return 'Help us personalize your GoSevia experience'
+      return 'Start free or choose a plan that fits your business'
+    })
+
     const passwordStrength = computed(() => {
-      const password = form.value.password
-      let score = 0
-      
-      if (password.length >= 8) score++
-      if (/[a-z]/.test(password)) score++
-      if (/[A-Z]/.test(password)) score++
-      if (/\d/.test(password)) score++
-      if (/[@$!%*?&]/.test(password)) score++
-      
-      return score
+      const p = form.value.password
+      let s = 0
+      if (p.length >= 8) s++
+      if (/[a-z]/.test(p)) s++
+      if (/[A-Z]/.test(p)) s++
+      if (/\d/.test(p)) s++
+      if (/[@$!%*?&]/.test(p)) s++
+      return s
     })
-    
+
     const passwordStrengthText = computed(() => {
-      const strength = passwordStrength.value
-      if (strength === 0) return 'Very Weak'
-      if (strength === 1) return 'Weak'
-      if (strength === 2) return 'Fair'
-      if (strength === 3) return 'Good'
-      if (strength === 4) return 'Strong'
-      return 'Very Strong'
+      const t = ['', 'Weak', 'Fair', 'Good', 'Strong', 'Very Strong']
+      return t[passwordStrength.value] || 'Very Weak'
     })
-    
-    const passwordStrengthClass = computed(() => {
-      const strength = passwordStrength.value
-      if (strength <= 1) return 'text-danger'
-      if (strength <= 2) return 'text-warning'
-      if (strength <= 3) return 'text-info'
-      return 'text-success'
-    })
-    
+
     const isStepValid = computed(() => {
       if (currentStep.value === 1) {
-        return form.value.name && 
-               form.value.email && 
-               form.value.password && 
-               form.value.password_confirmation &&
-               !errors.value.name &&
-               !errors.value.email &&
-               !errors.value.password &&
-               !errors.value.password_confirmation
+        return form.value.name && form.value.email && form.value.password &&
+          form.value.password_confirmation && !errors.value.name && !errors.value.email &&
+          !errors.value.password && !errors.value.password_confirmation
       }
       return true
     })
-    
-    const isFormValid = computed(() => {
-      return form.value.org_name && 
-             form.value.terms && 
-             isStepValid.value &&
-             Object.keys(errors.value).length === 0
-    })
-    
-    // Methods
+
+    const isFormValid = computed(() =>
+      form.value.org_name && form.value.terms && isStepValid.value &&
+      Object.keys(errors.value).length === 0
+    )
+
     async function validateField(field) {
-      // Special handling for organization name with availability check
-      if (field === 'org_name') {
-        await validateOrgName()
-        return
-      }
-      
+      if (field === 'org_name') { await validateOrgName(); return }
       try {
-        // For password confirmation, we need the whole form for comparison
-        if (field === 'password_confirmation') {
-          registerSchema.validateSyncAt(field, form.value)
-        } else {
-          registerSchema.validateSyncAt(field, { [field]: form.value[field] })
-        }
-        // If validation passes, remove any existing error
+        if (field === 'password_confirmation') registerSchema.validateSyncAt(field, form.value)
+        else registerSchema.validateSyncAt(field, { [field]: form.value[field] })
         delete errors.value[field]
-      } catch (error) {
-        errors.value[field] = error.message
-      }
+      } catch (e) { errors.value[field] = e.message }
     }
 
     async function validateOrgName() {
-      const orgName = form.value.org_name
-      
-      // First do basic validation
-      if (!orgName) {
-        errors.value.org_name = 'Organization name is required'
-        return
-      }
-      
-      if (orgName.length < 2) {
-        errors.value.org_name = 'Organization name must be at least 2 characters'
-        return
-      }
-      
-      if (orgName.length > 255) {
-        errors.value.org_name = 'Organization name must be less than 255 characters'
-        return
-      }
-      
-      // Check availability with backend
+      const name = form.value.org_name
+      if (!name) { errors.value.org_name = 'Organization name is required'; return }
+      if (name.length < 2) { errors.value.org_name = 'Must be at least 2 characters'; return }
       checkingOrgName.value = true
       try {
-        const result = await ApiService.checkOrgName(orgName)
-        if (!result.available) {
-          errors.value.org_name = 'This organization name is already taken'
-        } else {
-          delete errors.value.org_name
-        }
-      } catch (err) {
-        console.error('Error checking org name:', err)
-        errors.value.org_name = 'Unable to verify organization name availability'
-      } finally {
-        checkingOrgName.value = false
-      }
+        const result = await ApiService.checkOrgName(name)
+        if (!result.available) errors.value.org_name = 'This organization name is already taken'
+        else delete errors.value.org_name
+      } catch { errors.value.org_name = 'Unable to verify availability' }
+      finally { checkingOrgName.value = false }
     }
-    
-    function clearFieldError(field) {
-      if (errors.value[field]) {
-        delete errors.value[field]
-      }
-    }
-    
-    function clearError() {
-      error.value = ''
-      authStore.clearError()
-    }
-    
+
+    function clearFieldError(field) { if (errors.value[field]) delete errors.value[field] }
+
     function nextStep() {
-      // Validate current step
-      const step1Fields = ['name', 'email', 'password', 'password_confirmation']
+      const fields = ['name', 'email', 'password', 'password_confirmation']
       let hasErrors = false
-      
-      step1Fields.forEach(field => {
-        validateField(field)
-        if (errors.value[field]) hasErrors = true
-      })
-      
-      if (!hasErrors) {
-        currentStep.value++
-      }
+      fields.forEach(f => { validateField(f); if (errors.value[f]) hasErrors = true })
+      if (!hasErrors) currentStep.value++
     }
-    
+
     function previousStep() {
       if (currentStep.value > 1) {
-        // Reset plan selection details when going back from step 3
-        if (currentStep.value === 3) {
-          selectedPlanDetails.value = null
-        }
+        if (currentStep.value === 3) selectedPlanDetails.value = null
         currentStep.value--
       }
     }
-    
-    // Go to plan selection (step 3)
+
     async function goToPlanSelection() {
-      // Validate terms
-      if (!form.value.terms) {
-        errors.value.terms = 'You must agree to the terms and conditions'
-        return
-      }
-      
-      // Validate entire form before proceeding
+      if (!form.value.terms) { errors.value.terms = 'You must agree to the terms and conditions'; return }
       try {
         await registerSchema.validate(form.value, { abortEarly: false })
-      } catch (validationError) {
-        validationError.inner.forEach(err => {
-          errors.value[err.path] = err.message
-        })
-        if (errors.value.name || errors.value.email || errors.value.password || errors.value.password_confirmation) {
-          currentStep.value = 1
-        }
+      } catch (ve) {
+        ve.inner.forEach(e => { errors.value[e.path] = e.message })
+        if (errors.value.name || errors.value.email || errors.value.password) currentStep.value = 1
         return
       }
-      
       currentStep.value = 3
     }
-    
-    // Select a plan
-    function selectPlan(planSlug) {
-      form.value.selected_plan = planSlug
-      selectedPlanDetails.value = plans[planSlug]
-    }
-    
-    // Confirm plan and complete registration
-    async function confirmPlanAndRegister() {
-      clearError()
-      errors.value = {}
-      success.value = ''
-      
-      isLoading.value = true
-      
-      try {
-        // For trial, send plan as 'trial' — backend maps to growth features
-        const planToSend = form.value.selected_plan
-        
-        const result = await authStore.register({
-          name: form.value.name,
-          email: form.value.email,
-          password: form.value.password,
-          password_confirmation: form.value.password_confirmation,
-          org_name: form.value.org_name,
-          business_type: form.value.business_type,
-          plan: planToSend
-        })
-        
-        if (result.success) {
-          // Load organization data including subscription status
-          await orgStore.initializeOrganization()
-          
-          // Paid plan: redirect to payment checkout
-          if (planToSend !== 'trial') {
-            success.value = 'Account created! Redirecting to payment...'
-            try {
-              const checkoutResponse = await ApiService.checkoutSubscription(planToSend)
-              if (checkoutResponse.data?.checkout_url) {
-                // Store invoice ID for verification after Xendit redirect
-                if (checkoutResponse.data?.invoice_id) {
-                  localStorage.setItem('gosevia_pending_invoice', checkoutResponse.data.invoice_id)
-                }
-                setTimeout(() => {
-                  window.location.href = checkoutResponse.data.checkout_url
-                }, 1000)
-                return
-              }
-            } catch (checkoutErr) {
-              console.error('Checkout redirect failed:', checkoutErr)
-              // Fall through to dashboard — they can pay from settings
-            }
-          }
-          
-          // Trial or checkout fallback: go to dashboard
-          success.value = 'Account created successfully! Redirecting to dashboard...'
-          setTimeout(() => {
-            router.push('/')
-          }, 1500)
-        } else {
-          error.value = result.error
-        }
-      } catch (err) {
-        error.value = 'An unexpected error occurred. Please try again.'
-        console.error('Registration error:', err)
-      } finally {
-        isLoading.value = false
-      }
-    }
-    
-    async function handleRegister() {
-      // This is now only called if form is submitted directly (shouldn't happen with new flow)
-      await goToPlanSelection()
+
+    function selectPlan(slug) {
+      form.value.selected_plan = slug
+      selectedPlanDetails.value = plans[slug]
     }
 
-    // Debounced organization name validation
+    async function confirmPlanAndRegister() {
+      error.value = ''; errors.value = {}; success.value = ''
+      isLoading.value = true
+      try {
+        const result = await authStore.register({
+          name: form.value.name, email: form.value.email,
+          password: form.value.password, password_confirmation: form.value.password_confirmation,
+          org_name: form.value.org_name, business_type: form.value.business_type,
+          plan: form.value.selected_plan
+        })
+        if (result.success) {
+          await orgStore.initializeOrganization()
+          if (form.value.selected_plan !== 'trial') {
+            success.value = 'Account created! Redirecting to payment...'
+            try {
+              const checkout = await ApiService.checkoutSubscription(form.value.selected_plan)
+              if (checkout.data?.checkout_url) {
+                if (checkout.data?.invoice_id) localStorage.setItem('gosevia_pending_invoice', checkout.data.invoice_id)
+                setTimeout(() => { window.location.href = checkout.data.checkout_url }, 1000)
+                return
+              }
+            } catch (e) { console.error('Checkout failed:', e) }
+          }
+          success.value = 'Account created! Redirecting to dashboard...'
+          setTimeout(() => router.push('/'), 1500)
+        } else { error.value = result.error }
+      } catch (e) { error.value = 'An unexpected error occurred. Please try again.' }
+      finally { isLoading.value = false }
+    }
+
     let orgNameTimeout = null
     function handleOrgNameInput() {
       clearFieldError('org_name')
-      
-      // Clear existing timeout
-      if (orgNameTimeout) {
-        clearTimeout(orgNameTimeout)
-      }
-      
-      // Set new timeout for debounced validation
-      orgNameTimeout = setTimeout(() => {
-        if (form.value.org_name) {
-          validateOrgName()
-        }
-      }, 1000) // Wait 1 second after user stops typing
+      if (orgNameTimeout) clearTimeout(orgNameTimeout)
+      orgNameTimeout = setTimeout(() => { if (form.value.org_name) validateOrgName() }, 1000)
     }
-    
-    // Lifecycle
-    onMounted(() => {
-      // Focus name field
-      document.getElementById('name')?.focus()
-    })
-    
+
+    onMounted(() => document.getElementById('name')?.focus())
+
     return {
-      currentStep,
-      form,
-      errors,
-      error,
-      success,
-      isLoading,
-      showPassword,
-      showConfirmPassword,
-      checkingOrgName,
-      currentYear,
-      progressWidth,
-      stepTitle,
-      passwordStrengthText,
-      passwordStrengthClass,
-      isStepValid,
-      isFormValid,
-      selectedPlanDetails,
-      plans,
-      validateField,
-      clearFieldError,
-      clearError,
-      handleOrgNameInput,
-      nextStep,
-      previousStep,
-      goToPlanSelection,
-      selectPlan,
-      confirmPlanAndRegister,
-      handleRegister
+      currentStep, form, errors, error, success, isLoading,
+      showPassword, showConfirmPassword, checkingOrgName, focusedField,
+      progressWidth, stepHeading, stepSubheading,
+      passwordStrength, passwordStrengthText,
+      isStepValid, isFormValid, selectedPlanDetails,
+      businessTypes, paidPlans, plans,
+      validateField, clearFieldError, handleOrgNameInput,
+      nextStep, previousStep, goToPlanSelection, selectPlan, confirmPlanAndRegister
     }
   }
 }
 </script>
 
 <style scoped>
-.progress-container {
-  width: 100%;
-  height: 6px;
-  background: var(--border);
-  border-radius: 3px;
-  margin-bottom: var(--space);
-  overflow: hidden;
-}
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&display=swap');
 
-.progress-bar {
-  height: 100%;
-  background: var(--accent);
-  border-radius: 3px;
-  transition: width 0.3s ease;
-}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-.step-content {
-  min-height: 350px;
-}
-
-.error-message {
-  color: var(--alert-bg);
-  font-size: 14px;
-  margin-top: 4px;
-}
-
-.input-with-status {
-  position: relative;
-}
-
-.input-status {
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--muted);
-}
-
-.input-status.success {
-  color: #10b981;
-}
-
-.spin {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.checking-message {
-  color: var(--muted);
-  font-size: 14px;
-  margin-top: 4px;
-}
-
-.password-strength {
-  margin-top: 8px;
-  padding: 8px;
-  border-radius: var(--r-sm);
-  font-size: 14px;
-}
-
-.password-strength.weak {
-  background: rgba(239, 68, 68, 0.1);
-  color: #ef4444;
-}
-
-.password-strength.medium {
-  background: rgba(245, 158, 11, 0.1);
-  color: #f59e0b;
-}
-
-.password-strength.strong {
-  background: rgba(16, 185, 129, 0.1);
-  color: #10b981;
-}
-
-.business-type-grid {
+/* ─── Page Layout ─── */
+.register-page {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
-  margin-top: 12px;
+  grid-template-columns: 1fr 1fr;
+  height: 100vh;
+  overflow: hidden;
+  font-family: 'DM Sans', sans-serif;
 }
 
-.business-type-option {
-  padding: 12px;
-  border: 2px solid var(--border);
-  border-radius: var(--r-sm);
-  text-align: center;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  background: #fff;
-}
-
-.business-type-option:hover {
-  border-color: var(--accent);
-  transform: translateY(-1px);
-}
-
-.business-type-option.selected {
-  border-color: var(--accent);
-  background: rgba(255, 107, 95, 0.1);
-  color: var(--accent);
-}
-
-.step-navigation {
-  display: flex;
-  gap: 12px;
-  margin-top: var(--space);
-}
-
-.spinner-border {
-  width: 1rem;
-  height: 1rem;
-  border-width: 0.125em;
-}
-
-.spinner-border-sm {
-  width: 0.875rem;
-  height: 0.875rem;
-}
-
-/* ── Full-width override for Step 3 ── */
-.page.fullwidth-step {
+.register-page.plan-step {
   grid-template-columns: 1fr;
 }
 
-.page.fullwidth-step .marketing {
-  display: none;
-}
-
-.page.fullwidth-step .auth {
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: clamp(24px, 4vh, 48px);
-  padding-bottom: clamp(24px, 4vh, 48px);
-}
-
-/* Wide card for plan selection */
-.wide-card {
-  max-width: 900px !important;
-  width: 100%;
-}
-
-/* Plan Selection Layout */
-.plan-selection-step {
-  min-height: auto;
-}
-
-.plan-selection-layout {
-  margin-top: 8px;
-}
-
-/* ---- Trial Hero Card ---- */
-.trial-hero-card {
-  background: linear-gradient(135deg, #f0fdf4 0%, #ecfdf5 50%, #f0f9ff 100%);
-  border: 2px solid #bbf7d0;
-  border-radius: 16px;
-  padding: 28px 28px 20px;
-  cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+/* ─── LEFT PANEL ─── */
+.left-panel {
+  background: #0e1117;
   position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: stretch;
+}
+
+.left-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px);
+  background-size: 48px 48px;
+  pointer-events: none;
+}
+
+.left-panel::after {
+  content: '';
+  position: absolute;
+  top: -120px;
+  left: -80px;
+  width: 420px;
+  height: 420px;
+  background: radial-gradient(circle, rgba(232, 103, 74, 0.18) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.left-inner {
+  position: relative;
+  z-index: 1;
+  padding: 32px 48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
 }
 
-.trial-hero-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, #10b981, #059669, #0d9488);
+.brand { display: flex; align-items: center; gap: 6px; }
+.brand-name { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; color: #fff; letter-spacing: -0.3px; }
+.brand-arrow { color: #e8674a; font-size: 13px; margin-top: 2px; }
+
+.eyebrow {
+  font-size: 11px; font-weight: 600; letter-spacing: 0.12em;
+  text-transform: uppercase; color: #e8674a; margin-bottom: 10px;
+  display: flex; align-items: center; gap: 8px;
+}
+.eyebrow::before { content: ''; display: inline-block; width: 20px; height: 1.5px; background: #e8674a; }
+
+.hero-title { font-family: 'Playfair Display', serif; font-size: 34px; font-weight: 700; color: #fff; line-height: 1.2; letter-spacing: -0.5px; margin-bottom: 10px; }
+.hero-sub { font-size: 14px; color: #b0b7c3; line-height: 1.6; }
+
+.stats-row { display: flex; align-items: center; gap: 20px; padding: 14px 0; border-top: 1px solid rgba(255,255,255,0.07); border-bottom: 1px solid rgba(255,255,255,0.07); }
+.stat { display: flex; flex-direction: column; gap: 2px; }
+.stat-num { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; color: #fff; letter-spacing: -0.5px; }
+.stat-label { font-size: 12px; color: #9ca3af; }
+.stat-divider { width: 1px; height: 32px; background: rgba(255,255,255,0.1); }
+
+/* Step progress on left panel */
+.left-steps { display: flex; flex-direction: column; gap: 0; }
+
+.left-step {
+  display: flex; align-items: flex-start; gap: 14px;
 }
 
-.trial-hero-card:hover {
-  border-color: #10b981;
-  transform: translateY(-2px);
-  box-shadow: 0 12px 32px rgba(16, 185, 129, 0.15);
+.left-step-dot {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: rgba(255,255,255,0.08);
+  border: 1.5px solid rgba(255,255,255,0.15);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; color: #6b7280;
+  flex-shrink: 0; transition: all 0.3s;
 }
 
-.trial-hero-card.selected {
-  border-color: #10b981;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.15), 0 12px 32px rgba(16, 185, 129, 0.12);
+.left-step.active .left-step-dot {
+  background: #e8674a; border-color: #e8674a; color: #fff;
 }
 
-.trial-content {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
+.left-step.done .left-step-dot {
+  background: #10b981; border-color: #10b981;
 }
 
-.trial-left {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex: 1;
-  min-width: 0;
+.left-step-line {
+  width: 1.5px; height: 20px;
+  background: rgba(255,255,255,0.1);
+  margin-left: 13px;
+  transition: background 0.3s;
 }
 
-.trial-icon-wrap {
-  width: 52px;
-  height: 52px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #10b981, #059669);
+.left-step-line.done { background: #10b981; }
+
+.left-step-label { font-size: 13px; font-weight: 600; color: #d1d5db; }
+.left-step.active .left-step-label { color: #fff; }
+.left-step.done .left-step-label { color: #9ca3af; }
+.left-step-desc { font-size: 11.5px; color: #6b7280; margin-top: 1px; }
+
+.trust-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.badge { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #6b7280; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); border-radius: 20px; padding: 5px 12px; font-weight: 500; }
+.badge-icon { font-size: 12px; }
+
+/* ─── RIGHT PANEL ─── */
+.right-panel {
+  background: #fafafa;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
-  font-size: 24px;
-  flex-shrink: 0;
+  padding: 32px 48px;
+  height: 100vh;
+  overflow: hidden;
 }
 
-.trial-title {
-  font-size: 20px;
-  font-weight: 700;
-  color: #065f46;
-  margin: 0 0 4px;
+.right-panel.full-width {
+  align-items: flex-start;
+  overflow-y: auto;
+  padding: 40px 32px;
 }
 
-.trial-subtitle {
-  font-size: 14px;
-  color: #047857;
-  margin: 0;
-  line-height: 1.4;
+.form-container {
+  width: 100%;
+  max-width: 600px;
+  animation: slideUp 0.4s ease both;
 }
 
-.trial-right {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 12px;
-  flex-shrink: 0;
+.form-container.wide {
+  max-width: 900px;
 }
 
-.trial-price-tag {
-  text-align: right;
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
-.trial-free {
-  font-size: 32px;
-  font-weight: 800;
-  color: #059669;
-  display: block;
-  line-height: 1;
+.mobile-brand { display: none; align-items: center; gap: 6px; margin-bottom: 28px; }
+.mobile-brand .brand-name { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; color: #111827; }
+.mobile-brand .brand-arrow { color: #e8674a; font-size: 13px; }
+
+/* Form header */
+.form-header { margin-bottom: 28px; }
+
+.step-badge {
+  display: inline-block;
+  font-size: 11.5px; font-weight: 700; letter-spacing: 0.1em;
+  text-transform: uppercase; color: #e8674a;
+  background: rgba(232,103,74,0.08);
+  border: 1px solid rgba(232,103,74,0.2);
+  border-radius: 20px; padding: 4px 12px;
+  margin-bottom: 12px;
 }
 
-.trial-duration {
-  font-size: 13px;
-  color: #047857;
-  font-weight: 500;
+.form-header h2 {
+  font-family: 'Playfair Display', serif;
+  font-size: 38px; font-weight: 700; color: #111827;
+  letter-spacing: -0.8px; margin-bottom: 8px;
 }
 
-.trial-select-btn {
-  background: linear-gradient(135deg, #10b981, #059669) !important;
-  color: white !important;
-  border: none !important;
-  border-radius: 10px !important;
-  padding: 11px 24px !important;
-  font-size: 14px !important;
-  font-weight: 600 !important;
-  white-space: nowrap;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  transition: all 0.2s;
+.form-header p { font-size: 16px; color: #6b7280; margin-bottom: 20px; }
+
+.progress-track {
+  height: 3px; background: #e5e7eb; border-radius: 2px; overflow: hidden;
 }
 
-.trial-select-btn:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+.progress-fill {
+  height: 100%; background: #e8674a; border-radius: 2px;
+  transition: width 0.4s ease;
 }
 
-.trial-select-btn.active {
-  background: #059669 !important;
+/* Alerts */
+.alert-error {
+  display: flex; align-items: center; gap: 10px;
+  background: #fef2f2; border: 1px solid #fecaca;
+  border-left: 3px solid #ef4444; color: #dc2626;
+  font-size: 14px; padding: 12px 16px; border-radius: 8px;
+  margin-bottom: 16px;
 }
 
-.trial-perks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  margin-top: 18px;
-  padding-top: 18px;
-  border-top: 1px solid rgba(16, 185, 129, 0.2);
+.alert-success {
+  display: flex; align-items: center; gap: 10px;
+  background: #f0fdf4; border: 1px solid #bbf7d0;
+  border-left: 3px solid #10b981; color: #065f46;
+  font-size: 14px; padding: 12px 16px; border-radius: 8px;
+  margin-bottom: 16px;
 }
 
-.trial-perks span {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #047857;
+/* Step fields */
+.step-fields { display: flex; flex-direction: column; gap: 22px; }
+
+.field-group { display: flex; flex-direction: column; gap: 7px; }
+
+.field-group label {
+  font-size: 15px; font-weight: 600; color: #374151; letter-spacing: 0.01em;
 }
 
-.trial-perks i {
-  color: #10b981;
-  font-size: 15px;
+.input-wrap {
+  position: relative; display: flex; align-items: center;
+  background: #fff; border: 1.5px solid #e5e7eb;
+  border-radius: 10px; transition: border-color 0.2s, box-shadow 0.2s;
 }
 
-/* ---- Plans Divider ---- */
+.input-wrap.is-focused { border-color: #e8674a; box-shadow: 0 0 0 3px rgba(232,103,74,0.1); }
+.input-wrap.has-error { border-color: #ef4444; box-shadow: 0 0 0 3px rgba(239,68,68,0.08); }
+
+.input-icon { position: absolute; left: 15px; color: #9ca3af; pointer-events: none; flex-shrink: 0; }
+
+.input-wrap input {
+  width: 100%; padding: 15px 44px 15px 44px;
+  font-size: 15.5px; font-family: 'DM Sans', sans-serif;
+  color: #111827; background: transparent; border: none; outline: none;
+}
+
+.input-wrap input::placeholder { color: #c4c9d4; }
+.input-wrap input:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.eye-btn { position: absolute; right: 12px; background: none; border: none; cursor: pointer; color: #9ca3af; padding: 4px; display: flex; align-items: center; transition: color 0.2s; }
+.eye-btn:hover { color: #374151; }
+
+.input-status-icon { position: absolute; right: 12px; display: flex; align-items: center; }
+.spin-icon { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.field-error { font-size: 12px; color: #ef4444; }
+.field-hint { font-size: 12px; color: #9ca3af; }
+
+/* Password strength */
+.strength-bar { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.strength-segments { display: flex; gap: 3px; }
+.strength-seg { width: 28px; height: 3px; border-radius: 2px; background: #e5e7eb; transition: background 0.3s; }
+.strength-seg.filled.level-1 { background: #ef4444; }
+.strength-seg.filled.level-2 { background: #f97316; }
+.strength-seg.filled.level-3 { background: #eab308; }
+.strength-seg.filled.level-4 { background: #22c55e; }
+.strength-seg.filled.level-5 { background: #10b981; }
+.strength-label { font-size: 12px; font-weight: 500; color: #9ca3af; }
+.strength-1 { color: #ef4444; }
+.strength-2 { color: #f97316; }
+.strength-3 { color: #eab308; }
+.strength-4 { color: #22c55e; }
+.strength-5 { color: #10b981; }
+
+/* Business type */
+.biz-type-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.biz-type-card {
+  padding: 28px 16px; border: 1.5px solid #e5e7eb; border-radius: 14px;
+  text-align: center; cursor: pointer; transition: all 0.2s; background: #fff;
+}
+.biz-type-card:hover { border-color: #e8674a; transform: translateY(-1px); }
+.biz-type-card.selected { border-color: #e8674a; background: rgba(232,103,74,0.06); }
+.biz-type-icon { font-size: 36px; margin-bottom: 12px; }
+.biz-type-name { font-size: 15px; font-weight: 600; color: #111827; margin-bottom: 5px; }
+.biz-type-desc { font-size: 12.5px; color: #9ca3af; line-height: 1.4; }
+.biz-type-card.selected .biz-type-name { color: #e8674a; }
+
+/* Checkbox */
+.checkbox-label {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 5px;
+  font-size: 13.5px; color: #4b5563; cursor: pointer; user-select: none;
+}
+.checkbox-label input[type="checkbox"] { display: none; }
+.checkbox-custom {
+  width: 17px; height: 17px; border: 1.5px solid #d1d5db; border-radius: 4px;
+  background: #fff; display: inline-flex; align-items: center; justify-content: center;
+  flex-shrink: 0; transition: all 0.2s;
+}
+.checkbox-label input:checked + .checkbox-custom { background: #e8674a; border-color: #e8674a; }
+.checkbox-label input:checked + .checkbox-custom::after { content: '✓'; font-size: 10px; color: white; font-weight: 700; }
+.inline-link { color: #e8674a; text-decoration: none; font-weight: 500; }
+.inline-link:hover { color: #c0392b; }
+
+/* Buttons */
+.submit-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; padding: 16px 24px;
+  background: #111827; color: #fff;
+  font-family: 'DM Sans', sans-serif; font-size: 16px; font-weight: 600;
+  border: none; border-radius: 10px; cursor: pointer;
+  transition: background 0.2s, transform 0.15s, box-shadow 0.2s;
+}
+.submit-btn:hover:not(:disabled) { background: #1f2937; transform: translateY(-1px); box-shadow: 0 6px 20px rgba(17,24,39,0.25); }
+.submit-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.submit-btn.flex-1 { flex: 1; width: auto; }
+.submit-btn.green-btn { background: linear-gradient(135deg, #10b981, #059669); }
+.submit-btn.green-btn:hover:not(:disabled) { background: linear-gradient(135deg, #059669, #047857); box-shadow: 0 6px 20px rgba(16,185,129,0.3); }
+
+.back-btn {
+  display: flex; align-items: center; gap: 6px;
+  padding: 16px 20px; background: transparent; color: #6b7280;
+  font-family: 'DM Sans', sans-serif; font-size: 15px; font-weight: 500;
+  border: 1.5px solid #e5e7eb; border-radius: 10px; cursor: pointer;
+  transition: all 0.2s; white-space: nowrap;
+}
+.back-btn:hover { border-color: #9ca3af; color: #374151; }
+.back-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.nav-row { display: flex; gap: 10px; align-items: center; }
+
+.btn-spinner {
+  width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #fff; border-radius: 50%;
+  animation: spin 0.7s linear infinite; flex-shrink: 0;
+}
+
+.login-hint { text-align: center; font-size: 15px; color: #6b7280; }
+.login-link { color: #e8674a; font-weight: 600; text-decoration: none; margin-left: 4px; }
+.login-link:hover { color: #c0392b; }
+
+/* ─── STEP 3: Plan Layout ─── */
+.plan-step-fields { gap: 0; }
+.plans-layout { display: flex; flex-direction: column; gap: 0; }
+
+.trial-card {
+  border: 1.5px solid #bbf7d0; border-radius: 14px;
+  background: linear-gradient(135deg, #f0fdf4, #ecfdf5);
+  cursor: pointer; transition: all 0.25s; overflow: hidden;
+  position: relative;
+}
+.trial-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0;
+  height: 3px; background: linear-gradient(90deg, #10b981, #059669);
+}
+.trial-card:hover { border-color: #10b981; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(16,185,129,0.12); }
+.trial-card.selected { border-color: #10b981; box-shadow: 0 0 0 3px rgba(16,185,129,0.15); }
+.trial-card-inner { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 20px 24px; }
+.trial-left { display: flex; align-items: flex-start; gap: 14px; flex: 1; }
+.trial-icon { font-size: 32px; flex-shrink: 0; margin-top: 2px; }
+.trial-name { font-size: 16px; font-weight: 700; color: #065f46; margin-bottom: 3px; }
+.trial-sub { font-size: 13px; color: #047857; margin-bottom: 10px; }
+.trial-perks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.trial-perks span { font-size: 12px; font-weight: 600; color: #059669; }
+.trial-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; flex-shrink: 0; }
+.trial-price { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 700; color: #059669; line-height: 1; }
+.trial-dur { font-size: 12px; color: #047857; font-weight: 500; }
+.trial-btn {
+  background: linear-gradient(135deg, #10b981, #059669); color: #fff;
+  border: none; border-radius: 8px; padding: 9px 18px;
+  font-size: 13px; font-weight: 600; cursor: pointer;
+  font-family: 'DM Sans', sans-serif; transition: all 0.2s; white-space: nowrap;
+}
+.trial-btn:hover { box-shadow: 0 4px 12px rgba(16,185,129,0.3); }
+.trial-btn.active { background: #059669; }
+
 .plans-divider {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin: 28px 0;
+  display: flex; align-items: center; gap: 14px; margin: 20px 0;
 }
+.plans-divider::before, .plans-divider::after {
+  content: ''; flex: 1; height: 1px; background: #e5e7eb;
+}
+.plans-divider span { font-size: 11px; font-weight: 700; color: #9ca3af; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
 
-.plans-divider::before,
-.plans-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--border);
-}
-
-.plans-divider span {
-  font-size: 12px;
-  color: var(--muted);
-  font-weight: 600;
-  white-space: nowrap;
-  text-transform: uppercase;
-  letter-spacing: 0.8px;
-}
-
-.plans-grid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 24px;
-}
+.paid-plans-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 
 .plan-card {
-  background: white;
-  border: 2px solid var(--border);
-  border-radius: 16px;
-  padding: 24px;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  position: relative;
+  background: #fff; border: 1.5px solid #e5e7eb; border-radius: 14px;
+  padding: 20px; cursor: pointer; transition: all 0.25s; position: relative;
 }
-
-.plan-card:hover {
-  border-color: var(--accent);
-  transform: translateY(-4px);
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.1);
+.plan-card:hover { border-color: #e8674a; transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0,0,0,0.08); }
+.plan-card.selected { border-color: #e8674a; background: rgba(232,103,74,0.03); }
+.plan-card.recommended { border-color: #111827; }
+.plan-badge {
+  position: absolute; top: -11px; left: 50%; transform: translateX(-50%);
+  background: #111827; color: #fff; font-size: 10px; font-weight: 700;
+  padding: 4px 14px; border-radius: 20px; letter-spacing: 0.5px; white-space: nowrap;
 }
-
-.plan-card.selected {
-  border-color: var(--accent);
-  background: linear-gradient(135deg, rgba(37, 99, 235, 0.05) 0%, rgba(124, 58, 237, 0.05) 100%);
-}
-
-.plan-card.recommended {
-  border-color: var(--accent);
-}
-
-.recommended-badge {
-  position: absolute;
-  top: -12px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: linear-gradient(135deg, #2563eb 0%, #7c3aed 100%);
-  color: white;
-  font-size: 11px;
-  font-weight: 700;
-  padding: 6px 16px;
-  border-radius: 20px;
-  letter-spacing: 0.5px;
-}
-
-.plan-header {
-  text-align: center;
-  margin-bottom: 20px;
-}
-
-.plan-icon {
-  font-size: 40px;
-  margin-bottom: 12px;
-}
-
-.plan-name {
-  font-size: 22px;
-  font-weight: 700;
-  color: var(--ink);
-  margin: 0 0 8px;
-}
-
-.plan-price {
-  display: flex;
-  align-items: baseline;
-  justify-content: center;
-  gap: 2px;
-  margin-bottom: 8px;
-}
-
-.plan-price .currency {
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.plan-price .amount {
-  font-size: 36px;
-  font-weight: 800;
-  color: var(--ink);
-}
-
-.plan-price .period {
-  font-size: 14px;
-  color: var(--muted);
-}
-
-.plan-tagline {
-  font-size: 14px;
-  color: var(--muted);
-  margin: 0;
-}
-
-.plan-features {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 20px;
-}
-
-.plan-features li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 0;
-  font-size: 14px;
-  color: var(--ink);
-  border-bottom: 1px solid var(--border);
-}
-
-.plan-features li:last-child {
-  border-bottom: none;
-}
-
-.plan-features li i {
-  color: #10b981;
-  font-size: 16px;
-}
-
+.plan-icon { font-size: 28px; margin-bottom: 8px; }
+.plan-name { font-family: 'Playfair Display', serif; font-size: 18px; font-weight: 700; color: #111827; margin-bottom: 6px; }
+.plan-price { display: flex; align-items: baseline; gap: 1px; margin-bottom: 4px; }
+.plan-currency { font-size: 15px; font-weight: 600; color: #111827; }
+.plan-amount { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 700; color: #111827; }
+.plan-period { font-size: 13px; color: #9ca3af; }
+.plan-tagline { font-size: 12px; color: #9ca3af; margin-bottom: 14px; }
+.plan-features { list-style: none; padding: 0; margin: 0 0 14px; display: flex; flex-direction: column; gap: 7px; }
+.plan-features li { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #374151; }
 .plan-select-btn {
-  width: 100%;
-  padding: 12px 20px;
-  border-radius: 10px;
-  font-weight: 600;
-  transition: all 0.2s;
+  width: 100%; padding: 10px 16px; border-radius: 8px;
+  font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 600;
+  border: 1.5px solid #e5e7eb; background: #f9fafb; color: #374151;
+  cursor: pointer; transition: all 0.2s;
+}
+.plan-select-btn:hover { border-color: #e8674a; color: #e8674a; background: rgba(232,103,74,0.04); }
+.plan-select-btn.active { background: #111827; border-color: #111827; color: #fff; }
+
+.plan-back-row { margin-top: 20px; display: flex; justify-content: flex-start; }
+
+/* Confirmation */
+.confirm-layout { display: flex; justify-content: center; }
+.confirm-card {
+  width: 100%; max-width: 480px;
+  background: #fff; border: 1.5px solid #e5e7eb; border-radius: 16px; overflow: hidden;
+}
+.confirm-card.trial-confirm { border-color: #bbf7d0; }
+
+.confirm-header {
+  text-align: center; padding: 28px 24px 20px;
+  background: linear-gradient(135deg, rgba(17,24,39,0.04), rgba(17,24,39,0.02));
+  border-bottom: 1px solid #f3f4f6;
+}
+.trial-confirm .confirm-header { background: linear-gradient(135deg, rgba(16,185,129,0.07), rgba(5,150,105,0.04)); }
+.confirm-icon { font-size: 44px; margin-bottom: 10px; }
+.confirm-header h3 { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; color: #111827; margin-bottom: 8px; }
+.confirm-price { display: flex; align-items: baseline; justify-content: center; gap: 2px; }
+.confirm-free { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 700; color: #059669; }
+.confirm-currency { font-size: 15px; font-weight: 600; color: #111827; }
+.confirm-amount { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 700; color: #111827; }
+.confirm-period { font-size: 13px; color: #9ca3af; }
+
+.confirm-features { padding: 20px 24px; border-bottom: 1px solid #f3f4f6; }
+.confirm-features-title { font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 12px; }
+.confirm-features-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.confirm-feature { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #374151; }
+
+.trial-info {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 16px 24px; background: #f0fdf4;
+  border-bottom: 1px solid #f3f4f6;
+  font-size: 13px; color: #065f46; line-height: 1.5;
+}
+.trial-info strong { display: inline; }
+
+.payment-summary { padding: 16px 24px; border-bottom: 1px solid #f3f4f6; display: flex; flex-direction: column; gap: 8px; }
+.payment-row { display: flex; justify-content: space-between; font-size: 14px; color: #111827; }
+.payment-row.muted { font-size: 12px; color: #9ca3af; }
+.payment-amount { font-weight: 700; }
+.payment-note { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #9ca3af; margin-top: 4px; }
+
+.confirm-actions { display: flex; gap: 10px; padding: 20px 24px; }
+
+/* ─── RESPONSIVE ─── */
+@media (min-width: 1400px) {
+  .hero-title { font-size: 38px; }
+  .left-inner { padding: 40px 56px; }
 }
 
-.plan-select-btn:not(.primary) {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  color: var(--ink);
+@media (max-width: 1200px) {
+  .left-inner { padding: 28px 36px; }
+  .hero-title { font-size: 30px; }
 }
 
-.plan-select-btn:not(.primary):hover {
-  background: var(--border);
+@media (max-width: 1024px) {
+  .hero-title { font-size: 26px; }
+  .left-inner { padding: 24px 28px; }
+  .stat-num { font-size: 20px; }
+  .left-step-label { font-size: 12px; }
+  .left-step-desc { font-size: 11px; }
 }
 
-/* Plan Confirmation */
-.plan-confirmation {
-  max-width: 500px;
-  margin: 0 auto;
+@media (max-width: 900px) {
+  .register-page { grid-template-columns: 1fr; }
+  .left-panel { display: none; }
+  .right-panel { padding: 32px 24px; height: 100vh; }
+  .mobile-brand { display: flex; }
+  .form-container { max-width: 100%; }
+  .form-header h2 { font-size: 26px; }
 }
 
-.confirmation-card {
-  background: white;
-  border: 2px solid var(--accent);
-  border-radius: 16px;
-  overflow: hidden;
-}
-
-.confirmation-header {
-  text-align: center;
-  padding: 32px 24px;
-  background: linear-gradient(135deg, rgba(37, 99, 235, 0.1) 0%, rgba(124, 58, 237, 0.1) 100%);
-  border-bottom: 1px solid var(--border);
-}
-
-.plan-icon-lg {
-  font-size: 56px;
-  margin-bottom: 12px;
-}
-
-.confirmation-header h3 {
-  font-size: 24px;
-  font-weight: 700;
-  color: var(--ink);
-  margin: 0 0 8px;
-}
-
-.plan-price-lg {
-  font-size: 20px;
-  color: var(--ink);
-  margin: 0;
-}
-
-.plan-price-lg .currency {
-  font-weight: 600;
-}
-
-.plan-price-lg .period {
-  font-size: 14px;
-  color: var(--muted);
-}
-
-.confirmation-features {
-  padding: 24px;
-  border-bottom: 1px solid var(--border);
-}
-
-.confirmation-features h4 {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--ink);
-  margin: 0 0 16px;
-}
-
-.confirmation-features ul {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: 12px;
-}
-
-.confirmation-features li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  color: var(--ink);
-}
-
-.confirmation-features li i {
-  color: #10b981;
-}
-
-.billing-section {
-  padding: 24px;
-  border-bottom: 1px solid var(--border);
-}
-
-.billing-section h4 {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--ink);
-  margin: 0 0 16px;
-}
-
-.billing-placeholder {
-  text-align: center;
-  padding: 24px;
-  background: var(--surface);
-  border-radius: 12px;
-  border: 2px dashed var(--border);
-}
-
-.billing-placeholder i {
-  font-size: 40px;
-  color: var(--accent);
-  margin-bottom: 12px;
-  display: block;
-}
-
-.billing-placeholder p {
-  margin: 0 0 8px;
-  color: var(--ink);
-}
-
-.billing-note {
-  font-size: 13px;
-  color: var(--muted);
-}
-
-/* Payment info box for paid plans */
-.payment-info-box {
-  border-radius: 12px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-}
-
-.payment-info-row {
-  display: flex;
-  gap: 14px;
-  padding: 16px 20px;
-  background: var(--surface);
-  align-items: flex-start;
-}
-
-.payment-info-row > i {
-  color: var(--accent);
-  font-size: 20px;
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.payment-info-row strong {
-  display: block;
-  color: var(--ink);
-  font-size: 14px;
-  margin-bottom: 2px;
-}
-
-.payment-info-row p {
-  margin: 0;
-  font-size: 13px;
-  color: var(--muted);
-  line-height: 1.4;
-}
-
-.payment-summary {
-  padding: 14px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.payment-summary-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 14px;
-  color: var(--ink);
-}
-
-.payment-summary-row.muted {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.payment-amount {
-  font-weight: 700;
-  color: var(--ink);
-}
-
-/* Trial Confirmation Styles */
-.trial-confirmation .confirmation-header,
-.trial-header {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(5, 150, 105, 0.1) 100%) !important;
-}
-
-.trial-free-lg {
-  font-size: 32px;
-  font-weight: 800;
-  color: #059669;
-}
-
-.trial-info-section {
-  padding: 24px;
-  border-bottom: 1px solid var(--border);
-}
-
-.trial-info-box {
-  display: flex;
-  gap: 14px;
-  padding: 16px;
-  background: linear-gradient(135deg, #f0fdf4, #ecfdf5);
-  border-radius: 12px;
-  border: 1px solid #bbf7d0;
-}
-
-.trial-info-box > i {
-  color: #10b981;
-  font-size: 20px;
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.trial-info-box strong {
-  display: block;
-  color: #065f46;
-  margin-bottom: 4px;
-  font-size: 14px;
-}
-
-.trial-info-box p {
-  margin: 0;
-  font-size: 13px;
-  color: #047857;
-  line-height: 1.5;
-}
-
-/* Trial CTA Button */
-.trial-cta {
-  background: linear-gradient(135deg, #10b981, #059669) !important;
-  border: none !important;
-  color: white;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  justify-content: center;
-}
-
-.trial-cta:hover {
-  background: linear-gradient(135deg, #059669, #047857) !important;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
-}
-
-.confirmation-actions {
-  display: flex;
-  gap: 12px;
-  padding: 24px;
-}
-
-.confirmation-actions .btn {
-  flex: 1;
-  padding: 14px 20px;
-  font-weight: 600;
-}
-
-.spinner {
-  width: 18px;
-  height: 18px;
-  border: 2px solid white;
-  border-top-color: transparent;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-  display: inline-block;
-  margin-right: 8px;
-}
-
-.banner {
-  margin-top: 2rem;
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
-}
-
-.banner-image {
-  width: 100%;
-  height: auto;
-  display: block;
-}
-
-@keyframes spin {
-  to { transform: rotate(360deg); }
-}
-
-
-
-/* Responsive adjustments */
-@media (max-width: 980px) {
-  .marketing {
-    padding: clamp(16px, 3vw, 32px);
-  }
-  
-  .auth {
-    padding: clamp(16px, 3vw, 32px);
-  }
-  
-  .auth-card {
-    padding: clamp(16px, 2vw, 24px);
-  }
-  
-  .step-content {
-    min-height: auto;
-  }
-  
-  .step-navigation {
-    flex-direction: column;
-  }
-  
-  .business-type-grid {
-    grid-template-columns: 1fr;
-  }
-  
-  .wide-card {
-    max-width: 100% !important;
-  }
-  
-  .confirmation-actions {
-    flex-direction: column;
-  }
-
-  .banner {
-    margin-top: 1.5rem;
-  }
-}
-
-/* Plan cards: stack on smaller widths */
 @media (max-width: 640px) {
-  .plans-grid {
-    grid-template-columns: 1fr;
-  }
+  .paid-plans-grid { grid-template-columns: 1fr; }
+  .confirm-features-grid { grid-template-columns: 1fr; }
+  .trial-card-inner { flex-direction: column; gap: 14px; }
+  .trial-right { flex-direction: row; align-items: center; justify-content: space-between; width: 100%; }
+  .biz-type-grid { grid-template-columns: 1fr; }
+  .confirm-actions { flex-direction: column; }
+  .right-panel.full-width { padding: 24px 16px; }
+}
 
-  .trial-content {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 16px;
-  }
-
-  .trial-right {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-  }
-
-  .trial-select-btn {
-    flex: 1;
-    justify-content: center;
-  }
-
-  .trial-hero-card {
-    padding: 20px;
-  }
-
-  .trial-perks {
-    gap: 8px 16px;
-  }
-
-  .trial-perks span {
-    font-size: 12px;
-  }
-
-  .plan-card {
-    padding: 20px;
-  }
-
-  .plan-price .amount {
-    font-size: 30px;
-  }
+@media (max-width: 480px) {
+  .right-panel { padding: 24px 16px; }
+  .form-header h2 { font-size: 24px; }
+  .input-wrap input { font-size: 16px; }
 }
 </style>
