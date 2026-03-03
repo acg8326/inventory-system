@@ -126,6 +126,11 @@ class ApiService {
     return response.data
   }
 
+  async getDashboardSummary() {
+    const response = await apiClient.get('/dashboard-summary')
+    return response.data
+  }
+
   // Plan endpoints
   async getPlans() {
     const response = await apiClient.get('/plans')
@@ -176,11 +181,6 @@ class ApiService {
 
   async cancelSubscription() {
     const response = await apiClient.post('/subscription/cancel')
-    return response.data
-  }
-
-  async startTrial() {
-    const response = await apiClient.post('/subscription/start-trial')
     return response.data
   }
 
@@ -355,8 +355,8 @@ class ApiService {
   }
 
   // Invoice endpoints
-  async getInvoices() {
-    const response = await apiClient.get('/invoices')
+  async getInvoices(params = {}) {
+    const response = await apiClient.get('/invoices', { params })
     return response.data
   }
 
