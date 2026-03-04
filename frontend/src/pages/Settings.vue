@@ -851,6 +851,7 @@
                       <input 
                         type="number" 
                         v-model.number="settings.default_tax_rate" 
+                        @change="updateSettings"
                         class="form-control tax-input"
                         min="0"
                         max="100"
@@ -2201,6 +2202,7 @@ async function updateSettings() {
       invoice_customization_enabled: settings.value.invoice_customization_enabled,
       default_pricing_mode: settings.value.default_pricing_mode,
       default_tax_rate: settings.value.default_tax_rate,
+      low_stock_threshold: settings.value.low_stock_threshold,
       inventory_mode: settings.value.inventory_mode,
       allow_stock_restoration: settings.value.allow_stock_restoration,
       require_void_approval: settings.value.require_void_approval,
@@ -2219,8 +2221,9 @@ async function updateSettings() {
     const response = await ApiService.updateSettings(dbSettings)
     console.log('Settings updated:', response)
     
-    // Update the organization store so navigation reflects changes immediately
-    await orgStore.updateSettings(dbSettings)
+    // Merge locally into the organization store (don't call orgStore.updateSettings 
+    // which would make a duplicate API call)
+    orgStore.settings = { ...orgStore.settings, ...dbSettings }
     
     showSuccessMessage('Settings updated successfully')
     

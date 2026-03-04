@@ -181,13 +181,14 @@ class SettingsController extends Controller
             // Pricing and calculation settings
             'default_pricing_mode' => 'sometimes|in:fixed,flex',
             'default_tax_rate' => 'sometimes|numeric|min:0|max:100',
+            'low_stock_threshold' => 'sometimes|integer|min:1|max:1000',
             
             // Inventory settings
-            'inventory_mode' => 'sometimes|in:invoice,manual,auto',
+            'inventory_mode' => 'sometimes|in:invoice,usage',
             'allow_stock_restoration' => 'sometimes|boolean',
             'require_void_approval' => 'sometimes|boolean',
             'void_time_limit_hours' => 'sometimes|integer|min:0|max:720',
-            'stock_deduction_timing' => 'sometimes|in:draft,final',
+            'stock_deduction_timing' => 'sometimes|in:final,sent,paid',
             
             // Plan features
             'editable_invoice_templates' => 'sometimes|boolean',
@@ -200,14 +201,22 @@ class SettingsController extends Controller
             'enhanced_reports_enabled' => 'sometimes|boolean',
         ]);
         
-        // Update or insert settings (upsert operation)
-        DB::table('org_settings')->updateOrInsert(
-            ['org_id' => $orgId], // Where condition
-            array_merge($data, [   // Data to update/insert
-                'updated_at' => now(),
-                'created_at' => now() // Only used if inserting
-            ])
-        );
+        // Check if settings already exist
+        $exists = DB::table('org_settings')->where('org_id', $orgId)->exists();
+        
+        if ($exists) {
+            // Update existing settings
+            DB::table('org_settings')
+                ->where('org_id', $orgId)
+                ->update(array_merge($data, ['updated_at' => now()]));
+        } else {
+            // Insert new settings
+            DB::table('org_settings')->insert(array_merge($data, [
+                'org_id' => $orgId,
+                'created_at' => now(),
+                'updated_at' => now()
+            ]));
+        }
         
         return response()->json([
             'ok' => true,
@@ -251,6 +260,7 @@ class SettingsController extends Controller
             'due_date_reminders_enabled' => false,
             'enhanced_reports_enabled' => false,
             'default_tax_rate' => 12.00,
+            'low_stock_threshold' => 10,
             'updated_at' => now(),
             'created_at' => now()
         ];
@@ -378,7 +388,7 @@ class SettingsController extends Controller
             'is_usage_based' => !$isInvoiceBased,
             'settings' => [
                 'business_type' => $orgSettings->business_type,
-                'inventory_method' => $orgSettings->inventory_method
+                'inventory_mode' => $orgSettings->inventory_mode
             ]
         ]);
     }
@@ -402,36 +412,37 @@ class SettingsController extends Controller
             'business_type' => 'sometimes|in:service,product,mixed'
         ]);
         
-        // Get or create org settings
-        $orgSettings = OrgSetting::firstOrCreate(
-            ['org_id' => $orgId],
-            [
-                'business_type' => 'mixed',
-                'invoices_enabled' => true,
-                'customer_reports_enabled' => true,
-                'invoice_customization_enabled' => true,
-                'default_pricing_mode' => 'flex'
-            ]
-        );
+        // Map frontend values to DB enum values
+        $inventoryMode = $data['inventory_mode'] === 'invoice_based' ? 'invoice' : 'usage';
         
-        // Update inventory method
-        $inventoryMethod = $data['inventory_mode'] === 'invoice_based' ? 'per_invoice' : 'per_usage';
-        
-        $updateData = ['inventory_method' => $inventoryMethod];
+        $updateData = ['inventory_mode' => $inventoryMode, 'updated_at' => now()];
         
         if (isset($data['business_type'])) {
             $updateData['business_type'] = $data['business_type'];
         }
         
-        $orgSettings->update($updateData);
+        // Use DB builder to avoid fillable issues
+        $exists = DB::table('org_settings')->where('org_id', $orgId)->exists();
+        
+        if ($exists) {
+            DB::table('org_settings')->where('org_id', $orgId)->update($updateData);
+        } else {
+            DB::table('org_settings')->insert(array_merge($updateData, [
+                'org_id' => $orgId,
+                'business_type' => $data['business_type'] ?? 'mixed',
+                'created_at' => now()
+            ]));
+        }
+        
+        $isInvoiceBased = $inventoryMode === 'invoice';
         
         return response()->json([
             'ok' => true,
             'message' => 'Inventory mode updated successfully',
             'inventory_mode' => $data['inventory_mode'],
-            'inventory_method' => $inventoryMethod,
-            'is_invoice_based' => $data['inventory_mode'] === 'invoice_based',
-            'is_usage_based' => $data['inventory_mode'] === 'usage_based',
+            'inventory_method' => $inventoryMode,
+            'is_invoice_based' => $isInvoiceBased,
+            'is_usage_based' => !$isInvoiceBased,
             'updated_at' => now()->toISOString()
         ]);
     }

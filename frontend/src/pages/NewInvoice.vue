@@ -1,361 +1,320 @@
 <template>
-  <div class="page">
+  <div class="new-invoice-page">
+
+    <!-- ── Page Header ── -->
     <div class="page-header">
-      <h1>New Invoice</h1>
-      
-      <!-- Client & Invoice Details Section -->
-      <div class="section">
-        <div class="invoice-details-grid">
-          <!-- Client Selection -->
-          <label class="field">
-            <span class="field-label">Select Client *</span>
-            <div class="client-selector" :class="{ 'has-error': clientFormErrors.client_id }">
-              <i class="bi bi-person"></i>
-              <select 
-                v-model="invoiceForm.client_id" 
-                class="input"
-                @change="validateClient"
-                :disabled="isSubmitting"
-              >
-                <option value="">Choose a client...</option>
-                <option 
-                  v-for="client in clients" 
-                  :key="client.id" 
-                  :value="client.id"
-                >
-                  {{ client.name }}
-                </option>
-              </select>
-            </div>
-            <div v-if="clientFormErrors.client_id" class="error-message">
-              {{ clientFormErrors.client_id }}
-            </div>
-          </label>
-
-          <!-- Invoice Date -->
-          <label class="field">
-            <span class="field-label">Invoice Date *</span>
-            <input 
-              v-model="invoiceForm.invoice_date"
-              type="date"
-              class="input"
-              :disabled="isSubmitting"
-              @change="calculateDueDate"
-            />
-          </label>
-
-          <!-- Payment Terms -->
-          <label class="field">
-            <span class="field-label">Payment Terms</span>
-            <select 
-              v-model="invoiceForm.terms"
-              class="input"
-              :disabled="isSubmitting"
-              @change="calculateDueDate"
-            >
-              <option 
-                v-for="term in termsOptions" 
-                :key="term.value" 
-                :value="term.value"
-              >
-                {{ term.label }}
-              </option>
-            </select>
-          </label>
-
-          <!-- Due Date -->
-          <label class="field">
-            <span class="field-label">Due Date</span>
-            <input 
-              v-model="invoiceForm.due_date"
-              type="date"
-              class="input"
-              :disabled="isSubmitting || invoiceForm.terms !== 'custom'"
-              :class="{ 'readonly': invoiceForm.terms !== 'custom' }"
-            />
-            <span v-if="invoiceForm.terms !== 'custom'" class="field-hint">
-              Auto-calculated based on terms
-            </span>
-          </label>
-        </div>
+      <div class="header-left">
+        <div class="page-eyebrow">Invoices</div>
+        <h1 class="page-title">Create New Invoice</h1>
       </div>
+      <button class="btn-back" @click="$router.push('/invoices')">
+        <i class="bi bi-arrow-left"></i>
+        Back to Invoices
+      </button>
+    </div>
 
-      <!-- Line Items Section -->
-      <div class="section card">
-        <h2>Invoice Items</h2>
-        
-        <!-- Line Items Header -->
-        <div class="line-items-header">
-          <div class="grid-header">
-            <span>Product</span>
-            <span>Catalog Price</span>
-            <span>Final Price</span>
-            <span>Qty</span>
-            <span>Discount %</span>
-            <span>Tax Rate</span>
-            <span>Total</span>
-            <span>Actions</span>
-          </div>
-        </div>
-
-        <!-- Line Items -->
-        <div class="line-items">
-          <div 
-            v-for="(line, index) in invoiceForm.lines" 
-            :key="index"
-            class="line-item"
-          >
-            <div class="line-grid">
-              <!-- Product Selection -->
-              <select 
-                v-model="line.product_id" 
-                class="input"
-                @change="updateLineFromProduct(index)"
-                :disabled="isSubmitting"
-              >
-                <option value="">Choose product...</option>
-                <option 
-                  v-for="product in availableProducts" 
-                  :key="product.id" 
-                  :value="product.id"
-                  :disabled="isOutOfStock(product)"
-                  :class="{ 'out-of-stock-option': isOutOfStock(product) }"
-                >
-                  {{ product.name }}{{ isOutOfStock(product) ? ' (Out of Stock)' : '' }}
-                </option>
-              </select>
-
-              <!-- Catalog Price -->
-              <input 
-                v-model.number="line.catalog_price" 
-                type="number" 
-                step="0.01"
-                min="0"
-                class="input price-input"
-                readonly
-                :disabled="isSubmitting"
-              />
-
-              <!-- Final Price -->
-              <input 
-                v-model.number="line.final_price" 
-                type="number" 
-                step="0.01"
-                min="0"
-                class="input price-input"
-                @input="calculateLineTotal(index)"
-                :disabled="isSubmitting"
-              />
-
-              <!-- Quantity -->
-              <input 
-                v-model.number="line.qty" 
-                type="number" 
-                min="1"
-                class="input qty-input"
-                @input="calculateLineTotal(index)"
-                :disabled="isSubmitting"
-              />
-
-              <!-- Line Discount -->
-              <input 
-                v-model.number="line.line_discount_value" 
-                type="number" 
-                step="0.1"
-                min="0"
-                max="100"
-                class="input discount-input"
-                @input="calculateLineTotal(index)"
-                :disabled="isSubmitting"
-              />
-
-              <!-- Tax Rate -->
-              <input 
-                v-model.number="line.tax_rate" 
-                type="number" 
-                step="0.1"
-                min="0"
-                max="100"
-                class="input tax-input"
-                @input="calculateLineTotal(index)"
-                :disabled="isSubmitting"
-              />
-
-              <!-- Line Total -->
-              <div class="line-total">
-                ₱{{ formatPrice(getLineTotal(line)) }}
-              </div>
-
-              <!-- Remove Button -->
-              <button 
-                type="button"
-                class="btn-remove" 
-                @click="removeLine(index)"
-                :disabled="isSubmitting || invoiceForm.lines.length === 1"
-                title="Remove line item"
-              >
-                <i class="bi bi-trash"></i>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <div class="divider"></div>
-
-        <!-- Add Line Item Button -->
-        <button 
-          type="button"
-          class="btn-add-line" 
-          @click="addLine"
-          :disabled="isSubmitting"
-        >
-          <i class="bi bi-plus"></i>
-          Add line item
-        </button>
-
-        <div class="divider"></div>
-
-        <!-- Totals Section -->
-        <div class="totals-section">
-          <!-- Invoice Discount -->
-          <div class="invoice-settings">
-            <div class="setting-item">
-              <label>Invoice Discount</label>
-              <div class="discount-controls">
-                <select 
-                  v-model="invoiceForm.invoice_discount.type" 
-                  class="input discount-type"
-                  @change="calculateTotals"
-                  :disabled="isSubmitting"
-                >
-                  <option value="percent">Percentage</option>
-                  <option value="amount">Amount</option>
-                </select>
-                <input 
-                  v-model.number="invoiceForm.invoice_discount.value" 
-                  type="number" 
-                  step="0.01"
-                  min="0"
-                  class="input discount-value"
-                  @input="calculateTotals"
-                  :disabled="isSubmitting"
-                />
-              </div>
-            </div>
-          </div>
-
-          <!-- Totals Display -->
-          <div class="totals-display">
-            <div class="totals-grid">
-              <div class="totals-left">
-                <div class="total-row">
-                  <span>Invoice discount</span>
-                  <strong>{{ invoiceForm.invoice_discount.type === 'percent' ? invoiceForm.invoice_discount.value + '%' : '₱' + formatPrice(invoiceForm.invoice_discount.value) }}</strong>
-                </div>
-                <div class="total-row">
-                  <span>Manual pricing</span>
-                  <strong>{{ calculatedTotals.has_manual_pricing ? 'Yes' : 'No' }}</strong>
-                </div>
-                <div class="total-row grand-total">
-                  <span>Grand total</span>
-                  <span>₱{{ formatPrice(calculatedTotals.grand_total) }}</span>
-                </div>
-              </div>
-              
-              <div class="totals-right">
-                <div class="total-row">
-                  <span>Subtotal</span>
-                  <span>₱{{ formatPrice(calculatedTotals.subtotal) }}</span>
-                </div>
-                <div class="total-row">
-                  <span>Discount total</span>
-                  <span>−₱{{ formatPrice(calculatedTotals.discount_total) }}</span>
-                </div>
-                <div class="total-row">
-                  <span>Tax total</span>
-                  <span>₱{{ formatPrice(calculatedTotals.tax_total) }}</span>
-                </div>
-                <div class="total-row grand-total">
-                  <span>Grand total</span>
-                  <span>₱{{ formatPrice(calculatedTotals.grand_total) }}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+    <!-- ── Client & Details Card ── -->
+    <div class="card">
+      <div class="card-head">
+        <i class="bi bi-receipt-cutoff"></i>
+        <span>Invoice Details</span>
       </div>
-
-      <!-- Notes Section -->
-      <div class="section">
+      <div class="details-grid">
+        <!-- Client -->
         <label class="field">
-          <span class="field-label">Notes / Terms</span>
-          <textarea 
-            v-model="invoiceForm.notes"
-            class="input textarea"
-            rows="3"
-            placeholder="Additional notes, payment instructions, or terms to appear on the invoice..."
-            :disabled="isSubmitting"
-          ></textarea>
+          <span class="field-label">Client <span class="req">*</span></span>
+          <div class="select-wrap" :class="{ 'has-error': formErrors.client_id }">
+            <i class="bi bi-person"></i>
+            <select v-model="form.client_id" class="input" @change="clearError('client_id')">
+              <option value="">Choose a client…</option>
+              <option v-for="c in clients" :key="c.id" :value="c.id">{{ c.name }}</option>
+            </select>
+          </div>
+          <span v-if="formErrors.client_id" class="field-error">{{ formErrors.client_id }}</span>
+        </label>
+
+        <!-- Invoice Date -->
+        <label class="field">
+          <span class="field-label">Invoice Date <span class="req">*</span></span>
+          <input v-model="form.invoice_date" type="date" class="input" @change="calculateDueDate" />
+        </label>
+
+        <!-- Payment Terms -->
+        <label class="field">
+          <span class="field-label">Payment Terms</span>
+          <select v-model="form.terms" class="input" @change="calculateDueDate">
+            <option v-for="t in termsOptions" :key="t.value" :value="t.value">{{ t.label }}</option>
+          </select>
+        </label>
+
+        <!-- Due Date -->
+        <label class="field">
+          <span class="field-label">Due Date</span>
+          <input
+            v-model="form.due_date"
+            type="date"
+            class="input"
+            :disabled="form.terms !== 'custom'"
+            :class="{ muted: form.terms !== 'custom' }"
+          />
+          <span v-if="form.terms !== 'custom'" class="field-hint">Auto-calculated from terms</span>
         </label>
       </div>
+    </div>
 
-      <!-- Action Buttons -->
-      <div class="footer-actions">
-        <button 
-          type="button"
-          class="btn secondary" 
-          @click="saveAsDraft"
-          :disabled="isSubmitting || !isFormValid"
-        >
-          <span v-if="isSubmitting && submitAction === 'draft'" class="spinner"></span>
+    <!-- ── Line Items Card ── -->
+    <div class="card">
+      <div class="card-head">
+        <i class="bi bi-list-check"></i>
+        <span>Line Items</span>
+        <button class="btn-add" @click="addLine" :disabled="isBusy">
+          <i class="bi bi-plus-lg"></i> Add Item
+        </button>
+      </div>
+
+      <!-- Desktop Table -->
+      <div class="lines-table-wrap">
+        <table class="lines-table">
+          <thead>
+            <tr>
+              <th class="col-product">Product</th>
+              <th class="col-num">Catalog&nbsp;₱</th>
+              <th class="col-num">Price&nbsp;₱</th>
+              <th class="col-sm">Qty</th>
+              <th class="col-sm">Disc&nbsp;%</th>
+              <th class="col-sm">Tax&nbsp;%</th>
+              <th class="col-num text-right">Amount</th>
+              <th class="col-act"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(line, i) in form.lines" :key="i" class="line-row">
+              <td>
+                <select v-model="line.product_id" class="input" @change="onProductChange(i)">
+                  <option value="">Choose…</option>
+                  <option
+                    v-for="p in sortedProducts"
+                    :key="p.id"
+                    :value="p.id"
+                    :disabled="isOutOfStock(p)"
+                  >
+                    {{ p.name }}{{ isOutOfStock(p) ? ' (Out of Stock)' : '' }}
+                  </option>
+                </select>
+              </td>
+              <td><input v-model.number="line.catalog_price" type="number" step="0.01" class="input num" readonly tabindex="-1" /></td>
+              <td><input v-model.number="line.final_price" type="number" step="0.01" min="0" class="input num" @input="recalc" /></td>
+              <td><input v-model.number="line.qty" type="number" min="1" class="input num" @input="recalc" /></td>
+              <td><input v-model.number="line.line_discount_value" type="number" step="0.1" min="0" max="100" class="input num" @input="recalc" /></td>
+              <td><input v-model.number="line.tax_rate" type="number" step="0.1" min="0" max="100" class="input num" @input="recalc" /></td>
+              <td class="amount-cell">₱{{ fmt(lineAmount(line)) }}</td>
+              <td>
+                <button class="btn-icon danger" @click="removeLine(i)" :disabled="form.lines.length <= 1" title="Remove">
+                  <i class="bi bi-trash3"></i>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Mobile Cards (stacked layout for small screens) -->
+      <div class="lines-mobile">
+        <div v-for="(line, i) in form.lines" :key="'m'+i" class="line-card-mobile">
+          <div class="mobile-row">
+            <label>Product</label>
+            <select v-model="line.product_id" class="input" @change="onProductChange(i)">
+              <option value="">Choose…</option>
+              <option v-for="p in sortedProducts" :key="p.id" :value="p.id" :disabled="isOutOfStock(p)">
+                {{ p.name }}{{ isOutOfStock(p) ? ' (Out of Stock)' : '' }}
+              </option>
+            </select>
+          </div>
+          <div class="mobile-row-grid">
+            <div><label>Price ₱</label><input v-model.number="line.final_price" type="number" step="0.01" min="0" class="input num" @input="recalc" /></div>
+            <div><label>Qty</label><input v-model.number="line.qty" type="number" min="1" class="input num" @input="recalc" /></div>
+            <div><label>Disc %</label><input v-model.number="line.line_discount_value" type="number" step="0.1" min="0" max="100" class="input num" @input="recalc" /></div>
+            <div><label>Tax %</label><input v-model.number="line.tax_rate" type="number" step="0.1" min="0" max="100" class="input num" @input="recalc" /></div>
+          </div>
+          <div class="mobile-row between">
+            <span class="mobile-amount">₱{{ fmt(lineAmount(line)) }}</span>
+            <button class="btn-icon danger" @click="removeLine(i)" :disabled="form.lines.length <= 1"><i class="bi bi-trash3"></i></button>
+          </div>
+        </div>
+        <button class="btn-add-mobile" @click="addLine"><i class="bi bi-plus-lg"></i> Add Item</button>
+      </div>
+    </div>
+
+    <!-- ── Discount & Totals Card ── -->
+    <div class="card">
+      <div class="totals-layout">
+        <!-- Invoice-level discount -->
+        <div class="discount-section">
+          <span class="field-label">Invoice Discount</span>
+          <div class="discount-row">
+            <select v-model="form.invoice_discount.type" class="input sm" @change="recalc">
+              <option value="percent">%</option>
+              <option value="amount">₱</option>
+            </select>
+            <input v-model.number="form.invoice_discount.value" type="number" step="0.01" min="0" class="input sm" @input="recalc" />
+          </div>
+        </div>
+
+        <!-- Totals breakdown -->
+        <div class="totals-block">
+          <div class="t-row"><span>Subtotal</span><span>₱{{ fmt(totals.subtotal) }}</span></div>
+          <div class="t-row discount" v-if="totals.discount_total > 0">
+            <span>Discount</span><span>−₱{{ fmt(totals.discount_total) }}</span>
+          </div>
+          <div class="t-row" v-if="totals.tax_total > 0">
+            <span>Tax</span><span>₱{{ fmt(totals.tax_total) }}</span>
+          </div>
+          <div class="t-row grand"><span>Grand Total</span><span>₱{{ fmt(totals.grand_total) }}</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Notes Card ── -->
+    <div class="card compact">
+      <label class="field">
+        <span class="field-label"><i class="bi bi-sticky"></i> Notes / Terms</span>
+        <textarea v-model="form.notes" class="input" rows="3" placeholder="Payment instructions, terms, or additional notes…"></textarea>
+      </label>
+    </div>
+
+    <!-- ── Action Bar ── -->
+    <div class="action-bar">
+      <button class="btn ghost" @click="$router.push('/invoices')" :disabled="isBusy">Cancel</button>
+      <div class="action-right">
+        <button class="btn outline" @click="openPreview" :disabled="!isValid">
+          <i class="bi bi-eye"></i> Preview
+        </button>
+        <button class="btn secondary" @click="saveDraft" :disabled="isBusy || !isValid">
+          <span v-if="isBusy && action === 'draft'" class="spin"></span>
           <i v-else class="bi bi-save"></i>
-          Save as Draft
+          Save Draft
         </button>
-        
-        <button 
-          type="button"
-          class="btn secondary" 
-          @click="showPrintPreview"
-          :disabled="!isFormValid"
-        >
-          <i class="bi bi-printer"></i>
-          Print Preview
-        </button>
-        
-        <button 
-          type="button"
-          class="btn primary" 
-          @click="finalizeInvoice"
-          :disabled="isSubmitting || !isFormValid"
-        >
-          <span v-if="isSubmitting && submitAction === 'finalize'" class="spinner"></span>
+        <button class="btn primary" @click="doFinalize" :disabled="isBusy || !isValid">
+          <span v-if="isBusy && action === 'finalize'" class="spin"></span>
           <i v-else class="bi bi-check-circle"></i>
-          Finalize Invoice
+          Finalize
         </button>
       </div>
     </div>
 
-    <!-- Success/Error Messages (teleported to body to escape scroll container) -->
+    <!-- ── Print Preview Modal ── -->
+    <Teleport to="body">
+      <Transition name="modal-fade">
+        <div v-if="showPreview" class="preview-overlay">
+          <div class="preview-container">
+            <div class="preview-toolbar">
+              <h3><i class="bi bi-file-earmark-text"></i> Invoice Preview</h3>
+              <div class="preview-actions">
+                <button class="btn outline sm" @click="printPreview">
+                  <i class="bi bi-printer"></i> Print
+                </button>
+                <button class="btn-icon" @click="showPreview = false" title="Close">
+                  <i class="bi bi-x-lg"></i>
+                </button>
+              </div>
+            </div>
+            <div class="preview-scroll">
+              <div ref="printArea" class="invoice-paper">
+                <!-- Invoice Header -->
+                <div class="inv-header">
+                  <div class="inv-brand">
+                    <div class="inv-company">{{ orgName }}</div>
+                    <div class="inv-meta" v-if="orgAddress">{{ orgAddress }}</div>
+                    <div class="inv-meta" v-if="orgPhone">{{ orgPhone }}</div>
+                    <div class="inv-meta" v-if="orgEmail">{{ orgEmail }}</div>
+                  </div>
+                  <div class="inv-title-block">
+                    <div class="inv-title">INVOICE</div>
+                    <div class="inv-label">Draft Preview</div>
+                  </div>
+                </div>
+
+                <!-- Bill To / Dates -->
+                <div class="inv-details-row">
+                  <div class="inv-bill-to">
+                    <div class="inv-section-label">BILL TO</div>
+                    <div class="inv-client-name">{{ selectedClient?.name || '—' }}</div>
+                    <div class="inv-meta" v-if="selectedClient?.email">{{ selectedClient.email }}</div>
+                    <div class="inv-meta" v-if="selectedClient?.phone">{{ selectedClient.phone }}</div>
+                    <div class="inv-meta" v-if="selectedClient?.address">{{ selectedClient.address }}</div>
+                  </div>
+                  <div class="inv-dates">
+                    <div><span class="inv-section-label">DATE</span><span>{{ formatDateDisplay(form.invoice_date) }}</span></div>
+                    <div><span class="inv-section-label">DUE</span><span>{{ formatDateDisplay(form.due_date) }}</span></div>
+                    <div><span class="inv-section-label">TERMS</span><span>{{ selectedTermLabel }}</span></div>
+                  </div>
+                </div>
+
+                <!-- Line Items Table -->
+                <table class="inv-table">
+                  <thead>
+                    <tr>
+                      <th class="text-left">Item</th>
+                      <th>Qty</th>
+                      <th>Unit Price</th>
+                      <th>Discount</th>
+                      <th>Tax</th>
+                      <th class="text-right">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="(line, i) in validLines" :key="i">
+                      <td class="text-left">{{ getProductName(line.product_id) }}</td>
+                      <td>{{ line.qty }}</td>
+                      <td>₱{{ fmt(line.final_price) }}</td>
+                      <td>{{ line.line_discount_value > 0 ? line.line_discount_value + '%' : '—' }}</td>
+                      <td>{{ line.tax_rate > 0 ? line.tax_rate + '%' : '—' }}</td>
+                      <td class="text-right">₱{{ fmt(lineAmount(line)) }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <!-- Totals -->
+                <div class="inv-totals">
+                  <div class="inv-t-row"><span>Subtotal</span><span>₱{{ fmt(totals.subtotal) }}</span></div>
+                  <div class="inv-t-row" v-if="totals.discount_total > 0"><span>Discount</span><span>−₱{{ fmt(totals.discount_total) }}</span></div>
+                  <div class="inv-t-row" v-if="totals.tax_total > 0"><span>Tax</span><span>₱{{ fmt(totals.tax_total) }}</span></div>
+                  <div class="inv-t-row grand"><span>Total Due</span><span>₱{{ fmt(totals.grand_total) }}</span></div>
+                </div>
+
+                <!-- Notes -->
+                <div v-if="form.notes" class="inv-notes">
+                  <div class="inv-section-label">NOTES</div>
+                  <p>{{ form.notes }}</p>
+                </div>
+
+                <!-- Footer -->
+                <div class="inv-footer">
+                  <p>Thank you for your business!</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
+    <!-- ── Toasts ── -->
     <Teleport to="body">
       <Transition name="gs-toast">
         <div v-if="successMessage" class="gs-toast gs-toast-success">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/>
-            <path d="M5.5 8l2 2 3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 8l2 2 3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
           {{ successMessage }}
         </div>
       </Transition>
       <Transition name="gs-toast">
         <div v-if="errorMessage" class="gs-toast gs-toast-error">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/>
-            <path d="M8 5v3.5M8 11h.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-          </svg>
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/><path d="M8 5v3.5M8 11h.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
           {{ errorMessage }}
         </div>
       </Transition>
     </Teleport>
+
   </div>
 </template>
 
@@ -364,54 +323,54 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ApiService from '../services/api.js'
 import { useOrganizationStore } from '../stores/organization.js'
+import { useAuthStore } from '../stores/auth.js'
 
 const router = useRouter()
 const orgStore = useOrganizationStore()
+const authStore = useAuthStore()
 
-// Default tax rate from org settings (Philippine VAT = 12%)
-const defaultTaxRate = computed(() => {
-  return orgStore.settings?.default_tax_rate ?? 12
-})
+// ── Organisation info for print preview ──
+const orgName = computed(() => orgStore.organization?.name || orgStore.settings?.org_name || 'Your Company')
+const orgAddress = computed(() => orgStore.settings?.address || '')
+const orgPhone = computed(() => orgStore.settings?.phone || '')
+const orgEmail = computed(() => orgStore.settings?.email || authStore.userEmail || '')
 
-// State Management
+// ── State ──
 const clients = ref([])
 const products = ref([])
-const isSubmitting = ref(false)
-const submitAction = ref('')
+const isBusy = ref(false)
+const action = ref('')
 const successMessage = ref('')
 const errorMessage = ref('')
-const clientFormErrors = ref({})
+const formErrors = ref({})
+const showPreview = ref(false)
+const printArea = ref(null)
 
-// Computed Properties
-const hasAuthToken = computed(() => {
-  return !!localStorage.getItem('auth_token')
-})
+const defaultTax = computed(() => orgStore.settings?.default_tax_rate ?? 12)
 
-// Invoice Form Data
-const invoiceForm = ref({
+// ── Form ──
+const form = ref({
   client_id: '',
   invoice_date: new Date().toISOString().split('T')[0],
   due_date: '',
   terms: 'net_30',
   notes: '',
-  lines: [
-    {
-      product_id: '',
-      qty: 1,
-      catalog_price: 0,
-      final_price: 0,
-      line_discount_type: 'percent',
-      line_discount_value: 0,
-      tax_rate: 0
-    }
-  ],
-  invoice_discount: {
-    type: 'percent',
-    value: 0
-  }
+  lines: [emptyLine()],
+  invoice_discount: { type: 'percent', value: 0 }
 })
 
-// Terms options
+function emptyLine() {
+  return {
+    product_id: '',
+    qty: 1,
+    catalog_price: 0,
+    final_price: 0,
+    line_discount_type: 'percent',
+    line_discount_value: 0,
+    tax_rate: defaultTax.value ?? 12
+  }
+}
+
 const termsOptions = [
   { value: 'due_on_receipt', label: 'Due on Receipt' },
   { value: 'net_7', label: 'Net 7 Days' },
@@ -421,918 +380,686 @@ const termsOptions = [
   { value: 'custom', label: 'Custom' }
 ]
 
-// Calculate due date based on terms
-const calculateDueDate = () => {
-  const invoiceDate = new Date(invoiceForm.value.invoice_date)
-  let daysToAdd = 30
-  
-  switch(invoiceForm.value.terms) {
-    case 'due_on_receipt': daysToAdd = 0; break
-    case 'net_7': daysToAdd = 7; break
-    case 'net_15': daysToAdd = 15; break
-    case 'net_30': daysToAdd = 30; break
-    case 'net_60': daysToAdd = 60; break
-    case 'custom': return // Don't auto-calculate for custom
-    default: daysToAdd = 30
-  }
-  
-  const dueDate = new Date(invoiceDate)
-  dueDate.setDate(dueDate.getDate() + daysToAdd)
-  invoiceForm.value.due_date = dueDate.toISOString().split('T')[0]
-}
+// ── Computed helpers ──
+const isValid = computed(() =>
+  form.value.client_id &&
+  form.value.lines.length > 0 &&
+  form.value.lines.every(l => l.product_id && l.qty > 0 && l.final_price >= 0)
+)
 
-// Initialize due date
-calculateDueDate()
+const validLines = computed(() => form.value.lines.filter(l => l.product_id && l.qty > 0))
 
-// Calculated Totals
-const calculatedTotals = ref({
-  subtotal: 0,
-  discount_total: 0,
-  tax_total: 0,
-  grand_total: 0,
-  has_manual_pricing: false
-})
+const selectedClient = computed(() => clients.value.find(c => c.id === form.value.client_id) || null)
 
-// Computed Properties
-const isFormValid = computed(() => {
-  return invoiceForm.value.client_id && 
-         invoiceForm.value.lines.length > 0 &&
-         invoiceForm.value.lines.every(line => 
-           line.product_id && line.qty > 0 && line.final_price >= 0
-         )
-})
+const selectedTermLabel = computed(() => termsOptions.find(t => t.value === form.value.terms)?.label || form.value.terms)
 
-// Lifecycle
-onMounted(async () => {
-  // Load org settings first to get default tax rate
-  await orgStore.loadSettings()
-  
-  // Set default tax rate on initial line
-  if (invoiceForm.value.lines.length > 0) {
-    invoiceForm.value.lines[0].tax_rate = defaultTaxRate.value
-  }
-  
-  await Promise.all([
-    loadClients(),
-    loadProducts()
-  ])
-})
-
-// Watchers
-watch(() => invoiceForm.value.lines, () => {
-  calculateTotals()
-}, { deep: true })
-
-watch(() => invoiceForm.value.invoice_discount, () => {
-  calculateTotals()
-}, { deep: true })
-
-// Methods
-const loadClients = async () => {
-  try {
-    console.log('Loading clients...')
-    const token = localStorage.getItem('auth_token')
-    console.log('Auth token present:', !!token)
-    
-    const response = await ApiService.getClients()
-    console.log('Clients API response:', response)
-    clients.value = response || []
-    console.log('Loaded clients count:', clients.value.length)
-  } catch (err) {
-    console.error('Error loading clients:', err)
-    if (err.response?.status === 401) {
-      errorMessage.value = 'Please log in to load clients'
-    } else {
-      errorMessage.value = `Failed to load clients: ${err.response?.data?.message || err.message}`
-    }
-  }
-}
-
-const loadProducts = async () => {
-  try {
-    console.log('Loading products...')
-    const token = localStorage.getItem('auth_token')
-    console.log('Auth token present:', !!token)
-    
-    const response = await ApiService.getInventory()
-    console.log('Inventory API response:', response)
-    products.value = response.data || []
-    console.log('Loaded products count:', products.value.length)
-  } catch (err) {
-    console.error('Error loading products:', err)
-    if (err.response?.status === 401) {
-      errorMessage.value = 'Please log in to load inventory'
-    } else {
-      errorMessage.value = `Failed to load inventory: ${err.response?.data?.message || err.message}`
-    }
-  }
-}
-
-// Check if product is out of stock
-const isOutOfStock = (product) => {
-  const qty = parseInt(product.qty_on_hand) || 0
-  // Services (unit = 'Service' or 'Hour') are never out of stock
-  if (product.unit === 'Service' || product.unit === 'Hour') {
-    return false
-  }
-  return qty <= 0
-}
-
-// Available products sorted with in-stock first, then out of stock
-const availableProducts = computed(() => {
-  return [...products.value].sort((a, b) => {
-    const aOutOfStock = isOutOfStock(a)
-    const bOutOfStock = isOutOfStock(b)
-    if (aOutOfStock && !bOutOfStock) return 1
-    if (!aOutOfStock && bOutOfStock) return -1
+const sortedProducts = computed(() =>
+  [...products.value].sort((a, b) => {
+    const aOos = isOutOfStock(a), bOos = isOutOfStock(b)
+    if (aOos !== bOos) return aOos ? 1 : -1
     return a.name.localeCompare(b.name)
   })
+)
+
+// ── Totals (reactive computed) ──
+const totals = computed(() => {
+  let subtotal = 0, lineDisc = 0, tax = 0, manual = false
+  form.value.lines.forEach(l => {
+    if (!l.qty || !l.final_price) return
+    const base = l.qty * l.final_price
+    subtotal += base
+    if (Math.abs(l.final_price - l.catalog_price) > 0.01) manual = true
+    let ld = 0
+    if (l.line_discount_value > 0) {
+      ld = l.line_discount_type === 'percent'
+        ? base * l.line_discount_value / 100
+        : Math.min(l.line_discount_value, base)
+    }
+    lineDisc += ld
+    tax += (base - ld) * ((l.tax_rate || 0) / 100)
+  })
+  let invDisc = 0
+  const afterLineDisc = subtotal - lineDisc
+  if (form.value.invoice_discount.value > 0) {
+    invDisc = form.value.invoice_discount.type === 'percent'
+      ? afterLineDisc * form.value.invoice_discount.value / 100
+      : Math.min(form.value.invoice_discount.value, afterLineDisc)
+  }
+  const totalDisc = lineDisc + invDisc
+  return {
+    subtotal,
+    discount_total: totalDisc,
+    tax_total: tax,
+    grand_total: subtotal - totalDisc + tax,
+    has_manual_pricing: manual
+  }
 })
 
-const validateClient = () => {
-  clientFormErrors.value = {}
-  if (!invoiceForm.value.client_id) {
-    clientFormErrors.value.client_id = 'Please select a client'
+// ── Line helpers ──
+function lineAmount(l) {
+  if (!l.qty || !l.final_price) return 0
+  const base = l.qty * l.final_price
+  let disc = 0
+  if (l.line_discount_value > 0) {
+    disc = l.line_discount_type === 'percent'
+      ? base * l.line_discount_value / 100
+      : Math.min(l.line_discount_value, base)
   }
+  return (base - disc) + (base - disc) * ((l.tax_rate || 0) / 100)
 }
 
-const updateLineFromProduct = (index) => {
-  const line = invoiceForm.value.lines[index]
+function addLine() { form.value.lines.push(emptyLine()) }
+
+function removeLine(i) {
+  if (form.value.lines.length > 1) form.value.lines.splice(i, 1)
+}
+
+function onProductChange(i) {
+  const line = form.value.lines[i]
   const product = products.value.find(p => p.id === line.product_id)
-  
-  if (product) {
-    // Check if product is out of stock (unless it's a service)
-    if (isOutOfStock(product)) {
-      errorMessage.value = `"${product.name}" is out of stock and cannot be added to the invoice.`
-      line.product_id = '' // Reset selection
-      setTimeout(() => { errorMessage.value = '' }, 4000)
-      return
-    }
-    
-    line.catalog_price = parseFloat(product.catalog_price)
-    line.final_price = parseFloat(product.catalog_price)
-    calculateLineTotal(index)
+  if (!product) return
+  if (isOutOfStock(product)) {
+    errorMessage.value = `"${product.name}" is out of stock`
+    line.product_id = ''
+    return
   }
+  line.catalog_price = parseFloat(product.catalog_price) || 0
+  line.final_price = line.catalog_price
 }
 
-const calculateLineTotal = (index) => {
-  // Trigger reactivity
-  const line = invoiceForm.value.lines[index]
-  if (line.qty && line.final_price) {
-    calculateTotals()
-  }
+function isOutOfStock(p) {
+  if (p.unit === 'Service' || p.unit === 'Hour') return false
+  return (parseInt(p.qty_on_hand) || 0) <= 0
 }
 
-const getLineTotal = (line) => {
-  if (!line.qty || !line.final_price) return 0
-  
-  const baseTotal = line.qty * line.final_price
-  let discountAmount = 0
-  
-  if (line.line_discount_value > 0) {
-    if (line.line_discount_type === 'percent') {
-      discountAmount = baseTotal * (line.line_discount_value / 100)
-    } else {
-      discountAmount = Math.min(line.line_discount_value, baseTotal)
-    }
-  }
-  
-  const afterDiscount = baseTotal - discountAmount
-  const taxAmount = afterDiscount * ((line.tax_rate || 0) / 100)
-  
-  return afterDiscount + taxAmount
+function recalc() { /* totals is a computed — this exists so @input="recalc" is valid in template */ }
+
+// ── Due date auto-calc ──
+function calculateDueDate() {
+  if (form.value.terms === 'custom') return
+  const days = { due_on_receipt: 0, net_7: 7, net_15: 15, net_30: 30, net_60: 60 }[form.value.terms] ?? 30
+  const d = new Date(form.value.invoice_date)
+  d.setDate(d.getDate() + days)
+  form.value.due_date = d.toISOString().split('T')[0]
 }
 
-const calculateTotals = () => {
-  let subtotal = 0
-  let totalLineDiscounts = 0
-  let totalTax = 0
-  let hasManualPricing = false
-
-  // Calculate line totals
-  invoiceForm.value.lines.forEach(line => {
-    if (!line.qty || !line.final_price) return
-    
-    const lineTotal = line.qty * line.final_price
-    subtotal += lineTotal
-    
-    // Check for manual pricing
-    if (Math.abs(line.final_price - line.catalog_price) > 0.01) {
-      hasManualPricing = true
-    }
-    
-    // Calculate line discount
-    if (line.line_discount_value > 0) {
-      let lineDiscount = 0
-      if (line.line_discount_type === 'percent') {
-        lineDiscount = lineTotal * (line.line_discount_value / 100)
-      } else {
-        lineDiscount = Math.min(line.line_discount_value, lineTotal)
-      }
-      totalLineDiscounts += lineDiscount
-      
-      // Calculate tax on discounted amount
-      const afterDiscount = lineTotal - lineDiscount
-      totalTax += afterDiscount * ((line.tax_rate || 0) / 100)
-    } else {
-      // Calculate tax on full amount
-      totalTax += lineTotal * ((line.tax_rate || 0) / 100)
-    }
-  })
-
-  // Calculate invoice discount
-  let invoiceDiscountAmount = 0
-  const subtotalAfterLineDiscounts = subtotal - totalLineDiscounts
-  
-  if (invoiceForm.value.invoice_discount.value > 0) {
-    if (invoiceForm.value.invoice_discount.type === 'percent') {
-      invoiceDiscountAmount = subtotalAfterLineDiscounts * (invoiceForm.value.invoice_discount.value / 100)
-    } else {
-      invoiceDiscountAmount = Math.min(invoiceForm.value.invoice_discount.value, subtotalAfterLineDiscounts)
-    }
-  }
-
-  const totalDiscounts = totalLineDiscounts + invoiceDiscountAmount
-  const grandTotal = subtotal - totalDiscounts + totalTax
-
-  calculatedTotals.value = {
-    subtotal: subtotal,
-    discount_total: totalDiscounts,
-    tax_total: totalTax,
-    grand_total: grandTotal,
-    has_manual_pricing: hasManualPricing
-  }
+// ── Format helpers ──
+function fmt(n) {
+  return (parseFloat(n) || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 }
 
-const addLine = () => {
-  invoiceForm.value.lines.push({
-    product_id: '',
-    qty: 1,
-    catalog_price: 0,
-    final_price: 0,
-    line_discount_type: 'percent',
-    line_discount_value: 0,
-    tax_rate: defaultTaxRate.value
+function getProductName(id) {
+  return products.value.find(p => p.id === id)?.name || '—'
+}
+
+function formatDateDisplay(d) {
+  if (!d) return '—'
+  return new Date(d + 'T00:00:00').toLocaleDateString('en-PH', {
+    year: 'numeric', month: 'short', day: 'numeric'
   })
 }
 
-const removeLine = (index) => {
-  if (invoiceForm.value.lines.length > 1) {
-    invoiceForm.value.lines.splice(index, 1)
-    calculateTotals()
-  }
-}
+function clearError(field) { delete formErrors.value[field] }
 
-const saveAsDraft = async () => {
-  if (!validateForm()) return
-  
-  isSubmitting.value = true
-  submitAction.value = 'draft'
-  errorMessage.value = ''
-  
-  try {
-    const invoiceData = prepareInvoiceData()
-    console.log('Saving invoice as draft:', invoiceData)
-    
-    const response = await ApiService.createInvoice(invoiceData)
-    console.log('Save draft response:', response)
-    
-    if (response && response.id) {
-      successMessage.value = 'Invoice saved as draft successfully!'
-      setTimeout(() => {
-        router.push('/invoices')
-      }, 2000)
-    } else {
-      throw new Error('Invalid response from server')
-    }
-  } catch (err) {
-    console.error('Error saving invoice:', err)
-    console.error('Full error details:', err.response)
-    
-    // Handle invoice limit error specially
-    if (err.response?.data?.upgrade_required) {
-      errorMessage.value = err.response.data.message + ' Go to Settings > Plan & Billing to upgrade.'
-    } else {
-      errorMessage.value = err.response?.data?.message || err.message || 'Failed to save invoice'
-    }
-  } finally {
-    isSubmitting.value = false
-    submitAction.value = ''
+// ── Validation ──
+function validate() {
+  formErrors.value = {}
+  if (!form.value.client_id) formErrors.value.client_id = 'Please select a client'
+  for (let i = 0; i < form.value.lines.length; i++) {
+    const l = form.value.lines[i]
+    if (!l.product_id) { errorMessage.value = `Select a product for line ${i + 1}`; return false }
+    if (l.qty < 1) { errorMessage.value = `Qty must be at least 1 for line ${i + 1}`; return false }
+    if (l.final_price < 0) { errorMessage.value = `Price cannot be negative on line ${i + 1}`; return false }
   }
-}
-
-const finalizeInvoice = async () => {
-  if (!validateForm()) return
-  
-  isSubmitting.value = true
-  submitAction.value = 'finalize'
-  errorMessage.value = ''
-  
-  try {
-    const invoiceData = prepareInvoiceData()
-    console.log('Creating and finalizing invoice:', invoiceData)
-    
-    // First create the invoice
-    const response = await ApiService.createInvoice(invoiceData)
-    console.log('Create invoice response:', response)
-    
-    if (response && response.id) {
-      // Then finalize it
-      console.log('Finalizing invoice ID:', response.id)
-      const finalizeResponse = await ApiService.finalizeInvoice(response.id)
-      console.log('Finalize response:', finalizeResponse)
-      
-      if (finalizeResponse) {
-        successMessage.value = 'Invoice finalized successfully!'
-        setTimeout(() => {
-          router.push('/invoices')
-        }, 2000)
-      } else {
-        throw new Error('Failed to finalize invoice')
-      }
-    } else {
-      throw new Error('Invalid response when creating invoice')
-    }
-  } catch (err) {
-    console.error('Error finalizing invoice:', err)
-    console.error('Full error details:', err.response)
-    
-    // Handle invoice limit error specially
-    if (err.response?.data?.upgrade_required) {
-      errorMessage.value = err.response.data.message + ' Go to Settings > Plan & Billing to upgrade.'
-    } else {
-      errorMessage.value = err.response?.data?.message || err.message || 'Failed to finalize invoice'
-    }
-  } finally {
-    isSubmitting.value = false
-    submitAction.value = ''
-  }
-}
-
-const showPrintPreview = () => {
-  // TODO: Implement print preview functionality
-  successMessage.value = 'Print preview functionality coming soon!'
-  setTimeout(() => {
-    successMessage.value = ''
-  }, 3000)
-}
-
-const validateForm = () => {
-  validateClient()
-  
-  if (!invoiceForm.value.client_id) {
-    errorMessage.value = 'Please select a client'
-    return false
-  }
-  
-  if (invoiceForm.value.lines.length === 0) {
-    errorMessage.value = 'Please add at least one line item'
-    return false
-  }
-  
-  for (let i = 0; i < invoiceForm.value.lines.length; i++) {
-    const line = invoiceForm.value.lines[i]
-    if (!line.product_id) {
-      errorMessage.value = `Please select a product for line ${i + 1}`
-      return false
-    }
-    if (line.qty < 1) {
-      errorMessage.value = `Quantity must be at least 1 for line ${i + 1}`
-      return false
-    }
-    if (line.final_price < 0) {
-      errorMessage.value = `Price cannot be negative for line ${i + 1}`
-      return false
-    }
-  }
-  
+  if (Object.keys(formErrors.value).length) { errorMessage.value = 'Please fix the errors above'; return false }
   return true
 }
 
-const prepareInvoiceData = () => {
+function buildPayload() {
   return {
-    client_id: invoiceForm.value.client_id,
-    invoice_date: invoiceForm.value.invoice_date,
-    due_date: invoiceForm.value.due_date,
-    terms: invoiceForm.value.terms,
-    notes: invoiceForm.value.notes,
-    lines: invoiceForm.value.lines.map(line => ({
-      product_id: line.product_id,
-      qty: line.qty,
-      catalog_price: line.catalog_price,
-      final_price: line.final_price,
-      line_discount_type: line.line_discount_type,
-      line_discount_value: line.line_discount_value || 0,
-      tax_rate: line.tax_rate || 0
+    client_id: form.value.client_id,
+    invoice_date: form.value.invoice_date,
+    due_date: form.value.due_date,
+    terms: form.value.terms,
+    notes: form.value.notes,
+    lines: form.value.lines.map(l => ({
+      product_id: l.product_id,
+      qty: l.qty,
+      catalog_price: l.catalog_price,
+      final_price: l.final_price,
+      line_discount_type: l.line_discount_type,
+      line_discount_value: l.line_discount_value || 0,
+      tax_rate: l.tax_rate || 0
     })),
     invoice_discount: {
-      type: invoiceForm.value.invoice_discount.type,
-      value: invoiceForm.value.invoice_discount.value || 0
+      type: form.value.invoice_discount.type,
+      value: form.value.invoice_discount.value || 0
     }
   }
 }
 
-const formatPrice = (price) => {
-  const numPrice = parseFloat(price)
-  return isNaN(numPrice) ? '0.00' : numPrice.toFixed(2)
+// ── Save as Draft ──
+async function saveDraft() {
+  if (!validate()) return
+  isBusy.value = true
+  action.value = 'draft'
+  errorMessage.value = ''
+  try {
+    const res = await ApiService.createInvoice(buildPayload())
+    if (res?.id) {
+      successMessage.value = 'Invoice saved as draft!'
+      setTimeout(() => router.push('/invoices'), 1500)
+    }
+  } catch (err) {
+    handleError(err)
+  } finally {
+    isBusy.value = false
+    action.value = ''
+  }
 }
 
-// Clear messages after timeout
-watch(() => successMessage.value, (newValue) => {
-  if (newValue) {
-    setTimeout(() => {
-      successMessage.value = ''
-    }, 5000)
+// ── Create + Finalize ──
+async function doFinalize() {
+  if (!validate()) return
+  isBusy.value = true
+  action.value = 'finalize'
+  errorMessage.value = ''
+  try {
+    const res = await ApiService.createInvoice(buildPayload())
+    if (res?.id) {
+      await ApiService.finalizeInvoice(res.id)
+      successMessage.value = 'Invoice finalized successfully!'
+      setTimeout(() => router.push('/invoices'), 1500)
+    }
+  } catch (err) {
+    handleError(err)
+  } finally {
+    isBusy.value = false
+    action.value = ''
+  }
+}
+
+function handleError(err) {
+  if (err.response?.data?.upgrade_required) {
+    errorMessage.value = err.response.data.message + ' Go to Settings > Plan & Billing to upgrade.'
+  } else {
+    errorMessage.value = err.response?.data?.message || err.message || 'Something went wrong'
+  }
+}
+
+// ── Print preview ──
+function openPreview() {
+  if (isValid.value) showPreview.value = true
+}
+
+function printPreview() {
+  const el = printArea.value
+  if (!el) return
+  const win = window.open('', '_blank', 'width=800,height=1100')
+  win.document.write(`<!DOCTYPE html><html><head><title>Invoice Preview</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; color: #1f2937; padding: 40px; }
+  .inv-header { display: flex; justify-content: space-between; margin-bottom: 32px; }
+  .inv-company { font-size: 22px; font-weight: 700; color: #111827; }
+  .inv-meta { font-size: 12px; color: #6b7280; margin-top: 2px; }
+  .inv-title-block { text-align: right; }
+  .inv-title { font-size: 32px; font-weight: 800; color: #ff6b5f; }
+  .inv-label { font-size: 11px; font-weight: 600; color: #9ca3af; text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; text-align: right; }
+  .inv-details-row { display: flex; justify-content: space-between; margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px solid #e5e7eb; }
+  .inv-section-label { font-size: 10px; font-weight: 700; color: #9ca3af; text-transform: uppercase; letter-spacing: .08em; display: block; margin-bottom: 4px; }
+  .inv-client-name { font-size: 16px; font-weight: 600; }
+  .inv-bill-to .inv-meta { font-size: 12px; color: #6b7280; margin-top: 2px; }
+  .inv-dates > div { display: flex; gap: 12px; align-items: baseline; margin-bottom: 6px; }
+  .inv-dates .inv-section-label { min-width: 50px; margin-bottom: 0; }
+  .inv-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
+  .inv-table th { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #6b7280; padding: 10px 12px; border-bottom: 2px solid #e5e7eb; text-align: center; }
+  .inv-table th.text-left { text-align: left; }
+  .inv-table th.text-right { text-align: right; }
+  .inv-table td { padding: 10px 12px; border-bottom: 1px solid #f3f4f6; font-size: 13px; text-align: center; }
+  .inv-table td.text-left { text-align: left; }
+  .inv-table td.text-right { text-align: right; font-weight: 600; }
+  .inv-totals { display: flex; flex-direction: column; align-items: flex-end; margin-bottom: 28px; }
+  .inv-t-row { display: flex; justify-content: space-between; width: 260px; padding: 6px 0; font-size: 13px; }
+  .inv-t-row.grand { border-top: 2px solid #1f2937; margin-top: 6px; padding-top: 10px; font-size: 18px; font-weight: 700; }
+  .inv-notes { margin-top: 20px; padding-top: 16px; border-top: 1px solid #e5e7eb; }
+  .inv-notes p { font-size: 12px; color: #6b7280; white-space: pre-wrap; }
+  .inv-footer { margin-top: 40px; text-align: center; font-size: 12px; color: #9ca3af; }
+  @media print { body { padding: 20px; } }
+</style></head><body>${el.innerHTML}</body></html>`)
+  win.document.close()
+  setTimeout(() => { win.print() }, 300)
+}
+
+// ── Lifecycle ──
+onMounted(async () => {
+  await orgStore.loadSettings()
+  form.value.lines[0].tax_rate = defaultTax.value
+  calculateDueDate()
+  try {
+    const [clientsRes, productsRes] = await Promise.all([
+      ApiService.getClients(),
+      ApiService.getInventory()
+    ])
+    clients.value = clientsRes || []
+    products.value = productsRes?.data || []
+  } catch (err) {
+    errorMessage.value = 'Failed to load data. Please refresh the page.'
   }
 })
 
-watch(() => errorMessage.value, (newValue) => {
-  if (newValue) {
-    setTimeout(() => {
-      errorMessage.value = ''
-    }, 7000)
-  }
-})
+// Auto-clear messages
+watch(successMessage, v => { if (v) setTimeout(() => { successMessage.value = '' }, 5000) })
+watch(errorMessage, v => { if (v) setTimeout(() => { errorMessage.value = '' }, 7000) })
 </script>
 
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&display=swap');
+</style>
+
 <style scoped>
-/* Out of stock option styling */
-.out-of-stock-option {
-  color: #9ca3af;
-  font-style: italic;
-}
+/* ══════════════════════════════════════════
+   NEW INVOICE — matches Inventory/Clients design language
+   ══════════════════════════════════════════ */
 
-select option:disabled {
-  color: #9ca3af;
-  background-color: #f3f4f6;
-}
-
-.page {
-  width: 100%;
-  padding: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  background: transparent;
-  min-height: 100vh;
+.new-invoice-page {
+  padding: 28px 32px;
+  font-family: 'DM Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   color: #1f2937;
-  /* Override global grid layout */
+  background: #f4f6fa;
+  min-height: 100vh;
   display: block !important;
   grid-template-columns: none !important;
 }
 
-/* Header */
+/* ── Page Header ── */
 .page-header {
-  background: #ffffff;
-  border-radius: 0;
-  padding: 2rem;
-  box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.1);
-  margin: 0 0 1rem 0;
-  border: none;
-  border-bottom: 1px solid #e5e7eb;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 28px;
 }
-
-.page-header h1 {
-  margin: 0 0 2rem;
-  font-size: 2rem;
+.page-eyebrow {
+  font-size: 11px;
   font-weight: 700;
-  color: #1f2937;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #ff6b5f;
+  margin-bottom: 4px;
 }
-
-/* Sections */
-.section {
-  background: #ffffff;
-  border-radius: 0;
-  padding: 0 0 2rem 0;
-  margin-bottom: 2rem;
+.page-title {
+  font-size: 28px;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0;
 }
-
-.section.card {
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  padding: 2rem;
-  box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.1);
-}
-
-.section h2 {
-  margin: 0 0 1.5rem;
-  font-size: 1.5rem;
-  font-weight: 600;
-  color: #1f2937;
-}
-
-/* Client Selection */
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.field-label {
-  font-weight: 500;
-  color: #374151;
-  font-size: 0.875rem;
-}
-
-.field-hint {
-  font-size: 0.75rem;
-  color: #9ca3af;
-}
-
-/* Invoice Details Grid */
-.invoice-details-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1.5rem;
-}
-
-@media (max-width: 1024px) {
-  .invoice-details-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 640px) {
-  .invoice-details-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.client-selector {
+.btn-back {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  background: #ffffff;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  padding: 0.75rem;
-  transition: all 0.2s;
-}
-
-.client-selector:has(select:focus) {
-  border-color: #ff6b5f;
-  box-shadow: 0 0 0 3px rgba(255, 107, 95, 0.1);
-}
-
-.client-selector.has-error {
-  border-color: #ef4444;
-}
-
-.client-selector i {
-  color: #6b7280;
-  font-size: 1rem;
-}
-
-.client-selector .input {
-  border: none;
-  padding: 0;
-  background: transparent;
-  flex: 1;
-}
-
-.client-selector .input:focus {
-  box-shadow: none;
-}
-
-/* Textarea */
-.textarea {
-  resize: vertical;
-  min-height: 80px;
-  font-family: inherit;
-}
-
-/* Readonly input */
-.input.readonly {
-  background: #f9fafb;
-  color: #6b7280;
-}
-
-/* Line Items */
-.line-items-header {
-  margin-bottom: 1rem;
-}
-
-.grid-header {
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr 1fr auto;
-  gap: 0.75rem;
-  padding: 0.75rem;
-  background: #f9fafb;
-  border-radius: 8px;
-  font-weight: 600;
-  color: #374151;
-  font-size: 0.875rem;
-}
-
-.line-items {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.line-item {
+  gap: 8px;
+  padding: 10px 18px;
   border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  padding: 0.75rem;
-  background: #ffffff;
-}
-
-.line-grid {
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr 1fr auto;
-  gap: 0.75rem;
-  align-items: center;
-}
-
-.price-input, .qty-input, .discount-input, .tax-input {
-  text-align: right;
-}
-
-.line-total {
-  text-align: right;
+  border-radius: 10px;
+  background: #fff;
+  color: #374151;
+  font-size: 14px;
   font-weight: 600;
-  color: #059669;
-  padding: 0.5rem;
-}
-
-.btn-remove {
-  width: 2.5rem;
-  height: 2.5rem;
-  border: none;
-  border-radius: 6px;
-  background: #fee2e2;
-  color: #dc2626;
   cursor: pointer;
-  transition: all 0.2s;
+  font-family: inherit;
+  transition: all .15s;
+}
+.btn-back:hover { background: #f8fafc; border-color: #cbd5e1; }
+
+/* ── Cards ── */
+.card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  padding: 28px 32px;
+  margin-bottom: 20px;
+  box-shadow: 0 2px 8px rgba(17, 24, 39, 0.04);
+}
+.card.compact { padding: 24px 32px; }
+
+.card-head {
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 18px;
+  color: #0f172a;
+  margin-bottom: 24px;
 }
-
-.btn-remove:hover:not(:disabled) {
-  background: #fecaca;
-}
-
-.btn-remove:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* Divider */
-.divider {
-  height: 1px;
-  background: #e5e7eb;
-  margin: 1.5rem 0;
-}
-
-/* Add Line Button */
-.btn-add-line {
+.card-head i { color: #ff6b5f; font-size: 18px; }
+.card-head .btn-add {
+  margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1rem;
+  gap: 8px;
+  padding: 10px 16px;
   border: 1px dashed #ff6b5f;
+  border-radius: 10px;
   background: transparent;
   color: #ff6b5f;
-  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s;
-  font-weight: 500;
+  font-family: inherit;
+  transition: background .15s;
 }
+.card-head .btn-add:hover { background: rgba(255,107,95,.06); }
 
-.btn-add-line:hover:not(:disabled) {
-  background: rgba(255, 107, 95, 0.05);
-}
-
-.btn-add-line:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-/* Totals Section */
-.totals-section {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.invoice-settings {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.setting-item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.setting-item label {
-  font-weight: 500;
-  color: #374151;
-  font-size: 0.875rem;
-}
-
-.discount-controls {
-  display: flex;
-  gap: 0.5rem;
-  max-width: 300px;
-}
-
-.discount-type {
-  flex: 1;
-}
-
-.discount-value {
-  flex: 2;
-}
-
-.totals-display {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.totals-grid {
+/* ── Details Grid ── */
+.details-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2rem;
-  min-width: 600px;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
 }
 
-.totals-left, .totals-right {
-  background: #ffffff;
+/* ── Fields ── */
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field-label { font-size: 14px; font-weight: 600; color: #374151; }
+.field-label .req { color: #ef4444; }
+.field-hint { font-size: 12px; color: #9ca3af; margin-top: 2px; }
+.field-error { font-size: 12px; color: #ef4444; }
+
+.select-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  padding: 0 14px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.select-wrap:focus-within { border-color: #ff6b5f; box-shadow: 0 0 0 3px rgba(255,107,95,.1); }
+.select-wrap.has-error { border-color: #ef4444; }
+.select-wrap i { color: #94a3b8; }
+.select-wrap .input { border: none; padding-left: 0; }
+.select-wrap .input:focus { box-shadow: none; }
+
+.input {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  font-size: 14px;
+  color: #0f172a;
+  background: #fff;
+  font-family: inherit;
+  transition: border-color .15s, box-shadow .15s;
+}
+.input:focus { outline: none; border-color: #ff6b5f; box-shadow: 0 0 0 3px rgba(255,107,95,.1); }
+.input:disabled, .input.muted { background: #f9fafb; color: #94a3b8; }
+.input:read-only { background: #f9fafb; color: #6b7280; }
+.input.num { text-align: right; padding: 10px 10px; }
+.input.sm { max-width: 130px; }
+textarea.input { resize: vertical; min-height: 80px; font-family: inherit; }
+
+/* ── Lines Table (desktop) ── */
+.lines-table-wrap { overflow-x: auto; }
+.lines-table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.lines-table thead th {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: #374151;
+  padding: 13px 12px;
+  background: #f9fafb;
+  border-bottom: 2px solid #e5e7eb;
+  white-space: nowrap;
+}
+.lines-table thead th:first-child { border-radius: 8px 0 0 0; }
+.lines-table thead th:last-child { border-radius: 0 8px 0 0; }
+.col-product { width: 26%; text-align: left; }
+.col-num { width: 12%; }
+.col-sm { width: 9%; }
+.col-act { width: 44px; }
+.text-right { text-align: right !important; }
+
+.line-row td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #f3f4f6;
+  vertical-align: middle;
+}
+.line-row .input { font-size: 14px; padding: 10px 10px; }
+.amount-cell {
+  text-align: right;
+  font-weight: 700;
+  color: #ff6b5f;
+  font-size: 14px;
+  white-space: nowrap;
+  padding-right: 14px !important;
+}
+
+.btn-icon {
+  width: 32px; height: 32px;
+  border: none; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: all .15s;
+  background: transparent; color: #94a3b8;
+}
+.btn-icon.danger:hover:not(:disabled) { background: #fef2f2; color: #ef4444; }
+.btn-icon:disabled { opacity: .35; cursor: not-allowed; }
+
+/* ── Lines Mobile ── */
+.lines-mobile { display: none; }
+.line-card-mobile {
   border: 1px solid #e5e7eb;
   border-radius: 12px;
-  padding: 1.5rem;
+  padding: 18px;
+  margin-bottom: 12px;
+}
+.mobile-row { margin-bottom: 12px; }
+.mobile-row label, .mobile-row-grid label {
+  font-size: 12px; font-weight: 600; color: #374151; display: block; margin-bottom: 6px;
+}
+.mobile-row-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.mobile-row.between { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0; }
+.mobile-amount { font-size: 15px; font-weight: 700; color: #059669; }
+.btn-add-mobile {
+  width: 100%; padding: 10px; border: 1px dashed #ff6b5f; border-radius: 10px;
+  background: transparent; color: #ff6b5f; font-weight: 600; font-size: 13px; cursor: pointer; margin-top: 4px;
 }
 
-.total-row {
+/* ── Discount + Totals ── */
+.totals-layout {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 40px;
+  flex-wrap: wrap;
+}
+.discount-section { min-width: 240px; }
+.discount-row { display: flex; gap: 10px; margin-top: 8px; }
+.totals-block {
+  min-width: 300px;
+  background: #f8fafc;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  padding: 20px 24px;
+}
+.t-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-size: 14px;
+  color: #374151;
+}
+.t-row.discount { color: #dc2626; }
+.t-row.grand {
+  border-top: 2px solid #e5e7eb;
+  margin-top: 8px;
+  padding-top: 12px;
+  font-size: 16px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+/* ── Action Bar ── */
+.action-bar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0.5rem 0;
-  border-bottom: 1px dashed #f3f4f6;
+  padding: 24px 0 12px;
+  gap: 16px;
 }
+.action-right { display: flex; gap: 12px; flex-wrap: wrap; }
 
-.total-row:last-child {
-  border-bottom: none;
-}
-
-.total-row.grand-total {
-  border-top: 2px solid #e5e7eb;
-  padding-top: 1rem;
-  margin-top: 0.5rem;
-  font-weight: 700;
-  font-size: 1.125rem;
-  color: #1f2937;
-}
-
-/* Action Buttons */
-.footer-actions {
-  display: flex;
-  gap: 1rem;
-  flex-wrap: wrap;
-  margin-top: 2rem;
-}
-
-/* Form Elements */
-.input {
-  width: 100%;
-  padding: 0.75rem;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  font-size: 1rem;
-  transition: all 0.2s;
-  background: #ffffff;
-  color: #1f2937;
-}
-
-.input:focus {
-  outline: none;
-  border-color: #ff6b5f;
-  box-shadow: 0 0 0 3px rgba(255, 107, 95, 0.1);
-}
-
-.input:read-only {
-  background: #f9fafb;
-  color: #6b7280;
-}
-
-.input::placeholder {
-  color: #9ca3af;
-}
-
-/* Buttons */
+/* ── Buttons ── */
 .btn {
-  display: inline-flex;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 10px 20px; border: none; border-radius: 10px;
+  font-size: 14px; font-weight: 700; cursor: pointer; transition: all .15s;
+  white-space: nowrap; font-family: inherit;
+}
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn.primary { background: #ff6b5f; color: #fff; box-shadow: 0 4px 12px rgba(255,107,95,.25); }
+.btn.primary:hover:not(:disabled) { background: #ff5a4d; transform: translateY(-1px); box-shadow: 0 6px 18px rgba(255,107,95,.35); }
+.btn.secondary { background: #0f172a; color: #fff; }
+.btn.secondary:hover:not(:disabled) { background: #1e293b; }
+.btn.outline { background: transparent; border: 1px solid #d1d5db; color: #475569; }
+.btn.outline:hover:not(:disabled) { background: #f8fafc; border-color: #94a3b8; }
+.btn.ghost { background: transparent; color: #64748b; }
+.btn.ghost:hover:not(:disabled) { background: #f1f5f9; }
+.btn.sm { padding: 7px 12px; font-size: 12.5px; }
+
+.spin {
+  width: 14px; height: 14px;
+  border: 2px solid transparent; border-top-color: currentColor;
+  border-radius: 50%; animation: spin .6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ══════════════════════════════════════════
+   PRINT PREVIEW MODAL
+   ══════════════════════════════════════════ */
+.preview-overlay {
+  position: fixed; inset: 0; z-index: 10000;
+  background: rgba(15,23,42,.55);
+  backdrop-filter: blur(4px);
+  display: flex; justify-content: center; align-items: flex-start;
+  padding: 40px 24px;
+  overflow-y: auto;
+}
+.preview-container {
+  background: #fff;
+  border-radius: 16px;
+  width: 100%;
+  max-width: 820px;
+  box-shadow: 0 25px 50px rgba(0,0,0,.2);
+  overflow: hidden;
+}
+.preview-toolbar {
+  display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1.5rem;
-  border: none;
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s;
-  text-decoration: none;
-  font-size: 0.875rem;
+  padding: 16px 24px;
+  border-bottom: 1px solid #e5e7eb;
+  background: #f8fafc;
 }
-
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.preview-toolbar h3 {
+  font-size: 15px; font-weight: 700; color: #0f172a; margin: 0;
+  display: flex; align-items: center; gap: 8px;
 }
+.preview-toolbar h3 i { color: #ff6b5f; }
+.preview-actions { display: flex; gap: 8px; align-items: center; }
+.preview-scroll { max-height: calc(100vh - 180px); overflow-y: auto; }
 
-.btn.primary {
-  background: #ff6b5f;
-  color: white;
+/* ── Invoice Paper (inside preview) ── */
+.invoice-paper {
+  padding: 48px;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #1f2937;
 }
-
-.btn.primary:hover:not(:disabled) {
-  background: #ff5a4d;
-  transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(255, 107, 95, 0.3);
+.inv-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 32px;
 }
+.inv-company { font-size: 22px; font-weight: 700; color: #111827; }
+.inv-meta { font-size: 12px; color: #6b7280; margin-top: 2px; }
+.inv-title-block { text-align: right; }
+.inv-title { font-size: 32px; font-weight: 800; color: #ff6b5f; }
+.inv-label { font-size: 11px; font-weight: 600; color: #9ca3af; text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; }
 
-.btn.secondary {
-  background: #f3f4f6;
-  color: #374151;
+.inv-details-row {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 28px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #e5e7eb;
 }
-
-.btn.secondary:hover:not(:disabled) {
-  background: #e5e7eb;
+.inv-section-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: #9ca3af;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  display: block;
+  margin-bottom: 4px;
 }
+.inv-client-name { font-size: 16px; font-weight: 600; }
+.inv-bill-to .inv-meta { font-size: 12px; color: #6b7280; margin-top: 2px; }
+.inv-dates > div { display: flex; gap: 12px; align-items: baseline; margin-bottom: 6px; }
+.inv-dates .inv-section-label { min-width: 50px; margin-bottom: 0; }
 
-/* Error Messages */
-.error-message {
-  color: #ef4444;
-  font-size: 0.875rem;
-  margin-top: 0.25rem;
+.inv-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
+.inv-table th {
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+  color: #6b7280; padding: 10px 12px; border-bottom: 2px solid #e5e7eb; text-align: center;
 }
+.inv-table th.text-left { text-align: left; }
+.inv-table th.text-right { text-align: right; }
+.inv-table td { padding: 10px 12px; border-bottom: 1px solid #f3f4f6; font-size: 13px; text-align: center; }
+.inv-table td.text-left { text-align: left; }
+.inv-table td.text-right { text-align: right; font-weight: 600; }
 
+.inv-totals { display: flex; flex-direction: column; align-items: flex-end; margin-bottom: 28px; }
+.inv-t-row { display: flex; justify-content: space-between; width: 260px; padding: 6px 0; font-size: 13px; }
+.inv-t-row.grand { border-top: 2px solid #1f2937; margin-top: 6px; padding-top: 10px; font-size: 18px; font-weight: 700; }
 
+.inv-notes { margin-top: 20px; padding-top: 16px; border-top: 1px solid #e5e7eb; }
+.inv-notes p { font-size: 12px; color: #6b7280; white-space: pre-wrap; }
+.inv-footer { margin-top: 40px; text-align: center; font-size: 12px; color: #9ca3af; }
 
-/* Spinner Animation */
-.spinner {
-  width: 1rem;
-  height: 1rem;
-  border: 2px solid transparent;
-  border-top: 2px solid currentColor;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
+/* ── Modal Transition ── */
+.modal-fade-enter-active { transition: all .25s ease; }
+.modal-fade-leave-active { transition: all .2s ease; }
+.modal-fade-enter-from, .modal-fade-leave-to { opacity: 0; }
+.modal-fade-enter-from .preview-container { transform: translateY(16px) scale(.97); }
+.modal-fade-leave-to .preview-container { transform: translateY(8px); }
+
+/* ══════════════════════════════════════════
+   RESPONSIVE
+   ══════════════════════════════════════════ */
+@media (max-width: 1024px) {
+  .details-grid { grid-template-columns: repeat(2, 1fr); }
 }
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Responsive Design */
-@media (max-width: 1200px) {
-  .totals-grid {
-    grid-template-columns: 1fr;
-    min-width: auto;
-    max-width: 500px;
-  }
-}
-
 @media (max-width: 768px) {
-  .page-header {
-    padding: 1.5rem;
-  }
-
-  .section.card {
-    padding: 1.5rem;
-  }
-
-  .line-grid, .grid-header {
-    grid-template-columns: 1fr;
-    gap: 0.5rem;
-    text-align: left;
-  }
-
-  .grid-header {
-    display: none;
-  }
-
-  .line-item {
-    padding: 1rem;
-  }
-
-  .line-grid > * {
-    margin-bottom: 0.5rem;
-  }
-
-  .line-total, .price-input, .qty-input, .discount-input, .tax-input {
-    text-align: left;
-  }
-
-  .footer-actions {
-    flex-direction: column;
-  }
-
-  .btn {
-    justify-content: center;
-  }
+  .new-invoice-page { padding: 20px 16px; }
+  .card { padding: 20px; }
+  .page-header { flex-direction: column; gap: 12px; }
+  .details-grid { grid-template-columns: 1fr; }
+  .lines-table-wrap { display: none; }
+  .lines-mobile { display: block; }
+  .totals-layout { flex-direction: column; }
+  .totals-block { width: 100%; }
+  .action-bar { flex-direction: column; }
+  .action-right { width: 100%; justify-content: stretch; }
+  .action-right .btn { flex: 1; justify-content: center; }
+  .mobile-row-grid { grid-template-columns: 1fr 1fr; }
+  .preview-overlay { padding: 16px; }
+  .invoice-paper { padding: 24px; }
+  .inv-header { flex-direction: column; gap: 12px; }
+  .inv-title-block { text-align: left; }
+  .inv-details-row { flex-direction: column; gap: 16px; }
 }
 </style>

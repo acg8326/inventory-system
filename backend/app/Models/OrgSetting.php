@@ -20,6 +20,7 @@ class OrgSetting extends Model
         'invoice_customization_enabled',
         'default_pricing_mode',
         'default_tax_rate',
+        'low_stock_threshold',
         'inventory_mode',
         'allow_stock_restoration',
         'require_void_approval',
@@ -36,6 +37,7 @@ class OrgSetting extends Model
             'allow_stock_restoration' => 'boolean',
             'require_void_approval' => 'boolean',
             'void_time_limit_hours' => 'integer',
+            'low_stock_threshold' => 'integer',
             'default_tax_rate' => 'decimal:2',
         ];
     }
