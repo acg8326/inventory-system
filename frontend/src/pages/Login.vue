@@ -172,12 +172,14 @@ const error = ref('')
 const isLoading = ref(false)
 const showPassword = ref(false)
 const focusedField = ref(null)
+const submitted = ref(false)
 
 const isFormValid = computed(() =>
   form.value.email && form.value.password && Object.keys(errors.value).length === 0
 )
 
 function validateField(field) {
+  if (!submitted.value) return
   const validation = validateFieldUtil(loginSchema, field, form.value[field])
   if (validation.valid) delete errors.value[field]
   else errors.value[field] = validation.error
@@ -188,6 +190,7 @@ function clearFieldError(field) {
 }
 
 async function handleLogin() {
+  submitted.value = true
   error.value = ''
   errors.value = {}
   try {
@@ -198,10 +201,11 @@ async function handleLogin() {
   }
   isLoading.value = true
   try {
-    const result = await authStore.login({ email: form.value.email, password: form.value.password })
+    const result = await authStore.login(
+      { email: form.value.email, password: form.value.password },
+      { remember: form.value.remember }
+    )
     if (result.success) {
-      if (form.value.remember) localStorage.setItem('remember_email', form.value.email)
-      else localStorage.removeItem('remember_email')
       await router.push(route.query.redirect || '/')
     } else {
       error.value = result.error
@@ -214,8 +218,6 @@ async function handleLogin() {
 }
 
 onMounted(() => {
-  const saved = localStorage.getItem('remember_email')
-  if (saved) { form.value.email = saved; form.value.remember = true }
   document.getElementById('email')?.focus()
 })
 

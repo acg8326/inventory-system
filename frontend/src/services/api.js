@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { getAuthToken, clearAuthData } from '../utils/storage.js'
 
 // API Configuration
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
@@ -16,7 +17,7 @@ const apiClient = axios.create({
 // Request interceptor to add auth token
 apiClient.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem('auth_token')
+    const token = getAuthToken()
     if (token) {
       config.headers.Authorization = `Bearer ${token}`
     }
@@ -45,9 +46,8 @@ apiClient.interceptors.response.use(
     }
 
     if (error.response?.status === 401) {
-      // Clear token and redirect to login
-      localStorage.removeItem('auth_token')
-      localStorage.removeItem('user_data')
+      // Clear all auth data and redirect to login
+      clearAuthData()
       window.location.href = '/login'
     }
     return Promise.reject(error)
@@ -70,7 +70,7 @@ class ApiService {
 
   async logout() {
     try {
-      console.log('Attempting logout with token:', localStorage.getItem('auth_token'))
+      console.log('Attempting logout with token:', getAuthToken())
       const response = await apiClient.post('/logout')
       console.log('Logout response:', response.data)
       return response.data

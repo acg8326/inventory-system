@@ -493,6 +493,7 @@ const showPassword = ref(false)
 const showConfirmPassword = ref(false)
 const checkingOrgName = ref(false)
 const selectedPlanDetails = ref(null)
+const submitted = ref(false)
 
 const businessTypes = [
   { value: 'service', label: 'Service', icon: '🔧', desc: 'Consulting, repairs, freelance' },
@@ -572,6 +573,7 @@ const isFormValid = computed(() =>
 )
 
 async function validateField(field) {
+  if (!submitted.value && field !== 'org_name') return
   if (field === 'org_name') { await validateOrgName(); return }
   try {
     if (field === 'password_confirmation') registerSchema.validateSyncAt(field, form.value)
@@ -596,6 +598,7 @@ async function validateOrgName() {
 function clearFieldError(field) { if (errors.value[field]) delete errors.value[field] }
 
 function nextStep() {
+  submitted.value = true
   const fields = ['name', 'email', 'password', 'password_confirmation']
   let hasErrors = false
   fields.forEach(f => { validateField(f); if (errors.value[f]) hasErrors = true })
@@ -627,6 +630,7 @@ function selectPlan(slug) {
 }
 
 async function confirmPlanAndRegister() {
+  submitted.value = true
   error.value = ''; errors.value = {}; success.value = ''
   isLoading.value = true
   try {

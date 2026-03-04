@@ -1,11 +1,12 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import ApiService from '../services/api.js'
+import { setAuthData, getAuthToken, getStoredUser, updateStoredUser, clearAuthData } from '../utils/storage.js'
 
 export const useAuthStore = defineStore('auth', () => {
   // State
   const user = ref(null)
-  const token = ref(localStorage.getItem('auth_token'))
+  const token = ref(getAuthToken())
   const isLoading = ref(false)
   const error = ref(null)
 
@@ -17,7 +18,7 @@ export const useAuthStore = defineStore('auth', () => {
   const orgId = computed(() => user.value?.org_id || null)
 
   // Actions
-  async function login(credentials) {
+  async function login(credentials, { remember = false } = {}) {
     isLoading.value = true
     error.value = null
     
@@ -28,9 +29,8 @@ export const useAuthStore = defineStore('auth', () => {
         token.value = response.access_token
         user.value = response.user
         
-        // Store in localStorage
-        localStorage.setItem('auth_token', response.access_token)
-        localStorage.setItem('user_data', JSON.stringify(response.user))
+        // Persist in localStorage or sessionStorage based on "Keep me signed in"
+        setAuthData(response.access_token, response.user, remember)
         
         return { success: true, data: response }
       } else {
@@ -55,9 +55,8 @@ export const useAuthStore = defineStore('auth', () => {
         token.value = response.access_token
         user.value = response.user
         
-        // Store in localStorage
-        localStorage.setItem('auth_token', response.access_token)
-        localStorage.setItem('user_data', JSON.stringify(response.user))
+        // New registrations always persist (keep signed in)
+        setAuthData(response.access_token, response.user, true)
         
         return { success: true, data: response }
       } else {
@@ -86,9 +85,8 @@ export const useAuthStore = defineStore('auth', () => {
       user.value = null
       error.value = null
       
-      // Clear localStorage
-      localStorage.removeItem('auth_token')
-      localStorage.removeItem('user_data')
+      // Clear all auth storage (both localStorage & sessionStorage)
+      clearAuthData()
       
       isLoading.value = false
     }
@@ -104,8 +102,8 @@ export const useAuthStore = defineStore('auth', () => {
       const response = await ApiService.getUser()
       user.value = response.user || response
       
-      // Update localStorage
-      localStorage.setItem('user_data', JSON.stringify(user.value))
+      // Update stored user data
+      updateStoredUser(user.value)
       
       return { success: true, data: user.value }
     } catch (err) {
@@ -123,16 +121,16 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function initializeAuth() {
-    // Try to restore user from localStorage
-    const storedToken = localStorage.getItem('auth_token')
-    const storedUser = localStorage.getItem('user_data')
+    // Try to restore user from localStorage or sessionStorage
+    const storedToken = getAuthToken()
+    const storedUser = getStoredUser()
     
     if (storedToken && storedUser) {
       try {
         token.value = storedToken
-        user.value = JSON.parse(storedUser)
+        user.value = storedUser
         
-        // Optionally fetch fresh user data
+        // Fetch fresh user data
         fetchUser().catch(console.error)
       } catch (err) {
         console.error('Failed to restore auth state:', err)
@@ -165,7 +163,7 @@ export const useAuthStore = defineStore('auth', () => {
       
       if (response.user) {
         user.value = { ...user.value, ...response.user }
-        localStorage.setItem('user_data', JSON.stringify(user.value))
+        updateStoredUser(user.value)
       }
       
       return { success: true, data: response }
