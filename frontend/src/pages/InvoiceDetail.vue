@@ -1,18 +1,20 @@
 <template>
   <div class="invoice-detail-page">
-    <!-- Toast Notification -->
-    <Transition name="toast">
-      <div v-if="successMessage" class="toast toast-success">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-        {{ successMessage }}
-      </div>
-    </Transition>
-    <Transition name="toast">
-      <div v-if="errorMessage" class="toast toast-error">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-        {{ errorMessage }}
-      </div>
-    </Transition>
+    <!-- Toast Notification (teleported to body to escape scroll container) -->
+    <Teleport to="body">
+      <Transition name="gs-toast">
+        <div v-if="successMessage" class="gs-toast gs-toast-success">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+          {{ successMessage }}
+        </div>
+      </Transition>
+      <Transition name="gs-toast">
+        <div v-if="errorMessage" class="gs-toast gs-toast-error">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+          {{ errorMessage }}
+        </div>
+      </Transition>
+    </Teleport>
 
     <!-- Eyebrow -->
     <div class="eyebrow-label">Invoice Detail</div>
@@ -224,7 +226,7 @@
     </div>
 
     <!-- Finalize Modal -->
-    <div v-if="showFinalizeModal" class="gs-modal-overlay" @click="closeFinalizeModal">
+    <div v-if="showFinalizeModal" class="gs-modal-overlay">
       <div class="gs-modal" @click.stop>
         <div class="gs-modal-header">
           <h2>Finalize Invoice</h2>
@@ -263,7 +265,7 @@
     </div>
 
     <!-- Email Modal -->
-    <div v-if="showEmailModal" class="gs-modal-overlay" @click="closeEmailModal">
+    <div v-if="showEmailModal" class="gs-modal-overlay">
       <div class="gs-modal gs-modal-wide" @click.stop>
         <div class="gs-modal-header">
           <h2>
@@ -629,28 +631,7 @@ watch(() => errorMessage.value, v => { if (v) setTimeout(() => errorMessage.valu
   grid-template-columns: none !important;
 }
 
-/* ── Toast Notifications ── */
-.toast {
-  position: fixed;
-  top: 24px;
-  right: 24px;
-  z-index: 2000;
-  padding: 14px 22px;
-  border-radius: 12px;
-  font-weight: 600;
-  font-size: 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
-  max-width: 420px;
-}
-.toast-success { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
-.toast-error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
-.toast-enter-active,
-.toast-leave-active { transition: all 0.3s ease; }
-.toast-enter-from,
-.toast-leave-to { opacity: 0; transform: translateX(40px); }
+
 
 /* ── Eyebrow ── */
 .eyebrow-label {

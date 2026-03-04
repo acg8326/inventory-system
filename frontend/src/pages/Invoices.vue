@@ -299,7 +299,7 @@
 
     <!-- Finalize Confirmation Modal -->
     <Transition name="fade">
-      <div v-if="showFinalizeModal" class="modal-overlay" @click="closeFinalizeModal">
+      <div v-if="showFinalizeModal" class="modal-overlay">
         <div class="gs-modal" @click.stop>
           <div class="modal-header">
             <h2>Finalize Invoice</h2>
@@ -344,7 +344,7 @@
 
     <!-- Email Invoice Modal -->
     <Transition name="fade">
-      <div v-if="showEmailModal" class="modal-overlay" @click="closeEmailModal">
+      <div v-if="showEmailModal" class="modal-overlay">
         <div class="gs-modal" @click.stop>
           <div class="modal-header">
             <h2>Email Invoice</h2>
@@ -406,7 +406,7 @@
 
     <!-- CSV Import Modal -->
     <Transition name="fade">
-      <div v-if="showImportModal" class="modal-overlay" @click="closeImportModal">
+      <div v-if="showImportModal" class="modal-overlay">
         <div class="gs-modal import-modal" @click.stop>
           <div class="modal-header">
             <h2>Import Invoices from CSV</h2>
@@ -583,36 +583,39 @@
       </div>
     </Transition>
 
-    <!-- ── Toast Alerts ── -->
-    <Transition name="toast">
-      <div v-if="successMessage" class="toast success">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-          <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/>
-          <path d="M5.5 8l2 2 3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        {{ successMessage }}
-      </div>
-    </Transition>
-    <Transition name="toast">
-      <div v-if="errorMessage" class="toast error">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-          <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/>
-          <path d="M8 5v3.5M8 11h.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-        </svg>
-        {{ errorMessage }}
-      </div>
-    </Transition>
+    <!-- ── Toast Alerts (teleported to body to escape scroll container) ── -->
+    <Teleport to="body">
+      <Transition name="gs-toast">
+        <div v-if="successMessage" class="gs-toast gs-toast-success">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/>
+            <path d="M5.5 8l2 2 3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          {{ successMessage }}
+        </div>
+      </Transition>
+      <Transition name="gs-toast">
+        <div v-if="errorMessage" class="gs-toast gs-toast-error">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/>
+            <path d="M8 5v3.5M8 11h.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+          {{ errorMessage }}
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import ApiService from '../services/api.js'
 import { useOrganizationStore } from '../stores/organization.js'
 import { useAuthStore } from '../stores/auth.js'
 
 const router = useRouter()
+const route = useRoute()
 
 // Organization store for plan gating
 const orgStore = useOrganizationStore()
@@ -714,6 +717,11 @@ const overdueCount = computed(() => invoices.value.filter(inv => (inv.effective_
 
 // ── Lifecycle ──
 onMounted(async () => {
+  // Apply filter from query param (e.g. from Dashboard links)
+  const status = route.query.status
+  if (['draft', 'final', 'paid', 'overdue'].includes(status)) {
+    activeTab.value = status
+  }
   await Promise.all([loadInvoices(), loadClients(), loadProducts()])
 })
 
@@ -1788,28 +1796,7 @@ const formatCurrency = (value) => {
 .fade-enter-from,
 .fade-leave-to { opacity: 0; }
 
-/* ─── Toasts ─── */
-.toast {
-  position: fixed;
-  top: 24px;
-  right: 24px;
-  padding: 12px 18px;
-  border-radius: 12px;
-  box-shadow: 0 10px 30px rgba(15,23,42,0.12);
-  z-index: 1001;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13.5px;
-  font-weight: 600;
-  max-width: 400px;
-}
-.toast.success { background: #dcfce7; color: #166534; border: 1px solid #a7f3d0; }
-.toast.error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-.toast-enter-active { transition: all 0.3s ease; }
-.toast-leave-active { transition: all 0.2s ease; }
-.toast-enter-from { opacity: 0; transform: translateY(-12px) scale(0.95); }
-.toast-leave-to { opacity: 0; transform: translateY(-8px); }
+
 
 /* ─── Responsive ─── */
 @media (max-width: 1100px) {

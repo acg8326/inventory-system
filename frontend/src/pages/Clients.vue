@@ -236,7 +236,7 @@
     <!-- ═══════════════════════════════════════ -->
 
     <!-- Add/Edit Client Modal -->
-    <div v-if="showAddClientModal || showEditClientModal" class="modal-overlay" @click="closeModals">
+    <div v-if="showAddClientModal || showEditClientModal" class="modal-overlay">
       <div class="gs-modal" @click.stop>
         <div class="modal-header">
           <h2>{{ showEditClientModal ? 'Edit Client' : 'Add New Client' }}</h2>
@@ -281,7 +281,7 @@
     </div>
 
     <!-- Client Details Modal -->
-    <div v-if="showClientDetailsModal" class="modal-overlay" @click="closeModals">
+    <div v-if="showClientDetailsModal" class="modal-overlay">
       <div class="gs-modal wide" @click.stop>
         <div class="modal-header">
           <h2>{{ selectedClient?.name }}</h2>
@@ -352,7 +352,7 @@
     </div>
 
     <!-- CSV Import Modal -->
-    <div v-if="showImportModal" class="modal-overlay" @click="closeImportModal">
+    <div v-if="showImportModal" class="modal-overlay">
       <div class="gs-modal import-modal" @click.stop>
         <div class="modal-header">
           <h2>Import Clients from CSV</h2>
@@ -466,7 +466,7 @@
 
     <!-- Delete Confirmation Modal -->
     <Transition name="fade">
-      <div v-if="showDeleteConfirm" class="modal-overlay" @click="showDeleteConfirm = false">
+      <div v-if="showDeleteConfirm" class="modal-overlay">
         <div class="gs-modal confirm-modal" @click.stop>
           <div class="confirm-icon">
             <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
@@ -491,25 +491,27 @@
       </div>
     </Transition>
 
-    <!-- ── Toast Alerts ── -->
-    <Transition name="toast">
-      <div v-if="successMessage" class="toast success">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-          <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/>
-          <path d="M5.5 8l2 2 3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        {{ successMessage }}
-      </div>
-    </Transition>
-    <Transition name="toast">
-      <div v-if="errorMessage" class="toast error">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-          <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/>
-          <path d="M8 5v3.5M8 11h.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-        </svg>
-        {{ errorMessage }}
-      </div>
-    </Transition>
+    <!-- ── Toast Alerts (teleported to body to escape scroll container) ── -->
+    <Teleport to="body">
+      <Transition name="gs-toast">
+        <div v-if="successMessage" class="gs-toast gs-toast-success">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/>
+            <path d="M5.5 8l2 2 3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          {{ successMessage }}
+        </div>
+      </Transition>
+      <Transition name="gs-toast">
+        <div v-if="errorMessage" class="gs-toast gs-toast-error">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/>
+            <path d="M8 5v3.5M8 11h.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+          {{ errorMessage }}
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -1554,28 +1556,7 @@ onMounted(() => { loadClients() })
 .fade-enter-from,
 .fade-leave-to { opacity: 0; }
 
-/* ─── Toasts ─── */
-.toast {
-  position: fixed;
-  top: 24px;
-  right: 24px;
-  padding: 12px 18px;
-  border-radius: 12px;
-  box-shadow: 0 10px 30px rgba(15,23,42,0.12);
-  z-index: 1001;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13.5px;
-  font-weight: 600;
-  max-width: 400px;
-}
-.toast.success { background: #dcfce7; color: #166534; border: 1px solid #a7f3d0; }
-.toast.error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-.toast-enter-active { transition: all 0.3s ease; }
-.toast-leave-active { transition: all 0.2s ease; }
-.toast-enter-from { opacity: 0; transform: translateY(-12px) scale(0.95); }
-.toast-leave-to { opacity: 0; transform: translateY(-8px); }
+
 
 /* ─── Responsive ─── */
 @media (max-width: 1100px) {

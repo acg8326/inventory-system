@@ -143,6 +143,9 @@
             <button class="chip" :class="{ active: activeFilter === 'out_of_stock' }" @click="activeFilter = 'out_of_stock'">
               Out of stock <span v-if="outOfStockCount > 0" class="chip-count danger">{{ outOfStockCount }}</span>
             </button>
+            <button class="chip" :class="{ active: activeFilter === 'needs_attention' }" @click="activeFilter = 'needs_attention'">
+              Needs attention <span v-if="needsAttentionCount > 0" class="chip-count warn">{{ needsAttentionCount }}</span>
+            </button>
             <button class="chip" :class="{ active: activeFilter === 'services' }" @click="activeFilter = 'services'">
               Services
             </button>
@@ -264,7 +267,7 @@
     <!-- ═══════════════════════════════════════ -->
 
     <!-- Add/Edit Item Modal -->
-    <div v-if="showAddItemModal || showEditItemModal" class="modal-overlay" @click="closeModals">
+    <div v-if="showAddItemModal || showEditItemModal" class="modal-overlay">
       <div class="gs-modal" @click.stop>
         <div class="modal-header">
           <h2>{{ showEditItemModal ? 'Edit Item' : 'Add New Item' }}</h2>
@@ -284,6 +287,7 @@
             <div class="field">
               <label for="itemSku">SKU</label>
               <input id="itemSku" v-model="itemForm.sku" type="text" placeholder="Enter SKU" :disabled="isSubmitting" />
+              <div v-if="itemFormErrors.sku" class="field-error">{{ itemFormErrors.sku }}</div>
             </div>
             <div class="field">
               <label for="itemCategory">Category</label>
@@ -331,7 +335,7 @@
     </div>
 
     <!-- Stock Adjustment Modal -->
-    <div v-if="showStockModal" class="modal-overlay" @click="closeModals">
+    <div v-if="showStockModal" class="modal-overlay">
       <div class="gs-modal" @click.stop>
         <div class="modal-header">
           <h2>Adjust Stock — {{ selectedItem?.name }}</h2>
@@ -402,7 +406,7 @@
     </div>
 
     <!-- Item Details Modal -->
-    <div v-if="showItemDetailsModal" class="modal-overlay" @click="closeModals">
+    <div v-if="showItemDetailsModal" class="modal-overlay">
       <div class="gs-modal wide" @click.stop>
         <div class="modal-header">
           <h2>{{ selectedItem?.name }}</h2>
@@ -485,7 +489,7 @@
     </div>
 
     <!-- CSV Import Modal -->
-    <div v-if="showImportModal" class="modal-overlay" @click="closeImportModal">
+    <div v-if="showImportModal" class="modal-overlay">
       <div class="gs-modal import-modal" @click.stop>
         <div class="modal-header">
           <h2>Import Inventory from CSV</h2>
@@ -599,7 +603,7 @@
 
     <!-- Delete Confirmation Modal -->
     <Transition name="fade">
-      <div v-if="showDeleteConfirm" class="modal-overlay" @click="showDeleteConfirm = false">
+      <div v-if="showDeleteConfirm" class="modal-overlay">
         <div class="gs-modal confirm-modal" @click.stop>
           <div class="confirm-icon">
             <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
@@ -624,33 +628,37 @@
       </div>
     </Transition>
 
-    <!-- ── Toast Alerts ── -->
-    <Transition name="toast">
-      <div v-if="successMessage" class="toast success">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-          <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/>
-          <path d="M5.5 8l2 2 3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-        {{ successMessage }}
-      </div>
-    </Transition>
-    <Transition name="toast">
-      <div v-if="errorMessage" class="toast error">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-          <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/>
-          <path d="M8 5v3.5M8 11h.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
-        </svg>
-        {{ errorMessage }}
-      </div>
-    </Transition>
+    <!-- ── Toast Alerts (teleported to body to escape scroll container) ── -->
+    <Teleport to="body">
+      <Transition name="gs-toast">
+        <div v-if="successMessage" class="gs-toast gs-toast-success">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/>
+            <path d="M5.5 8l2 2 3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          {{ successMessage }}
+        </div>
+      </Transition>
+      <Transition name="gs-toast">
+        <div v-if="errorMessage" class="gs-toast gs-toast-error">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/>
+            <path d="M8 5v3.5M8 11h.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+          </svg>
+          {{ errorMessage }}
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
 import ApiService from '../services/api.js'
 import { useOrganizationStore } from '../stores/organization.js'
 import { useAuthStore } from '../stores/auth.js'
+const route = useRoute()
 const orgStore = useOrganizationStore()
 const authStore = useAuthStore()
 const isStaff = computed(() => authStore.userRole === 'staff')
@@ -723,6 +731,12 @@ const filteredInventory = computed(() => {
       const qty = parseInt(item.qty_on_hand) || 0
       return qty <= 0
     })
+  } else if (activeFilter.value === 'needs_attention') {
+    filtered = filtered.filter(item => {
+      const qty = parseInt(item.qty_on_hand) || 0
+      const reorderLevel = parseInt(item.reorder_level) || 0
+      return qty <= 0 || (qty > 0 && qty <= reorderLevel)
+    })
   } else if (activeFilter.value === 'services') {
     filtered = filtered.filter(item =>
       item.unit === 'Service' || item.unit === 'Hour' ||
@@ -749,6 +763,8 @@ const outOfStockCount = computed(() => {
     return qty <= 0
   }).length
 })
+
+const needsAttentionCount = computed(() => lowStockCount.value + outOfStockCount.value)
 
 const totalInventoryValue = computed(() => {
   return inventory.value.reduce((total, item) => {
@@ -838,8 +854,19 @@ const submitItemForm = async () => {
     await loadTopProduct()
   } catch (err) {
     console.error('Error saving item:', err)
-    errorMessage.value = err.response?.data?.message || 'Failed to save item'
-    setTimeout(() => { errorMessage.value = '' }, 5000)
+    // Handle backend validation errors (e.g. duplicate SKU/name)
+    if (err.response?.data?.errors) {
+      const backendErrors = err.response.data.errors
+      if (backendErrors.sku) itemFormErrors.value.sku = backendErrors.sku[0]
+      if (backendErrors.name) itemFormErrors.value.name = backendErrors.name[0]
+      if (!backendErrors.sku && !backendErrors.name) {
+        errorMessage.value = Object.values(backendErrors).flat()[0] || 'Validation failed'
+        setTimeout(() => { errorMessage.value = '' }, 5000)
+      }
+    } else {
+      errorMessage.value = err.response?.data?.message || 'Failed to save item'
+      setTimeout(() => { errorMessage.value = '' }, 5000)
+    }
   } finally {
     isSubmitting.value = false
   }
@@ -1063,7 +1090,14 @@ const debouncedSearch = () => {
   searchTimeout = setTimeout(() => {}, 300)
 }
 
-onMounted(() => { loadInventory() })
+onMounted(() => {
+  // Apply filter from query param (e.g. from Dashboard links)
+  const status = route.query.status
+  if (status === 'low_stock') activeFilter.value = 'low_stock'
+  else if (status === 'out_of_stock') activeFilter.value = 'out_of_stock'
+  else if (status === 'needs_attention') activeFilter.value = 'needs_attention'
+  loadInventory()
+})
 
 </script>
 
@@ -1899,28 +1933,7 @@ onMounted(() => { loadInventory() })
 .fade-enter-from,
 .fade-leave-to { opacity: 0; }
 
-/* ─── Toasts ─── */
-.toast {
-  position: fixed;
-  top: 24px;
-  right: 24px;
-  padding: 12px 18px;
-  border-radius: 12px;
-  box-shadow: 0 10px 30px rgba(15,23,42,0.12);
-  z-index: 1001;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13.5px;
-  font-weight: 600;
-  max-width: 400px;
-}
-.toast.success { background: #dcfce7; color: #166534; border: 1px solid #a7f3d0; }
-.toast.error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-.toast-enter-active { transition: all 0.3s ease; }
-.toast-leave-active { transition: all 0.2s ease; }
-.toast-enter-from { opacity: 0; transform: translateY(-12px) scale(0.95); }
-.toast-leave-to { opacity: 0; transform: translateY(-8px); }
+
 
 /* ─── Responsive ─── */
 @media (max-width: 1100px) {

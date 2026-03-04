@@ -9,6 +9,7 @@ import 'bootstrap/dist/css/bootstrap.css'
 import 'bootstrap-icons/font/bootstrap-icons.css'
 import './assets/styles.css'
 import './assets/dark-theme.css'
+import './assets/toast.css'
 
 // Bootstrap JavaScript
 import 'bootstrap/dist/js/bootstrap.bundle.min.js'

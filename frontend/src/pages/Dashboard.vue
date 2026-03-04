@@ -133,7 +133,7 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="item in attentionInventory" :key="item.id">
+                <tr v-for="item in attentionInventory" :key="item.id" class="clickable-row" @click="$router.push(`/inventory?status=${item.status === 'out_of_stock' ? 'out_of_stock' : 'low_stock'}`)">
                   <td class="name-cell">{{ item.name }}</td>
                   <td class="meta-cell">{{ item.category || 'General' }}</td>
                   <td>
@@ -549,6 +549,7 @@ onMounted(() => {
 }
 .data-table tbody tr:last-child td { border-bottom: none; }
 .data-table tbody tr:hover td { background: #f8fafc; }
+.clickable-row { cursor: pointer; }
 
 .name-cell { font-weight: 600; color: #0f172a; }
 .meta-cell { color: #6b7280; }

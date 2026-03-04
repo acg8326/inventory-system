@@ -1,19 +1,21 @@
 <template>
   <div class="profile-page">
     <main class="main-content">
-      <!-- Toast Messages -->
-      <Transition name="toast">
-        <div v-if="success" class="toast toast-success" @click="clearSuccess">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="#059669" stroke-width="1.4"/><path d="M5 8l2 2 4-4" stroke="#059669" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          {{ success }}
-        </div>
-      </Transition>
-      <Transition name="toast">
-        <div v-if="error" class="toast toast-error" @click="clearError">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="#dc2626" stroke-width="1.4"/><path d="M6 6l4 4M10 6l-4 4" stroke="#dc2626" stroke-width="1.4" stroke-linecap="round"/></svg>
-          {{ error }}
-        </div>
-      </Transition>
+      <!-- Toast Messages (teleported to body to escape scroll container) -->
+      <Teleport to="body">
+        <Transition name="gs-toast">
+          <div v-if="success" class="gs-toast gs-toast-success" @click="clearSuccess">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="#059669" stroke-width="1.4"/><path d="M5 8l2 2 4-4" stroke="#059669" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            {{ success }}
+          </div>
+        </Transition>
+        <Transition name="gs-toast">
+          <div v-if="error" class="gs-toast gs-toast-error" @click="clearError">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="#dc2626" stroke-width="1.4"/><path d="M6 6l4 4M10 6l-4 4" stroke="#dc2626" stroke-width="1.4" stroke-linecap="round"/></svg>
+            {{ error }}
+          </div>
+        </Transition>
+      </Teleport>
 
       <!-- Page Header -->
       <div class="page-header">
@@ -761,34 +763,7 @@ onMounted(async () => {
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ─── Toast ─── */
-.toast {
-  position: fixed;
-  top: 24px;
-  right: 24px;
-  z-index: 9999;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 20px;
-  border-radius: 12px;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  box-shadow: 0 8px 24px rgba(15,23,42,0.12);
-}
-.toast-success {
-  background: #f0fdf4;
-  color: #065f46;
-  border: 1px solid #bbf7d0;
-}
-.toast-error {
-  background: #fef2f2;
-  color: #991b1b;
-  border: 1px solid #fecaca;
-}
-.toast-enter-active, .toast-leave-active { transition: all 0.3s ease; }
-.toast-enter-from, .toast-leave-to { opacity: 0; transform: translateX(40px); }
+
 
 /* ─── Responsive ─── */
 @media (max-width: 768px) {
