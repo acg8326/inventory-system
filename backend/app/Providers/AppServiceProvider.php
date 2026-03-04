@@ -34,6 +34,11 @@ class AppServiceProvider extends ServiceProvider
             \App\Listeners\SendOverdueInvoiceNotification::class,
         );
 
+        Event::listen(
+            \App\Events\PasswordResetRequested::class,
+            \App\Listeners\SendPasswordResetEmail::class,
+        );
+
         // Rate limiting (migrated from RouteServiceProvider)
         RateLimiter::for('api', function (Request $request) {
             $limit = $request->user() ? 120 : 60;
