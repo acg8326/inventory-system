@@ -10,7 +10,7 @@
           </div>
           
           <!-- Organization Section -->
-          <div class="nav-section">
+          <div v-if="!isStaff" class="nav-section">
             <div class="section-label">ORGANIZATION</div>
             <div class="nav-links">
               <a 
@@ -45,7 +45,7 @@
           </div>
           
           <!-- Account Section -->
-          <div class="nav-section">
+          <div v-if="!isStaff" class="nav-section">
             <div class="section-label">MY ACCOUNT</div>
             <div class="nav-links">
               <a 
@@ -92,6 +92,7 @@
                 <span v-if="!canEditTemplates" class="lock-badge">🔒</span>
               </a>
               <a 
+                v-if="!isStaff"
                 href="#" 
                 :class="['nav-chip', { active: activeSection === 'reports-settings' }]"
                 @click.prevent="activeSection = 'reports-settings'"
@@ -102,7 +103,7 @@
           </div>
           
           <!-- Support Section -->
-          <div class="nav-section">
+          <div v-if="!isStaff" class="nav-section">
             <div class="section-label">SUPPORT</div>
             <div class="nav-links">
               <a 
@@ -116,7 +117,7 @@
           </div>
           
           <!-- Current Plan Display -->
-          <div class="plan-card">
+          <div v-if="!isStaff" class="plan-card">
             <div class="plan-label">Current Plan:</div>
             <strong class="plan-name">{{ currentPlan.name || 'Growth' }}</strong>
           </div>
@@ -1904,6 +1905,7 @@ import { PLANS, PLAN_HIERARCHY, getPlanComparison, formatPlanPrice } from '../ut
 const authStore = useAuthStore()
 const orgStore = useOrganizationStore()
 const subscription = computed(() => orgStore.subscription)
+const isStaff = computed(() => authStore.userRole === 'staff')
 
 // Reactive data
 const loading = ref(true)
@@ -3086,6 +3088,10 @@ watch(activeSection, () => {
 
 // Lifecycle
 onMounted(() => {
+  // Staff users default to feature settings
+  if (isStaff.value) {
+    activeSection.value = 'inventory-settings'
+  }
   loadSettingsData()
   loadBillingHistory()
   checkPaymentReturn()

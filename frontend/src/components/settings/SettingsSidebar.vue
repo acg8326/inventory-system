@@ -5,7 +5,7 @@
       <span class="brand-name">GoSevia</span>
     </div>
     
-    <div class="nav-section">
+    <div v-if="!isStaff" class="nav-section">
       <div class="section-label">ORGANIZATION</div>
       <div class="nav-links">
         <a href="#" :class="['nav-chip', { active: modelValue === 'overview' }]" @click.prevent="$emit('update:modelValue', 'overview')">Overview</a>
@@ -15,7 +15,7 @@
       </div>
     </div>
     
-    <div class="nav-section">
+    <div v-if="!isStaff" class="nav-section">
       <div class="section-label">MY ACCOUNT</div>
       <div class="nav-links">
         <a href="#" :class="['nav-chip', { active: modelValue === 'profile' }]" @click.prevent="$emit('update:modelValue', 'profile')">Profile</a>
@@ -32,18 +32,17 @@
           Invoice Templates
           <span v-if="!canEditTemplates" class="lock-badge">🔒</span>
         </a>
-        <a href="#" :class="['nav-chip', { active: modelValue === 'reports-settings' }]" @click.prevent="$emit('update:modelValue', 'reports-settings')">Reports Settings</a>
       </div>
     </div>
     
-    <div class="nav-section">
+    <div v-if="!isStaff" class="nav-section">
       <div class="section-label">SUPPORT</div>
       <div class="nav-links">
         <a href="#" :class="['nav-chip', { active: modelValue === 'support' }]" @click.prevent="$emit('update:modelValue', 'support')">Contact Support</a>
       </div>
     </div>
     
-    <div class="plan-card">
+    <div v-if="!isStaff" class="plan-card">
       <div class="plan-label">Current Plan:</div>
       <strong class="plan-name">{{ planName }}</strong>
     </div>
@@ -54,7 +53,8 @@
 defineProps({
   modelValue: { type: String, required: true },
   planName: { type: String, default: 'Growth' },
-  canEditTemplates: { type: Boolean, default: false }
+  canEditTemplates: { type: Boolean, default: false },
+  isStaff: { type: Boolean, default: false }
 })
 
 defineEmits(['update:modelValue'])
