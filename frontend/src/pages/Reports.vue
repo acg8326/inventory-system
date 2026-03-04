@@ -750,6 +750,7 @@ onMounted(async () => {
   justify-content: space-between;
   margin-bottom: 24px;
 }
+.header-left { flex: 1; }
 
 .page-eyebrow {
   font-size: 11px;
@@ -910,12 +911,12 @@ onMounted(async () => {
 .kpi-trend.trend-neutral { background: #f1f5f9; color: #64748b; }
 
 .kpi-value {
-  font-size: 26px; font-weight: 800; color: #0f172a;
+  font-size: 28px; font-weight: 800; color: #0f172a;
   letter-spacing: -0.8px; line-height: 1; margin-bottom: 4px;
 }
 
 .kpi-label {
-  font-size: 12.5px; color: #6b7280; font-weight: 500; margin-bottom: 10px;
+  font-size: 13px; color: #6b7280; font-weight: 500; margin-bottom: 10px;
 }
 
 .kpi-sparkline {
@@ -1153,13 +1154,13 @@ onMounted(async () => {
 .table-wrap { overflow-x: auto; }
 .data-table { width: 100%; border-collapse: collapse; }
 .data-table thead th {
-  background: #f8fafc; padding: 11px 18px;
-  font-size: 12px; font-weight: 700; color: #374151;
+  background: #f8fafc; padding: 13px 18px;
+  font-size: 13px; font-weight: 700; color: #374151;
   text-align: left; border-bottom: 1px solid #e9edf4;
   text-transform: uppercase; letter-spacing: 0.04em;
 }
 .data-table tbody td {
-  padding: 12px 18px; font-size: 13.5px; color: #374151;
+  padding: 14px 18px; font-size: 14px; color: #374151;
   border-bottom: 1px solid #f4f6fa; transition: background 0.1s;
 }
 .data-table tbody tr:last-child td { border-bottom: none; }

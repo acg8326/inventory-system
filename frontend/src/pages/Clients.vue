@@ -206,18 +206,18 @@
                 <td>
                   <div class="row-actions">
                     <button class="row-btn" @click="viewClient(client)" title="View Details">
-                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
                         <path d="M1 7s2.5-4.5 6-4.5S13 7 13 7s-2.5 4.5-6 4.5S1 7 1 7z" stroke="currentColor" stroke-width="1.2"/>
                         <circle cx="7" cy="7" r="2" stroke="currentColor" stroke-width="1.2"/>
                       </svg>
                     </button>
                     <button class="row-btn" @click="editClient(client)" title="Edit">
-                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
                         <path d="M10.5 1.5l2 2-8.5 8.5H2v-2l8.5-8.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
                       </svg>
                     </button>
                     <button class="row-btn danger" @click="confirmDelete(client)" title="Delete">
-                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
                         <path d="M3 4h8l-.75 8.25a1 1 0 01-1 .75H4.75a1 1 0 01-1-.75L3 4z" stroke="currentColor" stroke-width="1.2"/>
                         <path d="M1.5 4h11M5.5 2h3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
                       </svg>
@@ -973,7 +973,7 @@ onMounted(() => { loadClients() })
   text-overflow: ellipsis;
 }
 .kpi-label {
-  font-size: 12.5px;
+  font-size: 13px;
   color: #6b7280;
   font-weight: 500;
 }
@@ -1058,11 +1058,11 @@ onMounted(() => { loadClients() })
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 6px 14px;
+  padding: 7px 16px;
   background: #f8fafc;
   border: 1px solid #e9edf4;
   border-radius: 20px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: #64748b;
   cursor: pointer;
@@ -1099,7 +1099,7 @@ onMounted(() => { loadClients() })
   border: none;
   outline: none;
   background: transparent;
-  font-size: 13.5px;
+  font-size: 14px;
   color: #0f172a;
   width: 100%;
   font-family: inherit;
@@ -1111,8 +1111,8 @@ onMounted(() => { loadClients() })
 .data-table { width: 100%; border-collapse: collapse; }
 .data-table thead th {
   background: #f8fafc;
-  padding: 11px 16px;
-  font-size: 12px;
+  padding: 13px 18px;
+  font-size: 13px;
   font-weight: 700;
   color: #374151;
   text-align: left;
@@ -1121,8 +1121,8 @@ onMounted(() => { loadClients() })
   letter-spacing: 0.04em;
 }
 .data-table tbody td {
-  padding: 12px 16px;
-  font-size: 13.5px;
+  padding: 14px 18px;
+  font-size: 14px;
   color: #374151;
   border-bottom: 1px solid #f4f6fa;
   transition: background 0.1s;
@@ -1130,16 +1130,16 @@ onMounted(() => { loadClients() })
 .data-table tbody tr:last-child td { border-bottom: none; }
 .data-table tbody tr:hover td { background: #f8fafc; }
 .name-cell { font-weight: 600; color: #0f172a; }
-.meta-sub { font-size: 12px; color: #9ca3af; margin-top: 2px; font-weight: 400; max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta-sub { font-size: 12.5px; color: #9ca3af; margin-top: 2px; font-weight: 400; max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta-cell { color: #6b7280; }
 
 /* ─── Status Badges ─── */
 .status-badge {
   display: inline-flex;
   align-items: center;
-  padding: 4px 10px;
+  padding: 5px 12px;
   border-radius: 20px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   text-transform: capitalize;
 }
@@ -1157,10 +1157,12 @@ onMounted(() => { loadClients() })
 }
 .actions-th {
   text-align: center;
+  width: 1%;
+  white-space: nowrap;
 }
 .row-btn {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: center;

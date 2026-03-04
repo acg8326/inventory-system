@@ -614,9 +614,11 @@ watch(() => successMessage.value, v => { if (v) setTimeout(() => successMessage.
 watch(() => errorMessage.value, v => { if (v) setTimeout(() => errorMessage.value = '', 7000) })
 </script>
 
-<style scoped>
+<style>
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800;1,9..40,400&display=swap');
+</style>
 
+<style scoped>
 .invoice-detail-page {
   font-family: 'DM Sans', sans-serif;
   background: #f4f6fa;
@@ -806,10 +808,10 @@ watch(() => errorMessage.value, v => { if (v) setTimeout(() => errorMessage.valu
 }
 .items-table th {
   text-align: left;
-  padding: 12px 16px;
+  padding: 13px 18px;
   font-weight: 600;
   color: #374151;
-  font-size: 12px;
+  font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   border-bottom: 2px solid #e5e7eb;
@@ -818,7 +820,7 @@ watch(() => errorMessage.value, v => { if (v) setTimeout(() => errorMessage.valu
 .items-table th:first-child { border-radius: 8px 0 0 0; }
 .items-table th:last-child { border-radius: 0 8px 0 0; }
 .items-table td {
-  padding: 14px 16px;
+  padding: 14px 18px;
   border-bottom: 1px solid #f3f4f6;
   font-size: 14px;
   color: #374151;

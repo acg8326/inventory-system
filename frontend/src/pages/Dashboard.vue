@@ -74,7 +74,7 @@
           <div class="kpi-label">Overdue Invoices</div>
         </router-link>
 
-        <div class="kpi-card">
+        <div v-if="authStore.userRole !== 'staff'" class="kpi-card">
           <div class="kpi-top">
             <div class="kpi-icon-wrap" style="background: rgba(16,185,129,0.1)">
               <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
@@ -322,6 +322,7 @@ onMounted(() => {
   justify-content: space-between;
   margin-bottom: 24px;
 }
+.header-left { flex: 1; }
 
 .page-eyebrow {
   font-size: 11px;
@@ -451,7 +452,7 @@ onMounted(() => {
 }
 
 .kpi-label {
-  font-size: 12.5px;
+  font-size: 13px;
   color: #6b7280;
   font-weight: 500;
 }
@@ -529,8 +530,8 @@ onMounted(() => {
 
 .data-table thead th {
   background: #f8fafc;
-  padding: 11px 16px;
-  font-size: 12px;
+  padding: 13px 18px;
+  font-size: 13px;
   font-weight: 700;
   color: #374151;
   text-align: left;
@@ -540,8 +541,8 @@ onMounted(() => {
 }
 
 .data-table tbody td {
-  padding: 12px 16px;
-  font-size: 13.5px;
+  padding: 14px 18px;
+  font-size: 14px;
   color: #374151;
   border-bottom: 1px solid #f4f6fa;
   transition: background 0.1s;
@@ -556,15 +557,15 @@ onMounted(() => {
 
 .stock-value { font-weight: 700; color: #0f172a; }
 .stock-value.zero { color: #dc2626; }
-.unit-text { font-size: 12px; color: #9ca3af; margin-left: 2px; }
+.unit-text { font-size: 12.5px; color: #9ca3af; margin-left: 2px; }
 
 /* ─── Status Badges ─── */
 .status-badge {
   display: inline-flex;
   align-items: center;
-  padding: 4px 10px;
+  padding: 5px 12px;
   border-radius: 20px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 .badge-success { background: #dcfce7; color: #166534; }
@@ -574,7 +575,7 @@ onMounted(() => {
 
 /* ─── View Button ─── */
 .view-btn {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: #1e3a8a;
   text-decoration: none;
@@ -616,8 +617,8 @@ onMounted(() => {
   align-items: center;
   gap: 8px;
 }
-.quick-label { font-size: 12.5px; color: #9ca3af; font-weight: 500; }
-.quick-value { font-size: 13.5px; font-weight: 700; color: #0f172a; }
+.quick-label { font-size: 13px; color: #9ca3af; font-weight: 500; }
+.quick-value { font-size: 14px; font-weight: 700; color: #0f172a; }
 .quick-divider { width: 1px; height: 20px; background: #e9edf4; }
 
 /* ─── Empty State ─── */
@@ -656,6 +657,7 @@ onMounted(() => {
 @media (max-width: 768px) {
   .dashboard-page { padding: 20px 16px 40px; }
   .page-header { flex-direction: column; align-items: flex-start; gap: 14px; }
+  .header-right { flex-wrap: wrap; }
   .kpi-strip { grid-template-columns: repeat(2, 1fr); }
   .quick-stats { flex-wrap: wrap; gap: 16px; }
   .quick-divider { display: none; }

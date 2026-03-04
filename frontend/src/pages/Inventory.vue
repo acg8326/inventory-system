@@ -97,7 +97,7 @@
           <div class="kpi-label">Out of Stock</div>
         </div>
 
-        <div class="kpi-card">
+        <div v-if="!isStaff" class="kpi-card">
           <div class="kpi-top">
             <div class="kpi-icon-wrap" style="background: rgba(16,185,129,0.1)">
               <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
@@ -202,7 +202,7 @@
                 <th>Product</th>
                 <th>Category</th>
                 <th>Stock</th>
-                <th>Price</th>
+                <th v-if="!isStaff">Price</th>
                 <th>Status</th>
                 <th class="actions-th">Actions</th>
               </tr>
@@ -218,7 +218,7 @@
                   <span class="stock-value" :class="{ zero: item.qty_on_hand <= 0 }">{{ item.qty_on_hand }}</span>
                   <span v-if="item.unit" class="unit-text">{{ item.unit }}</span>
                 </td>
-                <td class="amount-cell">₱{{ formatPrice(item.catalog_price) }}</td>
+                <td v-if="!isStaff" class="amount-cell">₱{{ formatPrice(item.catalog_price) }}</td>
                 <td>
                   <span class="status-badge" :class="'badge-' + getStockStatusClass(item)">
                     {{ getStockStatus(item) }}
@@ -227,25 +227,25 @@
                 <td>
                   <div class="row-actions">
                     <button class="row-btn" @click="viewItem(item)" title="View Details">
-                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
                         <path d="M1 7s2.5-4.5 6-4.5S13 7 13 7s-2.5 4.5-6 4.5S1 7 1 7z" stroke="currentColor" stroke-width="1.2"/>
                         <circle cx="7" cy="7" r="2" stroke="currentColor" stroke-width="1.2"/>
                       </svg>
                     </button>
                     <button class="row-btn" @click="editItem(item)" title="Edit">
-                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
                         <path d="M10.5 1.5l2 2-8.5 8.5H2v-2l8.5-8.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
                       </svg>
                     </button>
                     <button class="row-btn" @click="adjustStock(item)" title="Adjust Stock">
-                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
                         <rect x="2" y="4" width="10" height="8" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
                         <path d="M5 4V2.5A2 2 0 017 .5v0a2 2 0 012 2V4" stroke="currentColor" stroke-width="1.2"/>
                         <path d="M7 7v3M5.5 8.5h3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
                       </svg>
                     </button>
                     <button class="row-btn danger" @click="confirmDelete(item)" title="Delete">
-                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
                         <path d="M3 4h8l-.75 8.25a1 1 0 01-1 .75H4.75a1 1 0 01-1-.75L3 4z" stroke="currentColor" stroke-width="1.2"/>
                         <path d="M1.5 4h11M5.5 2h3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
                       </svg>
@@ -429,7 +429,7 @@
                   <label>Unit</label>
                   <span>{{ selectedItem?.unit || '—' }}</span>
                 </div>
-                <div class="detail-item">
+                <div v-if="!isStaff" class="detail-item">
                   <label>Price</label>
                   <span>₱{{ formatPrice(selectedItem?.catalog_price) }}</span>
                 </div>
@@ -450,7 +450,7 @@
                   <label>Status</label>
                   <span class="status-badge" :class="'badge-' + getStockStatusClass(selectedItem)">{{ getStockStatus(selectedItem) }}</span>
                 </div>
-                <div class="detail-item">
+                <div v-if="!isStaff" class="detail-item">
                   <label>Stock Value</label>
                   <span>₱{{ formatPrice((selectedItem?.qty_on_hand || 0) * (selectedItem?.catalog_price || 0)) }}</span>
                 </div>
@@ -650,7 +650,10 @@
 import { ref, computed, onMounted } from 'vue'
 import ApiService from '../services/api.js'
 import { useOrganizationStore } from '../stores/organization.js'
+import { useAuthStore } from '../stores/auth.js'
 const orgStore = useOrganizationStore()
+const authStore = useAuthStore()
+const isStaff = computed(() => authStore.userRole === 'staff')
 const canBulkImport = computed(() => orgStore.canBulkImport)
 
 const inventory = ref([])
@@ -1260,7 +1263,7 @@ onMounted(() => { loadInventory() })
   margin-bottom: 4px;
 }
 .kpi-label {
-  font-size: 12.5px;
+  font-size: 13px;
   color: #6b7280;
   font-weight: 500;
 }
@@ -1277,8 +1280,8 @@ onMounted(() => { loadInventory() })
   margin-bottom: 14px;
 }
 .quick-stat { display: flex; align-items: center; gap: 8px; }
-.quick-label { font-size: 12.5px; color: #9ca3af; font-weight: 500; }
-.quick-value { font-size: 13.5px; font-weight: 700; color: #0f172a; }
+.quick-label { font-size: 13px; color: #9ca3af; font-weight: 500; }
+.quick-value { font-size: 14px; font-weight: 700; color: #0f172a; }
 .quick-divider { width: 1px; height: 20px; background: #e9edf4; }
 
 /* ─── Alert Banner ─── */
@@ -1338,11 +1341,11 @@ onMounted(() => { loadInventory() })
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 6px 14px;
+  padding: 7px 16px;
   background: #f8fafc;
   border: 1px solid #e9edf4;
   border-radius: 20px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: #64748b;
   cursor: pointer;
@@ -1383,7 +1386,7 @@ onMounted(() => { loadInventory() })
   border: none;
   outline: none;
   background: transparent;
-  font-size: 13.5px;
+  font-size: 14px;
   color: #0f172a;
   width: 100%;
   font-family: inherit;
@@ -1395,8 +1398,8 @@ onMounted(() => { loadInventory() })
 .data-table { width: 100%; border-collapse: collapse; }
 .data-table thead th {
   background: #f8fafc;
-  padding: 11px 16px;
-  font-size: 12px;
+  padding: 13px 18px;
+  font-size: 13px;
   font-weight: 700;
   color: #374151;
   text-align: left;
@@ -1405,8 +1408,8 @@ onMounted(() => { loadInventory() })
   letter-spacing: 0.04em;
 }
 .data-table tbody td {
-  padding: 12px 16px;
-  font-size: 13.5px;
+  padding: 14px 18px;
+  font-size: 14px;
   color: #374151;
   border-bottom: 1px solid #f4f6fa;
   transition: background 0.1s;
@@ -1414,20 +1417,20 @@ onMounted(() => { loadInventory() })
 .data-table tbody tr:last-child td { border-bottom: none; }
 .data-table tbody tr:hover td { background: #f8fafc; }
 .name-cell { font-weight: 600; color: #0f172a; }
-.meta-sub { font-size: 12px; color: #9ca3af; margin-top: 2px; font-weight: 400; }
+.meta-sub { font-size: 12.5px; color: #9ca3af; margin-top: 2px; font-weight: 400; }
 .meta-cell { color: #6b7280; }
 .amount-cell { font-weight: 700; color: #0f172a; }
 .stock-value { font-weight: 700; color: #0f172a; }
 .stock-value.zero { color: #dc2626; }
-.unit-text { font-size: 12px; color: #9ca3af; margin-left: 3px; }
+.unit-text { font-size: 12.5px; color: #9ca3af; margin-left: 3px; }
 
 /* ─── Status Badges ─── */
 .status-badge {
   display: inline-flex;
   align-items: center;
-  padding: 4px 10px;
+  padding: 5px 12px;
   border-radius: 20px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 .badge-success { background: #dcfce7; color: #166534; }
@@ -1443,10 +1446,12 @@ onMounted(() => { loadInventory() })
 }
 .actions-th {
   text-align: center;
+  width: 1%;
+  white-space: nowrap;
 }
 .row-btn {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: center;

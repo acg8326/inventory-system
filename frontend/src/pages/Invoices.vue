@@ -56,7 +56,7 @@
           <div class="kpi-label">Total Invoices</div>
         </div>
 
-        <div class="kpi-card" @click="activeTab = 'paid'" style="cursor:pointer">
+        <div v-if="!isStaff" class="kpi-card" @click="activeTab = 'paid'" style="cursor:pointer">
           <div class="kpi-top">
             <div class="kpi-icon-wrap" style="background: rgba(16,185,129,0.1)">
               <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
@@ -70,7 +70,7 @@
           <div class="kpi-label">Paid Revenue</div>
         </div>
 
-        <div class="kpi-card" @click="activeTab = 'final'" style="cursor:pointer">
+        <div v-if="!isStaff" class="kpi-card" @click="activeTab = 'final'" style="cursor:pointer">
           <div class="kpi-top">
             <div class="kpi-icon-wrap" style="background: rgba(245,158,11,0.1)">
               <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
@@ -195,7 +195,7 @@
                 <th>Invoice #</th>
                 <th>Client</th>
                 <th>Status</th>
-                <th>Amount</th>
+                <th v-if="!isStaff">Amount</th>
                 <th>Invoice Date</th>
                 <th>Due Date</th>
                 <th class="actions-th">Actions</th>
@@ -215,41 +215,41 @@
                     {{ formatStatus(invoice.effective_status || invoice.status) }}
                   </span>
                 </td>
-                <td class="amount-cell">₱{{ formatCurrency(invoice.grand_total) }}</td>
+                <td v-if="!isStaff" class="amount-cell">₱{{ formatCurrency(invoice.grand_total) }}</td>
                 <td class="meta-cell">{{ formatDate(invoice.invoice_date || invoice.created_at) }}</td>
                 <td class="meta-cell">{{ formatDate(invoice.due_date) || '—' }}</td>
                 <td>
                   <div class="row-actions">
                     <!-- View -->
                     <button class="row-btn" @click="viewInvoice(invoice)" title="View Details">
-                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
                         <path d="M1 7s2.5-4.5 6-4.5S13 7 13 7s-2.5 4.5-6 4.5S1 7 1 7z" stroke="currentColor" stroke-width="1.2"/>
                         <circle cx="7" cy="7" r="2" stroke="currentColor" stroke-width="1.2"/>
                       </svg>
                     </button>
                     <!-- Edit (draft only) -->
                     <button v-if="invoice.status === 'draft'" class="row-btn" @click="editInvoice(invoice)" title="Edit">
-                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
                         <path d="M10.5 1.5l2 2-8.5 8.5H2v-2l8.5-8.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
                       </svg>
                     </button>
                     <!-- Finalize (draft only) -->
                     <button v-if="invoice.status === 'draft'" class="row-btn finalize" @click="finalizeInvoice(invoice)" title="Finalize">
-                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
                         <circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.2"/>
                         <path d="M4.5 7l2 2 3.5-3.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
                       </svg>
                     </button>
                     <!-- Mark Paid (final / overdue) -->
                     <button v-if="invoice.status === 'final' || (invoice.effective_status || invoice.status) === 'overdue'" class="row-btn paid" @click="confirmMarkPaid(invoice)" title="Mark as Paid">
-                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
                         <circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.2"/>
                         <path d="M7 4v1M7 9v1M5.5 6.5c0-.8.7-1.5 1.5-1.5s1.5.5 1.5 1.2c0 .8-.6 1.1-1.5 1.3-1 .2-1.5.6-1.5 1.3 0 .7.7 1.2 1.5 1.2s1.5-.7 1.5-1.5" stroke="currentColor" stroke-width="1" stroke-linecap="round"/>
                       </svg>
                     </button>
                     <!-- Print -->
                     <button class="row-btn" @click="printInvoice(invoice)" title="Download PDF">
-                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
                         <path d="M3.5 5V1.5h7V5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
                         <rect x="1.5" y="5" width="11" height="5" rx="1" stroke="currentColor" stroke-width="1.2"/>
                         <path d="M3.5 10v2.5h7V10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -257,14 +257,14 @@
                     </button>
                     <!-- Email -->
                     <button class="row-btn" @click="emailInvoice(invoice)" title="Email Invoice">
-                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
                         <rect x="1.5" y="3" width="11" height="8" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
                         <path d="M1.5 4.5L7 8l5.5-3.5" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
                       </svg>
                     </button>
                     <!-- Delete (draft only) -->
                     <button v-if="invoice.status === 'draft'" class="row-btn danger" @click="confirmDelete(invoice)" title="Delete">
-                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                      <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
                         <path d="M3 4h8l-.75 8.25a1 1 0 01-1 .75H4.75a1 1 0 01-1-.75L3 4z" stroke="currentColor" stroke-width="1.2"/>
                         <path d="M1.5 4h11M5.5 2h3" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>
                       </svg>
@@ -284,7 +284,7 @@
               <span class="footer-stat-value">{{ filteredInvoices.length }} invoices</span>
             </div>
             <div class="footer-divider"></div>
-            <div class="footer-stat">
+            <div v-if="!isStaff" class="footer-stat">
               <span class="footer-stat-label">Total Amount</span>
               <span class="footer-stat-value">₱{{ formatCurrency(totalAmount) }}</span>
             </div>
@@ -610,11 +610,14 @@ import { ref, onMounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import ApiService from '../services/api.js'
 import { useOrganizationStore } from '../stores/organization.js'
+import { useAuthStore } from '../stores/auth.js'
 
 const router = useRouter()
 
 // Organization store for plan gating
 const orgStore = useOrganizationStore()
+const authStore = useAuthStore()
+const isStaff = computed(() => authStore.userRole === 'staff')
 const canBulkImport = computed(() => orgStore.canBulkImport)
 
 // State Management
@@ -1175,7 +1178,7 @@ const formatCurrency = (value) => {
   margin-bottom: 4px;
 }
 .kpi-label {
-  font-size: 12.5px;
+  font-size: 13px;
   color: #6b7280;
   font-weight: 500;
 }
@@ -1207,11 +1210,11 @@ const formatCurrency = (value) => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 6px 14px;
+  padding: 7px 16px;
   background: #f8fafc;
   border: 1px solid #e9edf4;
   border-radius: 20px;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: #64748b;
   cursor: pointer;
@@ -1279,7 +1282,7 @@ const formatCurrency = (value) => {
   border: none;
   outline: none;
   background: transparent;
-  font-size: 13.5px;
+  font-size: 14px;
   color: #0f172a;
   width: 100%;
   font-family: inherit;
@@ -1291,8 +1294,8 @@ const formatCurrency = (value) => {
 .data-table { width: 100%; border-collapse: collapse; }
 .data-table thead th {
   background: #f8fafc;
-  padding: 11px 16px;
-  font-size: 12px;
+  padding: 13px 18px;
+  font-size: 13px;
   font-weight: 700;
   color: #374151;
   text-align: left;
@@ -1301,8 +1304,8 @@ const formatCurrency = (value) => {
   letter-spacing: 0.04em;
 }
 .data-table tbody td {
-  padding: 12px 16px;
-  font-size: 13.5px;
+  padding: 14px 18px;
+  font-size: 14px;
   color: #374151;
   border-bottom: 1px solid #f4f6fa;
   transition: background 0.1s;
@@ -1312,15 +1315,15 @@ const formatCurrency = (value) => {
 .name-cell { font-weight: 600; color: #0f172a; }
 .meta-cell { color: #6b7280; }
 .amount-cell { font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
-.actions-th { text-align: center; }
+.actions-th { text-align: center; width: 1%; white-space: nowrap; }
 
 /* ─── Status Badges ─── */
 .status-badge {
   display: inline-flex;
   align-items: center;
-  padding: 4px 10px;
+  padding: 5px 12px;
   border-radius: 20px;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   text-transform: capitalize;
 }
@@ -1332,13 +1335,13 @@ const formatCurrency = (value) => {
 /* ─── Row Actions ─── */
 .row-actions {
   display: flex;
-  gap: 3px;
+  gap: 4px;
   align-items: center;
   justify-content: center;
 }
 .row-btn {
-  width: 30px;
-  height: 30px;
+  width: 34px;
+  height: 34px;
   display: flex;
   align-items: center;
   justify-content: center;
