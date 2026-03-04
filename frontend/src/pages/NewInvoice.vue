@@ -510,6 +510,15 @@ function validate() {
     if (!l.product_id) { errorMessage.value = `Select a product for line ${i + 1}`; return false }
     if (l.qty < 1) { errorMessage.value = `Qty must be at least 1 for line ${i + 1}`; return false }
     if (l.final_price < 0) { errorMessage.value = `Price cannot be negative on line ${i + 1}`; return false }
+    // Check stock availability (skip services)
+    const product = products.value.find(p => p.id === l.product_id)
+    if (product && product.unit !== 'Service' && product.unit !== 'Hour') {
+      const available = parseInt(product.qty_on_hand) || 0
+      if (l.qty > available) {
+        errorMessage.value = `Insufficient stock for "${product.name}": requested ${l.qty}, available ${available}`
+        return false
+      }
+    }
   }
   if (Object.keys(formErrors.value).length) { errorMessage.value = 'Please fix the errors above'; return false }
   return true

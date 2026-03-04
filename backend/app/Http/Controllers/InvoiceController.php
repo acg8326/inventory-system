@@ -189,6 +189,30 @@ class InvoiceController extends Controller
         $orgSettings = $request->attributes->get('org_settings');
         $orgId = $request->attributes->get('org_id');
         
+        // Validate stock availability for each line item
+        $stockErrors = [];
+        foreach ($data['lines'] as $index => $line) {
+            $inventory = DB::table('inventory')
+                ->where('id', $line['product_id'])
+                ->where('org_id', $orgId)
+                ->first();
+            
+            if ($inventory && !in_array($inventory->unit, ['Service', 'Hour'])) {
+                $available = (int) $inventory->qty_on_hand;
+                if ($line['qty'] > $available) {
+                    $stockErrors[] = "Insufficient stock for \"{$inventory->name}\": requested {$line['qty']}, available {$available}";
+                }
+            }
+        }
+        
+        if (!empty($stockErrors)) {
+            return response()->json([
+                'error' => 'Insufficient stock',
+                'message' => $stockErrors[0],
+                'stock_errors' => $stockErrors,
+            ], 422);
+        }
+        
         // Calculate invoice totals using the calculation service
         $totals = $calc->compute($data['lines'], [
             'mode' => $orgSettings->default_pricing_mode ?? 'flex',
@@ -315,6 +339,35 @@ class InvoiceController extends Controller
         DB::beginTransaction();
         
         try {
+            // Validate stock availability before deducting
+            $stockErrors = [];
+            foreach ($lines as $line) {
+                $inventory = DB::table('inventory')
+                    ->where('id', $line->product_id)
+                    ->where('org_id', $orgId)
+                    ->first();
+                
+                if (!$inventory) {
+                    throw new \Exception("Product ID {$line->product_id} not found in inventory");
+                }
+                
+                if (!in_array($inventory->unit, ['Service', 'Hour'])) {
+                    $available = (int) $inventory->qty_on_hand;
+                    if ($line->qty > $available) {
+                        $stockErrors[] = "Insufficient stock for \"{$inventory->name}\": requested {$line->qty}, available {$available}";
+                    }
+                }
+            }
+            
+            if (!empty($stockErrors)) {
+                DB::rollBack();
+                return response()->json([
+                    'error' => 'Insufficient stock',
+                    'message' => $stockErrors[0],
+                    'stock_errors' => $stockErrors,
+                ], 422);
+            }
+            
             // Deduct inventory for each line item
             foreach ($lines as $line) {
                 // Get current inventory
@@ -547,6 +600,30 @@ class InvoiceController extends Controller
         
         // If lines are provided, update them and recalculate totals
         if (isset($data['lines'])) {
+            // Validate stock availability for each line item
+            $stockErrors = [];
+            foreach ($data['lines'] as $line) {
+                $inventory = DB::table('inventory')
+                    ->where('id', $line['product_id'])
+                    ->where('org_id', $orgId)
+                    ->first();
+                
+                if ($inventory && !in_array($inventory->unit, ['Service', 'Hour'])) {
+                    $available = (int) $inventory->qty_on_hand;
+                    if ($line['qty'] > $available) {
+                        $stockErrors[] = "Insufficient stock for \"{$inventory->name}\": requested {$line['qty']}, available {$available}";
+                    }
+                }
+            }
+            
+            if (!empty($stockErrors)) {
+                return response()->json([
+                    'error' => 'Insufficient stock',
+                    'message' => $stockErrors[0],
+                    'stock_errors' => $stockErrors,
+                ], 422);
+            }
+            
             // Calculate new totals
             $totals = $calc->compute($data['lines'], [
                 'mode' => $orgSettings->default_pricing_mode ?? 'flex',

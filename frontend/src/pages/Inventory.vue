@@ -1044,13 +1044,13 @@ const executeImport = async () => {
 const finishImport = () => { closeImportModal() }
 
 const getStockStatus = (item) => {
-  if (item.qty_on_hand === 0) return 'Out of Stock'
+  if (item.qty_on_hand <= 0) return 'Out of Stock'
   if (item.qty_on_hand <= item.reorder_level) return 'Low Stock'
   return 'In Stock'
 }
 
 const getStockStatusClass = (item) => {
-  if (item.qty_on_hand === 0) return 'danger'
+  if (item.qty_on_hand <= 0) return 'danger'
   if (item.qty_on_hand <= item.reorder_level) return 'warning'
   return 'success'
 }

@@ -44,27 +44,6 @@
             </div>
           </div>
           
-          <!-- Account Section -->
-          <div v-if="!isStaff" class="nav-section">
-            <div class="section-label">MY ACCOUNT</div>
-            <div class="nav-links">
-              <a 
-                href="#" 
-                :class="['nav-chip', { active: activeSection === 'profile' }]"
-                @click.prevent="activeSection = 'profile'"
-              >
-                Profile
-              </a>
-              <a 
-                href="#" 
-                :class="['nav-chip', { active: activeSection === 'password' }]"
-                @click.prevent="activeSection = 'password'"
-              >
-                Change Password
-              </a>
-            </div>
-          </div>
-          
           <!-- Feature Settings -->
           <div class="nav-section">
             <div class="section-label">FEATURE SETTINGS</div>
@@ -125,12 +104,9 @@
         
         <!-- Main Settings Content -->
         <div class="settings-content">
-          <!-- Breadcrumbs -->
-          <div class="breadcrumbs">
-            <span class="breadcrumb-link">Settings</span>
-            <span class="breadcrumb-separator">›</span>
-            <span class="breadcrumb-link">Organization</span>
-          </div>
+          <!-- Page Header -->
+          <div class="page-eyebrow">Settings</div>
+          <h1 class="page-title">{{ sectionTitle }}</h1>
           
           <!-- Loading State -->
           <div v-if="loading" class="text-center py-5">
@@ -142,41 +118,19 @@
           
           <!-- Settings Content Based on Active Section -->
           <div v-else>
-            <h1>Settings</h1>
             
             <!-- Organization Overview -->
             <div v-if="activeSection === 'overview'">
-              <div class="settings-card org-info-card">
-                <div class="card-content">
-                  <div class="org-details">
-                    <h2>Organization Info</h2>
-                    <div class="org-info-grid">
-                      <div class="info-item">
-                        <span class="info-label">Business Name</span>
-                        <div class="info-value">{{ organizationInfo.name || 'N/A' }}</div>
-                      </div>
-                      <div class="info-item">
-                        <span class="info-label">Business Type</span>
-                        <div class="info-value">{{ formatBusinessType(settings.business_type) }}</div>
-                      </div>
-                      <div class="info-item">
-                        <span class="info-label">Pricing Mode</span>
-                        <div class="info-value">{{ formatPricingMode(settings.default_pricing_mode) }}</div>
-                      </div>
-                      <div class="info-item">
-                        <span class="info-label">Currency</span>
-                        <div class="info-value">{{ settings.currency || 'PHP' }}</div>
-                      </div>
-                      <div v-if="organizationInfo.phone" class="info-item">
-                        <span class="info-label">Phone</span>
-                        <div class="info-value">{{ organizationInfo.phone }}</div>
-                      </div>
-                      <div v-if="organizationInfo.email" class="info-item">
-                        <span class="info-label">Email</span>
-                        <div class="info-value">{{ organizationInfo.email }}</div>
-                      </div>
-                    </div>
-                  </div>
+              <!-- Organization Info Card -->
+              <div class="settings-card">
+                <div class="card-head">
+                  <i class="bi bi-building"></i>
+                  <span>Organization Info</span>
+                  <button class="btn-edit-org" @click="editOrganization">
+                    <i class="bi bi-pencil-square"></i> Edit
+                  </button>
+                </div>
+                <div class="org-overview-grid">
                   <div class="org-logo-display">
                     <img 
                       v-if="organizationInfo.logo_url" 
@@ -185,73 +139,110 @@
                       class="org-logo-img"
                     />
                     <div v-else class="org-logo-placeholder">
-                      🏢
+                      <i class="bi bi-building" style="font-size: 36px; color: #94a3b8"></i>
+                    </div>
+                  </div>
+                  <div class="org-details-list">
+                    <div class="detail-row">
+                      <span class="detail-label">Business Name</span>
+                      <span class="detail-value">{{ organizationInfo.name || 'N/A' }}</span>
+                    </div>
+                    <div class="detail-row">
+                      <span class="detail-label">Business Type</span>
+                      <span class="detail-value">{{ formatBusinessType(settings.business_type) }}</span>
+                    </div>
+                    <div class="detail-row">
+                      <span class="detail-label">Pricing Mode</span>
+                      <span class="detail-value">{{ formatPricingMode(settings.default_pricing_mode) }}</span>
+                    </div>
+                    <div class="detail-row">
+                      <span class="detail-label">Currency</span>
+                      <span class="detail-value">PHP (₱)</span>
+                    </div>
+                    <div v-if="organizationInfo.phone" class="detail-row">
+                      <span class="detail-label">Phone</span>
+                      <span class="detail-value">{{ organizationInfo.phone }}</span>
+                    </div>
+                    <div v-if="organizationInfo.email" class="detail-row">
+                      <span class="detail-label">Email</span>
+                      <span class="detail-value">{{ organizationInfo.email }}</span>
                     </div>
                   </div>
                 </div>
-                <button class="btn btn-primary" @click="editOrganization">
-                  Edit Organization Details
-                </button>
               </div>
               
-              <!-- Current Plan Card -->
-              <div class="section-spacing"></div>
-              <div class="settings-card plan-info-card">
-                <h2>Your Current Plan</h2>
-                <div class="plan-details">
-                  <div class="plan-info">
-                    <div class="plan-price">
-                      ₱{{ currentPlan.price || '3,999' }} 
-                      <span class="plan-period">/ mo</span>
-                    </div>
-                    <ul class="plan-features">
-                      <li v-for="feature in currentPlan.features" :key="feature">{{ feature }}</li>
-                    </ul>
-                    <div class="plan-actions">
-                      <button class="btn btn-primary" @click="upgradePlan">Upgrade Plan</button>
-                    </div>
+              <!-- Plan Summary KPI -->
+              <div class="overview-kpi-strip">
+                <div class="overview-kpi">
+                  <div class="overview-kpi-icon" style="background: rgba(232,103,74,0.1)">
+                    <i class="bi bi-box-seam" style="color: #e8674a"></i>
                   </div>
-                  <div class="plan-summary">
-                    <div class="plan-name-display">{{ currentPlan.name || 'Growth' }}</div>
-                    <div class="plan-price-display">₱ {{ currentPlan.price || '3,999' }} / mo</div>
-                    <div class="plan-link">
-                      <a href="#" class="link" @click.prevent="viewAllPlans">View all plans →</a>
-                    </div>
+                  <div class="overview-kpi-body">
+                    <div class="overview-kpi-value">{{ currentPlan.name || 'Growth' }}</div>
+                    <div class="overview-kpi-label">Current Plan</div>
+                  </div>
+                </div>
+                <div class="overview-kpi">
+                  <div class="overview-kpi-icon" style="background: rgba(16,185,129,0.1)">
+                    <i class="bi bi-people" style="color: #10b981"></i>
+                  </div>
+                  <div class="overview-kpi-body">
+                    <div class="overview-kpi-value">{{ planUsage.users.current }} / {{ planUsage.users.limit }}</div>
+                    <div class="overview-kpi-label">Users</div>
+                  </div>
+                </div>
+                <div class="overview-kpi">
+                  <div class="overview-kpi-icon" style="background: rgba(59,130,246,0.1)">
+                    <i class="bi bi-receipt" style="color: #3b82f6"></i>
+                  </div>
+                  <div class="overview-kpi-body">
+                    <div class="overview-kpi-value">₱{{ formatPrice(currentPlan.price) }}</div>
+                    <div class="overview-kpi-label">Monthly Cost</div>
+                  </div>
+                </div>
+                <div class="overview-kpi">
+                  <div class="overview-kpi-icon" style="background: rgba(139,92,246,0.1)">
+                    <i class="bi bi-calendar-check" style="color: #8b5cf6"></i>
+                  </div>
+                  <div class="overview-kpi-body">
+                    <div class="overview-kpi-value">{{ orgStore.subscriptionStatus === 'active' ? 'Active' : orgStore.subscriptionStatus === 'trial' ? 'Trial' : 'Inactive' }}</div>
+                    <div class="overview-kpi-label">Subscription</div>
                   </div>
                 </div>
               </div>
               
               <!-- Quick Actions -->
-              <div class="section-spacing"></div>
-              <div class="quick-actions-grid">
-                <div class="settings-card quick-action-card">
-                  <h2>Quick Actions</h2>
-                  <button class="action-button" @click="manageUsers">
-                    Manage Users
-                  </button>
-                </div>
-                <div class="settings-card quick-action-card">
-                  <h2>Contact Support</h2>
-                  <button class="action-button" @click="contactSupport">
-                    Contact Support
-                  </button>
-                </div>
+              <div class="quick-actions-row">
+                <button class="quick-action-btn" @click="activeSection = 'billing'">
+                  <i class="bi bi-credit-card"></i>
+                  <span>Manage Plan</span>
+                  <i class="bi bi-chevron-right arr"></i>
+                </button>
+                <button class="quick-action-btn" @click="activeSection = 'users'">
+                  <i class="bi bi-people"></i>
+                  <span>Manage Users</span>
+                  <i class="bi bi-chevron-right arr"></i>
+                </button>
+                <button class="quick-action-btn" @click="activeSection = 'support'">
+                  <i class="bi bi-headset"></i>
+                  <span>Contact Support</span>
+                  <i class="bi bi-chevron-right arr"></i>
+                </button>
               </div>
             </div>
             
             <!-- Plan & Billing Section -->
             <div v-else-if="activeSection === 'billing'">
               <!-- Current Plan Overview -->
-              <div class="settings-card current-plan-card">
-                <div class="plan-header">
-                  <div>
-                    <h2>Your Current Plan</h2>
-                    <p class="section-description">Manage your subscription and billing</p>
-                  </div>
-                  <div class="plan-badge" :class="currentPlan.slug">
+              <div class="settings-card">
+                <div class="card-head">
+                  <i class="bi bi-credit-card-2-front"></i>
+                  <span>Your Current Plan</span>
+                  <div class="plan-badge-pill" :class="currentPlan.slug">
                     {{ currentPlan.name }}
                   </div>
                 </div>
+                <p class="section-description">Manage your subscription and billing</p>
                 
                 <div class="plan-overview-grid">
                   <div class="plan-price-section">
@@ -618,105 +609,25 @@
                   </div>
                 </div>
               </Teleport>
-              
-              <!-- Temporary Tier Switcher (Development Only) -->
-              <div class="section-spacing"></div>
-              <div class="settings-card dev-only-card">
-                <div class="dev-badge">🛠 Development Mode</div>
-                <h2>Quick Tier Switch</h2>
-                <p class="section-description">Temporary feature for testing - switch tiers instantly without payment</p>
-                
-                <div class="tier-switch-container">
-                  <div 
-                    v-for="(plan, slug) in availablePlans" 
-                    :key="slug"
-                    class="tier-switch-option"
-                    :class="{ 'active': currentPlan.slug === slug }"
-                  >
-                    <div class="tier-info">
-                      <h4>{{ plan.name }}</h4>
-                      <p>₱{{ formatPrice(plan.price) }}/mo</p>
-                    </div>
-                    <button 
-                      v-if="currentPlan.slug === slug"
-                      class="btn btn-secondary btn-sm"
-                      disabled
-                    >
-                      Current
-                    </button>
-                    <button 
-                      v-else
-                      class="btn btn-primary btn-sm"
-                      @click="switchTierTemporarily(slug)"
-                      :disabled="switchingTier"
-                    >
-                      {{ switchingTier ? 'Switching...' : 'Switch' }}
-                    </button>
-                  </div>
-                </div>
-                
-                <div class="divider"></div>
-                
-                <!-- Subscription Status Testing -->
-                <h3 class="subsection-title">Subscription Status Testing</h3>
-                <p class="section-description">Test trial banner and expiration flows</p>
-                
-                <div class="subscription-test-grid">
-                  <div class="form-group">
-                    <label class="form-label">Subscription Status</label>
-                    <select v-model="testSubscriptionStatus" class="form-control">
-                      <option value="trial">Trial</option>
-                      <option value="active">Active (Paid)</option>
-                      <option value="expired">Expired</option>
-                      <option value="past_due">Past Due</option>
-                      <option value="cancelled">Cancelled</option>
-                    </select>
-                  </div>
-                  
-                  <div class="form-group" v-if="testSubscriptionStatus === 'trial'">
-                    <label class="form-label">Trial Days Remaining</label>
-                    <input 
-                      type="number" 
-                      v-model.number="testTrialDays" 
-                      class="form-control"
-                      min="0"
-                      max="14"
-                      placeholder="14"
-                    >
-                  </div>
-                </div>
-                
-                <button 
-                  class="btn btn-warning btn-sm"
-                  @click="applyTestSubscriptionStatus"
-                  :disabled="applyingSubscriptionStatus"
-                >
-                  {{ applyingSubscriptionStatus ? 'Applying...' : 'Apply Test Status' }}
-                </button>
-                
-                <div class="dev-note mt-3">
-                  <strong>Current Status:</strong> {{ orgStore.subscriptionStatus }} 
-                  <span v-if="orgStore.isTrial">({{ orgStore.subscriptionDaysRemaining }} days remaining)</span>
-                </div>
-                
-                <div class="dev-note">
-                  <strong>Note:</strong> This will update your organization's plan in the database. 
-                  This feature will be removed when payment integration is complete.
-                </div>
-              </div>
             </div>
             
             <!-- Module Toggles -->
             <div v-else-if="activeSection === 'modules'">
               <div class="settings-card">
-                <h2>Module Configuration</h2>
+                <div class="card-head">
+                  <i class="bi bi-toggles"></i>
+                  <span>Module Configuration</span>
+                </div>
                 <p class="section-description">Enable or disable features for your organization.</p>
                 
-                <div class="module-toggles">
-                  <div class="toggle-setting">
-                    <div class="toggle-info">
-                      <label class="toggle-label">Invoice Management</label>
-                      <p class="toggle-description">Enable invoice creation, editing, and management</p>
+                <div class="module-grid">
+                  <div class="module-card" :class="{ enabled: settings.invoices_enabled }">
+                    <div class="module-icon-wrap" style="background: rgba(232,103,74,0.1)">
+                      <i class="bi bi-receipt" style="color: #e8674a"></i>
+                    </div>
+                    <div class="module-info">
+                      <div class="module-name">Invoice Management</div>
+                      <div class="module-desc">Create, edit, and manage invoices</div>
                     </div>
                     <label class="toggle-switch">
                       <input 
@@ -728,10 +639,13 @@
                     </label>
                   </div>
                   
-                  <div class="toggle-setting">
-                    <div class="toggle-info">
-                      <label class="toggle-label">Customer Reports</label>
-                      <p class="toggle-description">Enable detailed customer analytics and reporting</p>
+                  <div class="module-card" :class="{ enabled: settings.customer_reports_enabled }">
+                    <div class="module-icon-wrap" style="background: rgba(59,130,246,0.1)">
+                      <i class="bi bi-bar-chart-line" style="color: #3b82f6"></i>
+                    </div>
+                    <div class="module-info">
+                      <div class="module-name">Customer Reports</div>
+                      <div class="module-desc">Detailed customer analytics and reporting</div>
                     </div>
                     <label class="toggle-switch">
                       <input 
@@ -743,10 +657,13 @@
                     </label>
                   </div>
                   
-                  <div class="toggle-setting">
-                    <div class="toggle-info">
-                      <label class="toggle-label">Invoice Customization</label>
-                      <p class="toggle-description">Allow custom pricing and invoice modifications</p>
+                  <div class="module-card" :class="{ enabled: settings.invoice_customization_enabled }">
+                    <div class="module-icon-wrap" style="background: rgba(139,92,246,0.1)">
+                      <i class="bi bi-palette" style="color: #8b5cf6"></i>
+                    </div>
+                    <div class="module-info">
+                      <div class="module-name">Invoice Customization</div>
+                      <div class="module-desc">Custom pricing and invoice modifications</div>
                     </div>
                     <label class="toggle-switch">
                       <input 
@@ -1038,168 +955,29 @@
               </div>
             </div>
             
-            <!-- Profile Management -->
-            <div v-else-if="activeSection === 'profile'">
-              <div class="settings-card">
-                <h2>Profile Information</h2>
-                <p class="section-description">Manage your personal account information.</p>
-                
-                <div class="form-group">
-                  <label class="form-label">Full Name</label>
-                  <input 
-                    type="text" 
-                    v-model="userProfile.name" 
-                    class="form-control"
-                    placeholder="Enter your full name"
-                  >
-                </div>
-                
-                <div class="form-group">
-                  <label class="form-label">Email Address</label>
-                  <input 
-                    type="email" 
-                    v-model="userProfile.email" 
-                    class="form-control"
-                    placeholder="Enter your email"
-                    readonly
-                  >
-                  <p class="help-text">Email cannot be changed. Contact support if needed.</p>
-                </div>
-                
-                <button class="btn btn-primary" @click="updateProfile">
-                  Update Profile
-                </button>
-              </div>
-            </div>
-            
-            <!-- Change Password Section -->
-            <div v-else-if="activeSection === 'password'">
-              <div class="settings-card">
-                <h2>Change Password</h2>
-                <p class="section-description">Update your account password. Choose a strong password to keep your account secure.</p>
-                
-                <!-- Success Message -->
-                <div v-if="passwordSuccess" class="alert alert-success mb-4">
-                  <i class="bi bi-check-circle me-2"></i>
-                  {{ passwordSuccess }}
-                </div>
-                
-                <!-- Error Message -->
-                <div v-if="passwordError" class="alert alert-danger mb-4">
-                  <i class="bi bi-exclamation-triangle me-2"></i>
-                  {{ passwordError }}
-                </div>
-                
-                <div class="form-group">
-                  <label class="form-label">Current Password</label>
-                  <div class="password-input-wrapper">
-                    <input 
-                      :type="showCurrentPassword ? 'text' : 'password'" 
-                      v-model="passwordForm.current_password" 
-                      class="form-control"
-                      placeholder="Enter your current password"
-                      autocomplete="current-password"
-                    >
-                    <button 
-                      type="button" 
-                      class="password-toggle"
-                      @click="showCurrentPassword = !showCurrentPassword"
-                    >
-                      <i :class="showCurrentPassword ? 'bi bi-eye-slash' : 'bi bi-eye'"></i>
-                    </button>
-                  </div>
-                </div>
-                
-                <div class="form-group">
-                  <label class="form-label">New Password</label>
-                  <div class="password-input-wrapper">
-                    <input 
-                      :type="showNewPassword ? 'text' : 'password'" 
-                      v-model="passwordForm.password" 
-                      class="form-control"
-                      placeholder="Enter new password (min 8 characters)"
-                      autocomplete="new-password"
-                    >
-                    <button 
-                      type="button" 
-                      class="password-toggle"
-                      @click="showNewPassword = !showNewPassword"
-                    >
-                      <i :class="showNewPassword ? 'bi bi-eye-slash' : 'bi bi-eye'"></i>
-                    </button>
-                  </div>
-                  
-                  <!-- Password Strength Indicator -->
-                  <div class="password-strength mt-2" v-if="passwordForm.password">
-                    <div class="strength-bar">
-                      <div 
-                        class="strength-fill" 
-                        :class="passwordStrengthClass"
-                        :style="{ width: passwordStrengthPercent + '%' }"
-                      ></div>
-                    </div>
-                    <small :class="'text-' + passwordStrengthColor">
-                      {{ passwordStrengthText }}
-                    </small>
-                  </div>
-                </div>
-                
-                <div class="form-group">
-                  <label class="form-label">Confirm New Password</label>
-                  <div class="password-input-wrapper">
-                    <input 
-                      :type="showNewPassword ? 'text' : 'password'" 
-                      v-model="passwordForm.password_confirmation" 
-                      class="form-control"
-                      :class="{ 'is-invalid': passwordForm.password_confirmation && passwordForm.password !== passwordForm.password_confirmation }"
-                      placeholder="Confirm your new password"
-                      autocomplete="new-password"
-                    >
-                  </div>
-                  <div v-if="passwordForm.password_confirmation && passwordForm.password !== passwordForm.password_confirmation" class="text-danger small mt-1">
-                    Passwords do not match
-                  </div>
-                  <div v-else-if="passwordForm.password_confirmation && passwordForm.password === passwordForm.password_confirmation" class="text-success small mt-1">
-                    Passwords match ✓
-                  </div>
-                </div>
-                
-                <button 
-                  class="btn btn-primary" 
-                  @click="handleChangePassword"
-                  :disabled="!isPasswordFormValid || passwordLoading"
-                >
-                  <span v-if="passwordLoading" class="spinner-border spinner-border-sm me-2"></span>
-                  {{ passwordLoading ? 'Updating...' : 'Update Password' }}
-                </button>
-              </div>
-            </div>
             
             <!-- User Management Section -->
             <div v-else-if="activeSection === 'users'">
               <div class="settings-card">
-                <div class="section-header">
-                  <div>
-                    <h2>User Management</h2>
-                    <p class="section-description">Manage team members and their access.</p>
-                  </div>
-                  <div class="user-limit-badge" :class="{ 'at-limit': planUsage.users.remaining === 0 }">
-                    {{ planUsage.users.current }} / {{ planUsage.users.limit }} users
+                <div class="card-head">
+                  <i class="bi bi-people"></i>
+                  <span>Team Members</span>
+                  <div class="user-limit-pill" :class="{ 'at-limit': planUsage.users.remaining === 0 }">
+                    {{ planUsage.users.current }} / {{ planUsage.users.limit }}
                   </div>
                 </div>
+                <p class="section-description">Manage team members and their access levels.</p>
                 
                 <!-- Plan Limit Warning -->
-                <div v-if="planUsage.users.remaining === 0" class="plan-limit-warning">
-                  <div class="warning-content">
-                    <span class="warning-icon">⚠️</span>
-                    <div class="warning-text">
-                      <strong>User limit reached</strong>
-                      <p>Your {{ currentPlan.name }} plan allows {{ planUsage.users.limit }} user(s). Upgrade to add more team members.</p>
-                    </div>
-                    <button class="btn btn-primary btn-sm" @click="activeSection = 'billing'">
-                      Upgrade Plan
-                    </button>
+                <div v-if="planUsage.users.remaining === 0" class="um-limit-banner">
+                  <i class="bi bi-exclamation-triangle-fill"></i>
+                  <div class="um-limit-text">
+                    <strong>User limit reached</strong>
+                    <span>Your {{ currentPlan.name }} plan allows {{ planUsage.users.limit }} user(s).</span>
                   </div>
+                  <button class="btn btn-primary btn-sm" @click="activeSection = 'billing'">
+                    Upgrade
+                  </button>
                 </div>
                 
                 <!-- Users Loading -->
@@ -1209,78 +987,74 @@
                 </div>
                 
                 <!-- Current Users List -->
-                <div v-else class="users-list">
+                <div v-else class="um-user-list">
                   <div 
                     v-for="user in users" 
                     :key="user.id" 
-                    class="user-item"
-                    :class="{ 'current-user': user.email === userProfile.email }"
+                    class="um-user-row"
+                    :class="{ 'is-you': user.email === userProfile.email }"
                   >
-                    <div class="user-avatar">
+                    <div class="um-avatar">
                       {{ user.name ? user.name.charAt(0).toUpperCase() : 'U' }}
                     </div>
-                    <div class="user-info">
-                      <div class="user-name">
+                    <div class="um-info">
+                      <div class="um-name">
                         {{ user.name }}
-                        <span v-if="user.email === userProfile.email" class="you-tag">(You)</span>
+                        <span v-if="user.email === userProfile.email" class="um-you-tag">You</span>
                       </div>
-                      <div class="user-email">{{ user.email }}</div>
+                      <div class="um-email">{{ user.email }}</div>
+                    </div>
+                    
+                    <!-- Role badge for current user (not editable) -->
+                    <div v-if="user.email === userProfile.email" class="um-role-badge admin">
+                      {{ user.role_label || 'Admin' }}
                     </div>
                     
                     <!-- Role selector for other users -->
-                    <div v-if="user.email !== userProfile.email" class="user-role-toggle">
+                    <template v-else>
                       <select 
                         :value="user.role"
-                        @change="updateUserRole(user, $event.target.value)"
-                        class="role-select"
+                        @change="promptRoleChange(user, $event.target.value); $event.target.value = user.role"
+                        class="um-role-select"
                         :disabled="currentPlan.slug === 'basic'"
                         :title="currentPlan.slug === 'basic' ? 'Upgrade to Growth to manage user roles' : 'Change user role'"
                       >
                         <option value="admin">Admin</option>
                         <option value="staff">Staff</option>
                       </select>
-                    </div>
-                    
-                    <!-- Role badge for current user (not editable) -->
-                    <div v-else class="user-role-badge">
-                      <span class="role-label">{{ user.role_label || 'Admin' }}</span>
-                    </div>
-                    
-                    <!-- Delete button for other users only -->
-                    <button 
-                      v-if="user.email !== userProfile.email"
-                      class="btn-icon danger" 
-                      @click="confirmDeleteUser(user)"
-                      title="Remove user"
-                      :disabled="currentPlan.slug === 'basic'"
-                    >
-                      <i class="bi bi-trash"></i>
-                    </button>
+                      <button 
+                        class="um-btn-remove" 
+                        @click="confirmDeleteUser(user)"
+                        title="Remove user"
+                        :disabled="currentPlan.slug === 'basic'"
+                      >
+                        <i class="bi bi-x-lg"></i>
+                      </button>
+                    </template>
                   </div>
                   
-                  <!-- Empty state if no other users -->
-                  <div v-if="users.length <= 1" class="empty-users">
-                    <p>No team members added yet. Add users to collaborate.</p>
+                  <!-- Empty state -->
+                  <div v-if="users.length <= 1" class="um-empty">
+                    <i class="bi bi-person-plus" style="font-size: 28px; color: #cbd5e1"></i>
+                    <p>No team members added yet.</p>
                   </div>
                 </div>
                 
-                <!-- Add User Button -->
-                <div class="add-user-section">
+                <!-- Add User -->
+                <div class="um-add-row">
                   <button 
                     class="btn btn-primary"
                     :disabled="planUsage.users.remaining === 0"
                     @click="showAddUserModal"
                   >
-                    + Add User
+                    <i class="bi bi-plus-lg"></i> Add User
                   </button>
-                  <p v-if="planUsage.users.remaining > 0" class="help-text">
-                    You can add {{ planUsage.users.remaining }} more user(s)
-                  </p>
-                  <p v-else class="help-text upgrade-hint">
-                    <router-link to="#" @click.prevent="activeSection = 'billing'">
-                      Upgrade to Growth
-                    </router-link> to add up to 5 users
-                  </p>
+                  <span v-if="planUsage.users.remaining > 0" class="um-slots-hint">
+                    {{ planUsage.users.remaining }} slot{{ planUsage.users.remaining > 1 ? 's' : '' }} available
+                  </span>
+                  <span v-else class="um-slots-hint upgrade">
+                    <a href="#" @click.prevent="activeSection = 'billing'">Upgrade</a> to add more
+                  </span>
                 </div>
               </div>
               
@@ -1754,6 +1528,35 @@
       </div>
     </div>
     
+    <!-- Role Change Confirmation Modal -->
+    <div v-if="roleChangeTarget" class="modal-overlay" @click.self="roleChangeTarget = null">
+      <div class="modal-container" style="max-width: 420px">
+        <div class="modal-header">
+          <h2>Change User Role</h2>
+          <button class="modal-close" @click="roleChangeTarget = null">&times;</button>
+        </div>
+        <div class="modal-body">
+          <p style="margin:0 0 8px; color:#374151">
+            Change <strong>{{ roleChangeTarget?.user?.name }}</strong>'s role from
+            <strong>{{ roleChangeTarget?.user?.role === 'admin' ? 'Admin' : 'Staff' }}</strong> to
+            <strong>{{ roleChangeTarget?.newRole === 'admin' ? 'Admin' : 'Staff' }}</strong>?
+          </p>
+          <p v-if="roleChangeTarget?.newRole === 'admin'" style="margin:0; font-size:13px; color:#6b7280">
+            Admins have full access to settings, billing, and user management.
+          </p>
+          <p v-else style="margin:0; font-size:13px; color:#6b7280">
+            Staff members have limited access based on your permission configuration.
+          </p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" @click="roleChangeTarget = null">Cancel</button>
+          <button class="btn btn-primary" @click="confirmRoleChange" :disabled="roleChangeLoading">
+            {{ roleChangeLoading ? 'Updating...' : 'Confirm' }}
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- Add User Modal -->
     <div v-if="showUserModal" class="modal-overlay" @click.self="closeUserModal">
       <div class="modal-container user-modal">
@@ -1910,15 +1713,29 @@ const loading = ref(true)
 const error = ref(null)
 const successMessage = ref('')
 const activeSection = ref('overview')
+
+const sectionTitle = computed(() => {
+  const titles = {
+    'overview': 'Organization Overview',
+    'billing': 'Plan & Billing',
+    'modules': 'Module Toggles',
+    'users': 'User Management',
+    'inventory-settings': 'Inventory Settings',
+    'invoicing-settings': 'Invoicing Settings',
+    'templates': 'Invoice Templates',
+    'reports-settings': 'Reports Settings',
+    'support': 'Contact Support'
+  }
+  return titles[activeSection.value] || 'Settings'
+})
+
 const showUpgradeModal = ref(false)
-const switchingTier = ref(false)
 const showOrgEditModal = ref(false)
 const savingOrg = ref(false)
 
-// Subscription testing state
-const testSubscriptionStatus = ref('trial')
-const testTrialDays = ref(14)
-const applyingSubscriptionStatus = ref(false)
+// Role change confirmation
+const roleChangeTarget = ref(null)
+const roleChangeLoading = ref(false)
 
 // Billing & Subscription state
 const billingHistory = ref([])
@@ -2038,17 +1855,7 @@ const userProfile = ref({
   email: ''
 })
 
-// Password change form
-const passwordForm = ref({
-  current_password: '',
-  password: '',
-  password_confirmation: ''
-})
-const passwordLoading = ref(false)
-const passwordError = ref('')
-const passwordSuccess = ref('')
-const showCurrentPassword = ref(false)
-const showNewPassword = ref(false)
+// Password refs removed — handled by Profile page
 
 // Plan data
 const currentPlan = ref({
@@ -2229,102 +2036,7 @@ async function updateSettings() {
   }
 }
 
-async function updateProfile() {
-  try {
-    // Use authStore like Profile.vue does
-    const result = await authStore.updateProfile({
-      name: userProfile.value.name
-    })
-    
-    if (result.success) {
-      showSuccessMessage('Profile updated successfully')
-    } else {
-      error.value = result.error || 'Failed to update profile'
-    }
-  } catch (err) {
-    console.error('Profile update error:', err)
-    error.value = err.response?.data?.message || err.message || 'Failed to update profile'
-  }
-}
-
-// Password strength computed properties
-const passwordStrength = computed(() => {
-  const password = passwordForm.value.password
-  if (!password) return 0
-  
-  let strength = 0
-  if (password.length >= 8) strength += 25
-  if (password.length >= 12) strength += 10
-  if (/[a-z]/.test(password)) strength += 15
-  if (/[A-Z]/.test(password)) strength += 15
-  if (/[0-9]/.test(password)) strength += 15
-  if (/[^a-zA-Z0-9]/.test(password)) strength += 20
-  
-  return Math.min(strength, 100)
-})
-
-const passwordStrengthPercent = computed(() => passwordStrength.value)
-
-const passwordStrengthClass = computed(() => {
-  const strength = passwordStrength.value
-  if (strength < 30) return 'weak'
-  if (strength < 60) return 'fair'
-  if (strength < 80) return 'good'
-  return 'strong'
-})
-
-const passwordStrengthColor = computed(() => {
-  const strength = passwordStrength.value
-  if (strength < 30) return 'danger'
-  if (strength < 60) return 'warning'
-  if (strength < 80) return 'info'
-  return 'success'
-})
-
-const passwordStrengthText = computed(() => {
-  const strength = passwordStrength.value
-  if (strength < 30) return 'Weak - Add more characters'
-  if (strength < 60) return 'Fair - Add uppercase or symbols'
-  if (strength < 80) return 'Good - Almost there!'
-  return 'Strong password!'
-})
-
-const isPasswordFormValid = computed(() => {
-  return passwordForm.value.current_password.length > 0 &&
-         passwordForm.value.password.length >= 8 &&
-         passwordForm.value.password === passwordForm.value.password_confirmation
-})
-
-async function handleChangePassword() {
-  passwordError.value = ''
-  passwordSuccess.value = ''
-  passwordLoading.value = true
-  
-  try {
-    const response = await ApiService.changePassword({
-      current_password: passwordForm.value.current_password,
-      password: passwordForm.value.password,
-      password_confirmation: passwordForm.value.password_confirmation
-    })
-    
-    if (response.success) {
-      passwordSuccess.value = 'Password changed successfully!'
-      // Clear the form
-      passwordForm.value = {
-        current_password: '',
-        password: '',
-        password_confirmation: ''
-      }
-    } else {
-      passwordError.value = response.message || 'Failed to change password'
-    }
-  } catch (err) {
-    console.error('Change password error:', err)
-    passwordError.value = err.response?.data?.message || err.message || 'Failed to change password'
-  } finally {
-    passwordLoading.value = false
-  }
-}
+// Profile update & password change removed — handled by Profile page
 
 function showSuccessMessage(message) {
   successMessage.value = message
@@ -2349,18 +2061,6 @@ function formatPricingMode(mode) {
     'flex': 'Flexible Pricing'
   }
   return modes[mode] || mode
-}
-
-function getSectionTitle(section) {
-  const titles = {
-    'billing': 'Plan & Billing',
-    'users': 'User Management',
-    'password': 'Change Password',
-    'invoicing-settings': 'Invoicing Settings',
-    'reports-settings': 'Reports Settings',
-    'support': 'Contact Support'
-  }
-  return titles[section] || 'Settings'
 }
 
 // Action methods
@@ -2806,83 +2506,6 @@ async function requestUpgrade(planSlug) {
   }
 }
 
-// Temporary tier switch for development
-async function switchTierTemporarily(planSlug) {
-  try {
-    switchingTier.value = true
-    
-    // Call backend API to switch tier
-    const response = await ApiService.switchTierDev(planSlug)
-    
-    if (response.success) {
-      // Update local state
-      currentPlan.value = {
-        slug: planSlug,
-        name: PLANS[planSlug].name,
-        price: PLANS[planSlug].price,
-        tagline: PLANS[planSlug].display.tagline,
-        featureSummary: PLANS[planSlug].display.featureSummary
-      }
-      
-      // Update usage limits
-      planUsage.value.users.limit = PLANS[planSlug].limits.users
-      planUsage.value.users.remaining = PLANS[planSlug].limits.users - planUsage.value.users.current
-      
-      // Update invoice limits
-      const invoiceLimit = PLANS[planSlug].limits.invoicesPerMonth
-      planUsage.value.invoices.limit = invoiceLimit
-      planUsage.value.invoices.remaining = invoiceLimit !== null 
-        ? invoiceLimit - planUsage.value.invoices.current 
-        : null
-      
-      showSuccessMessage(`Switched to ${PLANS[planSlug].name} plan! Refresh the page to see all changes.`)
-      
-      // Reload page after short delay to apply all changes
-      setTimeout(() => {
-        window.location.reload()
-      }, 1500)
-    } else {
-      error.value = response.error || 'Failed to switch tier'
-    }
-  } catch (err) {
-    console.error('Tier switch error:', err)
-    error.value = 'Failed to switch tier. Check console for details.'
-  } finally {
-    switchingTier.value = false
-  }
-}
-
-// Apply test subscription status for development
-async function applyTestSubscriptionStatus() {
-  try {
-    applyingSubscriptionStatus.value = true
-    
-    const response = await ApiService.simulateSubscriptionStatus(
-      testSubscriptionStatus.value,
-      testSubscriptionStatus.value === 'trial' ? testTrialDays.value : null
-    )
-    
-    if (response.success) {
-      showSuccessMessage(`Subscription status set to '${testSubscriptionStatus.value}'`)
-      
-      // Reload subscription status in store
-      await orgStore.loadSubscriptionStatus()
-      
-      // Reload page to show trial banner / expired overlay changes
-      setTimeout(() => {
-        window.location.reload()
-      }, 1500)
-    } else {
-      error.value = response.error || 'Failed to update subscription status'
-    }
-  } catch (err) {
-    console.error('Subscription status error:', err)
-    error.value = 'Failed to update subscription status. Check console for details.'
-  } finally {
-    applyingSubscriptionStatus.value = false
-  }
-}
-
 // User Management Functions
 async function loadUsers() {
   try {
@@ -2982,8 +2605,8 @@ async function saveUser() {
 
 async function updateUserRole(user, newRole) {
   try {
+    roleChangeLoading.value = true
     await ApiService.updateUser(user.id, { role: newRole })
-    // Update local state
     const index = users.value.findIndex(u => u.id === user.id)
     if (index !== -1) {
       users.value[index].role = newRole
@@ -2993,9 +2616,22 @@ async function updateUserRole(user, newRole) {
   } catch (err) {
     console.error('Failed to update user role:', err)
     error.value = err.response?.data?.message || 'Failed to update user role'
-    // Reload to revert
     await loadUsers()
+  } finally {
+    roleChangeLoading.value = false
+    roleChangeTarget.value = null
   }
+}
+
+function promptRoleChange(user, newRole) {
+  if (newRole === user.role) return
+  roleChangeTarget.value = { user, newRole }
+}
+
+function confirmRoleChange() {
+  if (!roleChangeTarget.value) return
+  const { user, newRole } = roleChangeTarget.value
+  updateUserRole(user, newRole)
 }
 
 async function confirmDeleteUser(user) {
@@ -3224,37 +2860,26 @@ onMounted(() => {
 
 /* Settings Content */
 .settings-content {
-  padding: 22px;
+  padding: 28px 32px;
   overflow-y: auto;
   max-height: 100vh;
 }
 
-/* Breadcrumbs */
-.breadcrumbs {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 10px;
-  font-size: 14px;
-  color: #6b7280;
-}
-
-.breadcrumb-link {
+/* Page Header */
+.page-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: #e8674a;
-  text-decoration: none;
-  font-weight: 500;
+  margin-bottom: 4px;
 }
-
-.breadcrumb-separator {
-  color: #9ca3af;
-}
-
-/* Page Title */
-h1 {
-  margin: 0 0 24px;
+.page-title {
   font-size: 28px;
   font-weight: 800;
   color: #0f172a;
+  letter-spacing: -0.5px;
+  margin: 0 0 24px;
 }
 
 /* Settings Cards */
@@ -3262,9 +2887,9 @@ h1 {
   background: #fff;
   border: 1px solid #e5e7eb;
   border-radius: 14px;
-  box-shadow: 0 2px 8px rgba(17,24,39,.06);
-  padding: 22px;
-  margin-bottom: 18px;
+  box-shadow: 0 2px 8px rgba(17,24,39,.04);
+  padding: 24px 28px;
+  margin-bottom: 20px;
 }
 
 .settings-card h2 {
@@ -3274,49 +2899,208 @@ h1 {
   color: #0f172a;
 }
 
+/* Card Head (icon + title + optional actions) */
+.card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 17px;
+  color: #0f172a;
+  margin-bottom: 18px;
+}
+.card-head i:first-child { color: #e8674a; font-size: 18px; }
+.card-head .btn-edit-org {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: inherit;
+}
+.card-head .btn-edit-org:hover { background: #f8fafc; border-color: #cbd5e1; }
+
 .section-description {
   color: #6b7280;
   margin: 0 0 20px;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
-/* Organization Info Card */
-.org-info-card .card-content {
-  display: grid;
-  grid-template-columns: 1fr 140px;
-  gap: 16px;
-  align-items: start;
-  margin-bottom: 20px;
+/* ── Overview: Org Info Grid ── */
+.org-overview-grid {
+  display: flex;
+  gap: 28px;
+  align-items: flex-start;
 }
-
-.org-info-grid {
-  display: grid;
-  gap: 12px;
-}
-
-.info-item {
+.org-details-list {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 12px;
+}
+.detail-row {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+}
+.detail-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #6b7280;
+  min-width: 130px;
+  flex-shrink: 0;
+}
+.detail-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: #0f172a;
 }
 
-.info-label {
-  font-size: 14px;
+/* ── Overview: KPI Strip ── */
+.overview-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.overview-kpi {
+  background: #fff;
+  border: 1px solid #e9edf4;
+  border-radius: 14px;
+  padding: 18px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  transition: box-shadow 0.2s, transform 0.2s;
+}
+.overview-kpi:hover {
+  box-shadow: 0 6px 24px rgba(15,23,42,0.06);
+  transform: translateY(-2px);
+}
+.overview-kpi-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+.overview-kpi-body { flex: 1; min-width: 0; }
+.overview-kpi-value {
+  font-size: 17px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.overview-kpi-label {
+  font-size: 12px;
   color: #6b7280;
   font-weight: 500;
+  margin-top: 2px;
 }
 
-.info-value {
-  color: #0f172a;
-  font-weight: 600;
-  font-size: 15px;
+/* ── Overview: Quick Actions ── */
+.quick-actions-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
 }
-
-.org-logo-display {
-  width: 120px;
-  height: 120px;
+.quick-action-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 18px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
   border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: inherit;
+  text-align: left;
+}
+.quick-action-btn:hover { background: #f8fafc; border-color: #cbd5e1; }
+.quick-action-btn i:first-child { font-size: 18px; color: #e8674a; }
+.quick-action-btn span { flex: 1; }
+.quick-action-btn .arr { font-size: 12px; color: #94a3b8; }
+
+/* ── Plan Badge Pill (inside card-head) ── */
+.plan-badge-pill {
+  margin-left: auto;
+  padding: 5px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.plan-badge-pill.basic { background: #f3f4f6; color: #374151; }
+.plan-badge-pill.growth { background: #fef3c7; color: #92400e; }
+.plan-badge-pill.pro { background: #dbeafe; color: #1e40af; }
+
+/* ── Module Grid ── */
+.module-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.module-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fafbfc;
+  transition: all 0.15s;
+}
+.module-card.enabled {
+  border-color: #d1fae5;
+  background: #f0fdf4;
+}
+.module-icon-wrap {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+.module-info { flex: 1; min-width: 0; }
+.module-name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 2px;
+}
+.module-desc {
+  font-size: 13px;
+  color: #6b7280;
+  line-height: 1.4;
+}
+
+/* Org Logo */
+.org-logo-display {
+  width: 100px;
+  height: 100px;
+  border-radius: 14px;
   overflow: hidden;
   flex-shrink: 0;
   display: flex;
@@ -3325,186 +3109,86 @@ h1 {
   background: #f9fafb;
   border: 2px solid #e5e7eb;
 }
-
 .org-logo-img {
   width: 100%;
   height: 100%;
   object-fit: contain;
 }
-
 .org-logo-placeholder {
   height: 100%;
   width: 100%;
   display: grid;
   place-items: center;
   border: 2px dashed #d1d5db;
-  border-radius: 12px;
+  border-radius: 14px;
   color: #9aa4b2;
-  font-size: 48px;
+  font-size: 40px;
   background: #f9fafb;
 }
 
-/* Plan Info Card */
-.plan-details {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-  align-items: start;
-}
-
-.plan-price {
-  font-size: 28px;
-  font-weight: 800;
-  color: #0f172a;
-  margin-bottom: 12px;
-}
-
-.plan-period {
-  font-size: 14px;
-  font-weight: 600;
-  color: #6b7280;
-}
-
-.plan-features {
-  margin: 8px 0 0 18px;
-  padding: 0;
-  list-style: disc;
-}
-
-.plan-features li {
-  color: #374151;
-  margin-bottom: 4px;
-  font-size: 14px;
-}
-
-.plan-actions {
-  margin-top: 12px;
-}
-
-.plan-summary {
-  justify-self: end;
-  text-align: right;
-}
-
-.plan-name-display {
-  font-size: 18px;
-  font-weight: 700;
-  color: #0f172a;
-  margin-bottom: 4px;
-}
-
-.plan-price-display {
-  font-size: 16px;
-  color: #6b7280;
-  margin-bottom: 8px;
-}
-
-.plan-link .link {
-  color: #e8674a;
-  text-decoration: none;
-  font-weight: 600;
-  font-size: 14px;
-}
-
-.plan-link .link:hover {
-  text-decoration: underline;
-}
-
-/* Quick Actions Grid */
-.quick-actions-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
-}
-
-.quick-action-card h2 {
-  margin: 0 0 12px;
-  font-size: 18px;
-}
-
-.action-button {
-  background: transparent;
-  border: 1px solid #e5e7eb;
-  color: #374151;
-  padding: 10px 16px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 500;
-  transition: all 0.2s ease;
-  width: 100%;
-}
-
-.action-button:hover {
-  background: #f4f6fa;
-  border-color: #e8674a;
-  color: #e8674a;
-}
-
-/* Module Toggles */
-.module-toggles {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.toggle-item {
-  padding: 16px;
-  border: 1px solid #eef2f7;
-  border-radius: 12px;
-  background: #fafbfc;
-}
-
-.toggle-label {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  cursor: pointer;
-  font-weight: 600;
-  color: #0f172a;
-  margin-bottom: 8px;
-}
-
-.toggle-input {
-  position: absolute;
-  opacity: 0;
-  cursor: pointer;
-}
-
-.toggle-slider {
+/* Toggle Switch (used in modules + other sections) */
+.toggle-switch {
   position: relative;
   display: inline-block;
   width: 48px;
-  height: 24px;
+  height: 26px;
+  flex-shrink: 0;
+}
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.toggle-slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0; left: 0; right: 0; bottom: 0;
   background-color: #cbd5e1;
-  border-radius: 24px;
+  border-radius: 26px;
   transition: 0.2s;
 }
-
 .toggle-slider:before {
   position: absolute;
   content: "";
-  height: 18px;
-  width: 18px;
+  height: 20px;
+  width: 20px;
   left: 3px;
   bottom: 3px;
   background-color: white;
   border-radius: 50%;
   transition: 0.2s;
 }
-
-.toggle-input:checked + .toggle-slider {
+input:checked + .toggle-slider {
   background-color: #e8674a;
 }
-
-.toggle-input:checked + .toggle-slider:before {
-  transform: translateX(24px);
+input:checked + .toggle-slider:before {
+  transform: translateX(22px);
 }
 
-.toggle-description {
+/* Plan Info */
+.plan-price {
+  font-size: 28px;
+  font-weight: 800;
+  color: #0f172a;
+  margin-bottom: 8px;
+}
+.plan-period {
   font-size: 14px;
+  font-weight: 600;
   color: #6b7280;
-  margin: 0;
-  line-height: 1.4;
+}
+.plan-features {
+  margin: 8px 0 0 18px;
+  padding: 0;
+  list-style: disc;
+}
+.plan-features li {
+  color: #374151;
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+.plan-actions {
+  margin-top: 12px;
 }
 
 /* Form Styles */
@@ -3563,76 +3247,6 @@ h1 {
   font-size: 16px;
   font-weight: 600;
   color: #6b7280;
-}
-
-/* Password Input Wrapper */
-.password-input-wrapper {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.password-input-wrapper .form-control {
-  padding-right: 45px;
-}
-
-.password-toggle {
-  position: absolute;
-  right: 12px;
-  background: none;
-  border: none;
-  color: #6b7280;
-  cursor: pointer;
-  padding: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.password-toggle:hover {
-  color: #1f2a44;
-}
-
-/* Password Strength Indicator */
-.password-strength {
-  margin-top: 8px;
-}
-
-.strength-bar {
-  height: 4px;
-  background-color: #e9ecef;
-  border-radius: 2px;
-  overflow: hidden;
-  margin-bottom: 4px;
-}
-
-.strength-fill {
-  height: 100%;
-  transition: all 0.3s ease;
-  border-radius: 2px;
-}
-
-.strength-fill.weak {
-  background-color: #dc3545;
-}
-
-.strength-fill.fair {
-  background-color: #ffc107;
-}
-
-.strength-fill.good {
-  background-color: #17a2b8;
-}
-
-.strength-fill.strong {
-  background-color: #28a745;
-}
-
-.help-text {
-  font-size: 13px;
-  color: #6b7280;
-  margin: 6px 0 0;
-  line-height: 1.4;
 }
 
 /* Button Styles */
@@ -4105,18 +3719,17 @@ h1 {
     grid-template-columns: 240px 1fr;
   }
   
-  .org-info-card .card-content {
-    grid-template-columns: 1fr;
-    gap: 20px;
+  .overview-kpi-strip {
+    grid-template-columns: repeat(2, 1fr);
   }
   
-  .plan-details {
+  .quick-actions-row {
     grid-template-columns: 1fr;
-    gap: 20px;
   }
   
-  .quick-actions-grid {
-    grid-template-columns: 1fr;
+  .org-overview-grid {
+    flex-direction: column;
+    gap: 18px;
   }
   
   .plan-overview-grid {
@@ -4192,84 +3805,178 @@ h1 {
   font-size: 14px;
 }
 
-.users-list {
-  margin-bottom: 24px;
+/* ── User Management ── */
+.user-limit-pill {
+  margin-left: auto;
+  padding: 5px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  background: #f0fdf4;
+  color: #15803d;
+  letter-spacing: 0.02em;
+}
+.user-limit-pill.at-limit {
+  background: #fef2f2;
+  color: #dc2626;
 }
 
-.user-item {
+.um-limit-banner {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 16px;
-  background: #fafbfc;
+  gap: 12px;
+  padding: 14px 18px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  margin-bottom: 20px;
+}
+.um-limit-banner > i { color: #f59e0b; font-size: 18px; }
+.um-limit-text { flex: 1; }
+.um-limit-text strong { display: block; color: #92400e; font-size: 14px; }
+.um-limit-text span { font-size: 13px; color: #a16207; }
+
+.um-user-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.um-user-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
   border: 1px solid #e5e7eb;
   border-radius: 12px;
-  margin-bottom: 12px;
+  background: #fafbfc;
+  transition: all 0.15s;
 }
-
-.user-avatar {
-  width: 44px;
-  height: 44px;
-  background: linear-gradient(135deg, #e8674a, #f09c7c);
-  color: #fff;
+.um-user-row:hover { background: #f3f4f6; }
+.um-user-row.is-you {
+  border-color: #fcd5cc;
+  background: #fef8f6;
+}
+.um-avatar {
+  width: 40px;
+  height: 40px;
   border-radius: 50%;
+  background: linear-gradient(135deg, #e8674a 0%, #f09c7c 100%);
+  color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 18px;
+  font-size: 16px;
+  flex-shrink: 0;
 }
-
-.user-info {
-  flex: 1;
-}
-
-.user-name {
+.um-info { flex: 1; min-width: 0; }
+.um-name {
   font-weight: 600;
-  color: #111827;
-  margin-bottom: 2px;
+  font-size: 14.5px;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 1px;
 }
-
-.user-email {
-  font-size: 14px;
+.um-you-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #e8674a;
+  background: #fef4f2;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+.um-email {
+  font-size: 13px;
   color: #6b7280;
 }
-
-.user-role {
-  background: #e5e7eb;
-  color: #374151;
-  padding: 4px 12px;
-  border-radius: 20px;
+.um-role-badge {
+  padding: 5px 14px;
+  border-radius: 8px;
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 600;
+  background: #f3f4f6;
+  color: #475569;
 }
-
-.user-badge {
+.um-role-badge.admin {
   background: #fef4f2;
   color: #e8674a;
-  padding: 4px 10px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
 }
-
-.add-user-section {
-  padding-top: 20px;
-  border-top: 1px solid #e5e7eb;
+.um-role-select {
+  padding: 7px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  background: #fff;
+  cursor: pointer;
+  min-width: 95px;
+  font-family: inherit;
+  color: #374151;
 }
-
-.add-user-section .help-text {
-  margin-top: 8px;
+.um-role-select:focus {
+  outline: none;
+  border-color: #e8674a;
+  box-shadow: 0 0 0 2px rgba(232,103,74,0.12);
 }
-
-.upgrade-hint a {
+.um-role-select:disabled {
+  background: #f3f4f6;
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.um-btn-remove {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  color: #9ca3af;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+  font-size: 13px;
+}
+.um-btn-remove:hover:not(:disabled) {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #dc2626;
+}
+.um-btn-remove:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.um-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 32px 0;
+  color: #94a3b8;
+  font-size: 14px;
+}
+.um-add-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding-top: 18px;
+  border-top: 1px solid #e9edf4;
+}
+.um-slots-hint {
+  font-size: 13px;
+  color: #6b7280;
+}
+.um-slots-hint.upgrade a {
   color: #e8674a;
   text-decoration: none;
+  font-weight: 600;
 }
-
-.upgrade-hint a:hover {
-  text-decoration: underline;
-}
+.um-slots-hint.upgrade a:hover { text-decoration: underline; }
 
 .roles-grid {
   display: grid;
@@ -4333,12 +4040,17 @@ h1 {
     padding: 16px;
   }
   
-  h1 {
+  .page-title {
     font-size: 24px;
+    margin-bottom: 18px;
   }
   
-  .breadcrumbs {
-    margin-bottom: 16px;
+  .overview-kpi-strip {
+    grid-template-columns: 1fr 1fr;
+  }
+  
+  .quick-actions-row {
+    grid-template-columns: 1fr;
   }
   
   .section-header {
@@ -4357,84 +4069,28 @@ h1 {
     padding: 16px;
   }
   
-  .module-toggles {
-    gap: 16px;
+  .overview-kpi-strip {
+    grid-template-columns: 1fr;
   }
   
-  .toggle-item {
-    padding: 12px;
+  .module-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  
+  .module-card .toggle-switch {
+    align-self: flex-end;
+  }
+  
+  .card-head {
+    flex-wrap: wrap;
+    gap: 8px;
   }
   
   .form-group {
     margin-bottom: 16px;
   }
-}
-
-/* Development Mode Tier Switcher */
-.dev-only-card {
-  border: 2px dashed #f59e0b;
-  background: #fffbeb;
-  position: relative;
-}
-
-.dev-badge {
-  position: absolute;
-  top: -12px;
-  left: 20px;
-  background: #f59e0b;
-  color: white;
-  padding: 4px 12px;
-  border-radius: 12px;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.tier-switch-container {
-  display: flex;
-  gap: 16px;
-  margin: 20px 0;
-}
-
-.tier-switch-option {
-  flex: 1;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px 20px;
-  background: white;
-  border: 2px solid #e5e7eb;
-  border-radius: 12px;
-  transition: all 0.2s;
-}
-
-.tier-switch-option.active {
-  border-color: #e8674a;
-  background: #fef4f2;
-}
-
-.tier-switch-option .tier-info h4 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: #111827;
-}
-
-.tier-switch-option .tier-info p {
-  margin: 4px 0 0;
-  font-size: 14px;
-  color: #6b7280;
-}
-
-.dev-note {
-  padding: 12px 16px;
-  background: #fef3c7;
-  border-radius: 8px;
-  font-size: 13px;
-  color: #92400e;
-}
-
-.dev-note strong {
-  color: #78350f;
 }
 
 /* Organization Edit Modal */
@@ -5246,241 +4902,6 @@ textarea.form-control {
   background: #e5e7eb;
 }
 
-/* User List Styles */
-.user-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.user-item {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 16px;
-  background: #f9fafb;
-  border-radius: 12px;
-  transition: background 0.2s;
-}
-
-.user-item:hover {
-  background: #f3f4f6;
-}
-
-.user-item.current-user {
-  background: #fef4f2;
-  border: 1px solid #f9c4b8;
-}
-
-.user-avatar {
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #e8674a 0%, #f09c7c 100%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: white;
-  font-weight: 600;
-  font-size: 16px;
-  flex-shrink: 0;
-}
-
-.user-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.user-name {
-  font-weight: 600;
-  color: #111827;
-  margin-bottom: 2px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.user-name .you-badge {
-  font-size: 11px;
-  background: #fef4f2;
-  color: #e8674a;
-  padding: 2px 8px;
-  border-radius: 10px;
-  font-weight: 500;
-}
-
-.user-email {
-  font-size: 13px;
-  color: #6b7280;
-}
-
-.user-role-select {
-  padding: 8px 12px;
-  border: 1px solid #d1d5db;
-  border-radius: 8px;
-  font-size: 14px;
-  background: white;
-  cursor: pointer;
-  min-width: 100px;
-}
-
-.user-role-select:focus {
-  outline: none;
-  border-color: #e8674a;
-  box-shadow: 0 0 0 2px rgba(232, 103, 74, 0.1);
-}
-
-.user-role-select:disabled {
-  background: #f3f4f6;
-  cursor: not-allowed;
-}
-
-.user-actions .btn-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  border: none;
-  background: transparent;
-  color: #6b7280;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.2s;
-}
-
-.user-actions .btn-icon:hover {
-  background: #fee2e2;
-  color: #dc2626;
-}
-
-.user-actions .btn-icon:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-
-.user-actions .btn-icon:disabled:hover {
-  background: transparent;
-  color: #6b7280;
-}
-
-/* Role Select Dropdown */
-.user-role-toggle {
-  position: relative;
-  z-index: 1;
-}
-
-.role-select {
-  padding: 6px 10px;
-  border: 1px solid #d1d5db;
-  border-radius: 6px;
-  font-size: 13px;
-  background: white;
-  cursor: pointer;
-  min-width: 90px;
-  -webkit-appearance: menulist;
-  -moz-appearance: menulist;
-  appearance: menulist;
-}
-
-.role-select:focus {
-  outline: none;
-  border-color: #e8674a;
-  box-shadow: 0 0 0 2px rgba(232, 103, 74, 0.1);
-}
-
-.role-select:disabled {
-  background: #f3f4f6;
-  cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.user-role {
-  font-size: 13px;
-  color: #6b7280;
-  padding: 6px 10px;
-}
-
-.user-role-badge {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.user-role-badge .role-label {
-  background: #e5e7eb;
-  color: #374151;
-  font-size: 12px;
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-weight: 500;
-}
-
-.you-tag {
-  color: #e8674a;
-  font-size: 12px;
-  font-weight: 500;
-  margin-left: 4px;
-}
-
-.user-badge {
-  background: #fef4f2;
-  color: #e8674a;
-  font-size: 11px;
-  padding: 4px 10px;
-  border-radius: 12px;
-  font-weight: 500;
-}
-
-.btn-icon.danger:hover {
-  background: #fee2e2;
-  color: #dc2626;
-}
-
-/* Empty Users State */
-.empty-users {
-  text-align: center;
-  padding: 20px;
-  color: #6b7280;
-  font-size: 14px;
-}
-
-/* Add User Section */
-.add-user-section {
-  margin-top: 20px;
-  padding-top: 20px;
-  border-top: 1px solid #e5e7eb;
-}
-
-.add-user-section .help-text {
-  margin-top: 8px;
-  font-size: 13px;
-  color: #6b7280;
-}
-
-.add-user-section .upgrade-hint a {
-  color: #e8674a;
-  text-decoration: none;
-  font-weight: 500;
-}
-
-.add-user-section .upgrade-hint a:hover {
-  text-decoration: underline;
-}
-
-/* Users List Loading */
-.users-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.users-loading {
-  text-align: center;
-  padding: 40px;
-  color: #6b7280;
-}
-
 /* Error Alert */
 .error-alert {
   background: #fef2f2;
@@ -5819,7 +5240,7 @@ textarea.form-control {
 }
 
 .toggle-switch input:checked + .toggle-slider {
-  background-color: #10b981;
+  background-color: #e8674a;
 }
 
 .toggle-switch input:checked + .toggle-slider:before {
