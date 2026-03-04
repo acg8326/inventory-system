@@ -22,55 +22,9 @@
           </p>
         </div>
 
-        <!-- Stats Row -->
-        <div class="stats-row">
-          <div class="stat">
-            <span class="stat-num">500+</span>
-            <span class="stat-label">Active businesses</span>
-          </div>
-          <div class="stat-divider"></div>
-          <div class="stat">
-            <span class="stat-num">₱2.4B+</span>
-            <span class="stat-label">Invoices processed</span>
-          </div>
-          <div class="stat-divider"></div>
-          <div class="stat">
-            <span class="stat-num">99.9%</span>
-            <span class="stat-label">Uptime SLA</span>
-          </div>
-        </div>
-
-        <!-- Testimonials Carousel -->
-        <div class="testimonials">
-          <div
-            v-for="(t, i) in testimonials"
-            :key="i"
-            class="testimonial-card"
-            :class="{ active: activeTestimonial === i, prev: prevTestimonial === i }"
-          >
-            <div class="stars">
-              <span v-for="s in 5" :key="s" class="star">★</span>
-            </div>
-            <p class="testimonial-text">"{{ t.text }}"</p>
-            <div class="testimonial-author">
-              <div class="author-avatar">{{ t.initials }}</div>
-              <div>
-                <div class="author-name">{{ t.name }}</div>
-                <div class="author-role">{{ t.role }}</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Dots -->
-          <div class="testimonial-dots">
-            <button
-              v-for="(_, i) in testimonials"
-              :key="i"
-              class="dot"
-              :class="{ active: activeTestimonial === i }"
-              @click="goToTestimonial(i)"
-            ></button>
-          </div>
+        <!-- Report Mockup -->
+        <div class="mockup-wrap">
+          <img src="/images/report-mockup.png" alt="GoSevia Dashboard" class="mockup-img" />
         </div>
 
         <!-- Trust Badges -->
@@ -204,7 +158,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
 import { loginSchema, validateField as validateFieldUtil } from '../utils/validators.js'
@@ -218,47 +172,6 @@ const error = ref('')
 const isLoading = ref(false)
 const showPassword = ref(false)
 const focusedField = ref(null)
-
-const activeTestimonial = ref(0)
-const prevTestimonial = ref(null)
-let testimonialTimer = null
-
-const testimonials = [
-  {
-    text: "GoSevia replaced three different tools we were using. Now everything is in one place and our team saves hours every week.",
-    name: "Maria Santos",
-    role: "Owner, Santos Merchandise · Quezon City",
-    initials: "MS"
-  },
-  {
-    text: "The invoicing alone is worth it. Our clients get professional-looking invoices and we always know what's paid or overdue.",
-    name: "Carlo Reyes",
-    role: "Founder, CR Auto Parts · Cebu City",
-    initials: "CR"
-  },
-  {
-    text: "Setup took 30 minutes. No IT person needed. The support team is incredibly responsive — they actually pick up.",
-    name: "Ana Flores",
-    role: "Manager, Flores General Store · Davao",
-    initials: "AF"
-  }
-]
-
-function goToTestimonial(i) {
-  prevTestimonial.value = activeTestimonial.value
-  activeTestimonial.value = i
-  resetTimer()
-}
-
-function nextTestimonial() {
-  prevTestimonial.value = activeTestimonial.value
-  activeTestimonial.value = (activeTestimonial.value + 1) % testimonials.length
-}
-
-function resetTimer() {
-  clearInterval(testimonialTimer)
-  testimonialTimer = setInterval(nextTestimonial, 5000)
-}
 
 const isFormValid = computed(() =>
   form.value.email && form.value.password && Object.keys(errors.value).length === 0
@@ -304,10 +217,7 @@ onMounted(() => {
   const saved = localStorage.getItem('remember_email')
   if (saved) { form.value.email = saved; form.value.remember = true }
   document.getElementById('email')?.focus()
-  testimonialTimer = setInterval(nextTestimonial, 5000)
 })
-
-onUnmounted(() => clearInterval(testimonialTimer))
 
 </script>
 
@@ -432,154 +342,63 @@ onUnmounted(() => clearInterval(testimonialTimer))
   font-weight: 400;
 }
 
-/* Stats */
-.stats-row {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 14px 0;
-  border-top: 1px solid rgba(255,255,255,0.07);
-  border-bottom: 1px solid rgba(255,255,255,0.07);
-}
-
-.stat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.stat-num {
-  font-family: 'Playfair Display', serif;
-  font-size: 22px;
-  font-weight: 700;
-  color: #fff;
-  letter-spacing: -0.5px;
-}
-
-.stat-label {
-  font-size: 12px;
-  color: #9ca3af;
-  font-weight: 400;
-}
-
-.stat-divider {
-  width: 1px;
-  height: 32px;
-  background: rgba(255,255,255,0.1);
-}
-
-/* Testimonials */
-.testimonials {
-  position: relative;
-  height: 160px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.testimonial-card {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 14px;
-  padding: 18px 20px;
-  opacity: 0;
-  transform: translateY(12px);
-  transition: opacity 0.5s ease, transform 0.5s ease;
-  pointer-events: none;
-  backdrop-filter: blur(8px);
-}
-
-.testimonial-card.active {
-  opacity: 1;
-  transform: translateY(0);
-  pointer-events: auto;
-  position: absolute;
-  width: 100%;
-}
-
-.testimonial-card.prev {
-  opacity: 0;
-  transform: translateY(-8px);
-  position: absolute;
-}
-
-.stars {
-  display: flex;
-  gap: 2px;
-  margin-bottom: 10px;
-}
-
-.star {
-  color: #f59e0b;
-  font-size: 13px;
-}
-
-.testimonial-text {
-  font-size: 14px;
-  color: #e5e7eb;
-  line-height: 1.65;
-  font-style: italic;
-  margin-bottom: 14px;
-  font-weight: 400;
-}
-
-.testimonial-author {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.author-avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #e8674a, #c0392b);
+/* Mockup Image */
+.mockup-wrap {
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 12px;
-  font-weight: 700;
-  color: #fff;
-  flex-shrink: 0;
+  min-height: 0;
+  position: relative;
 }
 
-.author-name {
-  font-size: 15px;
-  font-weight: 600;
-  color: #f3f4f6;
+/* Orange glow behind the image — bottom center */
+.mockup-wrap::before {
+  content: '';
+  position: absolute;
+  bottom: -10%;
+  left: 5%;
+  width: 90%;
+  height: 50%;
+  background:
+    radial-gradient(ellipse at 50% 70%, rgba(232,103,74,0.55) 0%, rgba(232,103,74,0.25) 30%, transparent 65%),
+    radial-gradient(ellipse at 35% 80%, rgba(245,158,11,0.25) 0%, transparent 50%),
+    radial-gradient(ellipse at 65% 75%, rgba(232,103,74,0.2) 0%, transparent 50%);
+  filter: blur(30px);
+  pointer-events: none;
+  z-index: 0;
+  animation: glowBreathe 5s ease-in-out infinite alternate;
 }
 
-.author-role {
-  font-size: 13px;
-  color: #9ca3af;
-  margin-top: 2px;
+/* Subtle side spill for realism */
+.mockup-wrap::after {
+  content: '';
+  position: absolute;
+  bottom: 5%;
+  right: -5%;
+  width: 40%;
+  height: 35%;
+  background: radial-gradient(ellipse at center, rgba(232,103,74,0.2) 0%, transparent 65%);
+  filter: blur(25px);
+  pointer-events: none;
+  z-index: 0;
+  animation: glowBreathe 7s ease-in-out 1.5s infinite alternate;
 }
 
-.testimonial-dots {
-  display: flex;
-  gap: 6px;
-  margin-top: 12px;
+@keyframes glowBreathe {
+  0%   { opacity: 0.8; }
+  100% { opacity: 1; }
 }
 
-.dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: rgba(255,255,255,0.2);
-  border: none;
-  cursor: pointer;
-  padding: 0;
-  transition: all 0.3s;
-}
-
-.dot.active {
-  width: 20px;
-  border-radius: 3px;
-  background: #e8674a;
+.mockup-img {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 12px;
+  filter: blur(0.5px) drop-shadow(0 12px 40px rgba(0,0,0,0.4));
+  opacity: 0.85;
 }
 
 /* Trust badges */

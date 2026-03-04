@@ -90,7 +90,7 @@
               </svg>
             </div>
             <div class="kpi-trend" :class="outOfStockCount > 0 ? 'trend-down' : 'trend-up'">
-              {{ outOfStockCount > 0 ? 'critical' : 'all stocked' }}
+              {{ outOfStockCount > 0 ? 'needs restock' : 'all stocked' }}
             </div>
           </div>
           <div class="kpi-value">{{ outOfStockCount }}</div>
