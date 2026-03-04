@@ -768,18 +768,11 @@
                 <p class="section-description">Configure inventory tracking and alerts.</p>
                 
                 <div class="settings-form">
-                  <div class="form-group">
-                    <label class="form-label">Low-Stock Threshold</label>
-                    <input 
-                      type="number" 
-                      v-model.number="settings.low_stock_threshold" 
-                      @change="updateSettings"
-                      class="form-control"
-                      min="1"
-                      max="1000"
-                      placeholder="10"
-                    >
-                    <p class="help-text">Items below this quantity will be flagged as low stock</p>
+                  <div class="info-note">
+                    <i class="bi bi-info-circle"></i>
+                    <div>
+                      <strong>Low-stock alerts</strong> are based on each product's <strong>Reorder Level</strong>, which you can set when adding or editing an inventory item.
+                    </div>
                   </div>
                   
                   <div class="form-group">
@@ -1616,17 +1609,6 @@
             </div>
           </div>
           
-          <!-- Error State -->
-          <div v-if="error" class="alert alert-danger mt-4">
-            <i class="bi bi-exclamation-triangle me-2"></i>
-            {{ error }}
-          </div>
-          
-          <!-- Success Message -->
-          <div v-if="successMessage" class="alert alert-success mt-4">
-            <i class="bi bi-check-circle me-2"></i>
-            {{ successMessage }}
-          </div>
         </div>
       </div>
     </main>
@@ -1893,6 +1875,21 @@
         </div>
       </div>
     </div>
+    <!-- ── Toasts (teleported to body like all other pages) ── -->
+    <Teleport to="body">
+      <Transition name="gs-toast">
+        <div v-if="successMessage" class="gs-toast gs-toast-success">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 8l2 2 3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          {{ successMessage }}
+        </div>
+      </Transition>
+      <Transition name="gs-toast">
+        <div v-if="error" class="gs-toast gs-toast-error">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="7" stroke="currentColor" stroke-width="1.4"/><path d="M8 5v3.5M8 11h.01" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+          {{ error }}
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -2202,7 +2199,6 @@ async function updateSettings() {
       invoice_customization_enabled: settings.value.invoice_customization_enabled,
       default_pricing_mode: settings.value.default_pricing_mode,
       default_tax_rate: settings.value.default_tax_rate,
-      low_stock_threshold: settings.value.low_stock_threshold,
       inventory_mode: settings.value.inventory_mode,
       allow_stock_restoration: settings.value.allow_stock_restoration,
       require_void_approval: settings.value.require_void_approval,
@@ -3734,6 +3730,25 @@ h1 {
   background-color: #f0fdf4;
   color: #166534;
   border: 1px solid #bbf7d0;
+}
+
+.info-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  background: #f0f9ff;
+  border: 1px solid #bae6fd;
+  border-radius: 10px;
+  color: #0369a1;
+  font-size: 13.5px;
+  line-height: 1.5;
+  margin-bottom: 20px;
+}
+.info-note i {
+  font-size: 16px;
+  margin-top: 2px;
+  flex-shrink: 0;
 }
 
 /* Plan & Billing Styles */

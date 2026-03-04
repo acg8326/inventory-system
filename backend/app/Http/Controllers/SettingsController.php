@@ -181,7 +181,6 @@ class SettingsController extends Controller
             // Pricing and calculation settings
             'default_pricing_mode' => 'sometimes|in:fixed,flex',
             'default_tax_rate' => 'sometimes|numeric|min:0|max:100',
-            'low_stock_threshold' => 'sometimes|integer|min:1|max:1000',
             
             // Inventory settings
             'inventory_mode' => 'sometimes|in:invoice,usage',
@@ -260,7 +259,6 @@ class SettingsController extends Controller
             'due_date_reminders_enabled' => false,
             'enhanced_reports_enabled' => false,
             'default_tax_rate' => 12.00,
-            'low_stock_threshold' => 10,
             'updated_at' => now(),
             'created_at' => now()
         ];
