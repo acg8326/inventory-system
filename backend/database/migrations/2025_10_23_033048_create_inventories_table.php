@@ -6,11 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     *
-     * @return void
-     */
     public function up()
     {
         Schema::create('inventory', function (Blueprint $table) {
@@ -23,16 +18,15 @@ return new class extends Migration
             $table->decimal('catalog_price', 12, 2)->default(0);
             $table->integer('qty_on_hand')->default(0);
             $table->integer('reorder_level')->default(0);
+            $table->integer('version')->default(1);
+            $table->integer('low_stock_threshold')->default(5);
             $table->timestamps();
+
             $table->index(['org_id', 'name']);
+            $table->index(['org_id', 'sku']);
         });
     }
 
-    /**
-     * Reverse the migrations.
-     *
-     * @return void
-     */
     public function down()
     {
         Schema::dropIfExists('inventory');

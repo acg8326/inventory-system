@@ -11,20 +11,48 @@
                 <div class="mb-3">
                   <i class="bi bi-shield-lock display-4 text-primary"></i>
                 </div>
-                <h2 class="fw-bold mb-2">{{ success ? 'Password Reset!' : 'Create New Password' }}</h2>
+                <h2 class="fw-bold mb-2">{{ success ? 'Password Reset!' : tokenExpired ? 'Link Expired' : 'Create New Password' }}</h2>
                 <p class="text-muted">
-                  {{ success ? 'Your password has been successfully reset' : 'Enter your new password below' }}
+                  {{ success ? 'Your password has been successfully reset' : tokenExpired ? 'This reset link is no longer valid' : 'Enter your new password below' }}
                 </p>
               </div>
 
-              <!-- Error Alert -->
-              <div v-if="error" class="alert alert-danger d-flex align-items-center mb-4" role="alert">
+              <!-- Validating spinner -->
+              <div v-if="isValidating" class="text-center py-4">
+                <div class="spinner-border text-primary mb-3" role="status">
+                  <span class="visually-hidden">Validating...</span>
+                </div>
+                <p class="text-muted">Verifying your reset link...</p>
+              </div>
+
+              <!-- Expired / Invalid Token -->
+              <div v-else-if="tokenExpired" class="text-center">
+                <div class="alert alert-warning d-flex align-items-start text-start mb-4" role="alert">
+                  <i class="bi bi-exclamation-triangle-fill me-2 mt-1"></i>
+                  <div>
+                    <strong>{{ error }}</strong>
+                    <p class="mb-0 mt-1 small">Reset links expire after 60 minutes for security. Please request a new one.</p>
+                  </div>
+                </div>
+                <router-link to="/forgot-password" class="btn btn-primary btn-lg w-100">
+                  <i class="bi bi-envelope me-2"></i>
+                  Request New Reset Link
+                </router-link>
+                <div class="mt-3">
+                  <router-link to="/login" class="text-muted text-decoration-none small">
+                    <i class="bi bi-arrow-left me-1"></i> Back to Sign In
+                  </router-link>
+                </div>
+              </div>
+
+              <!-- Error Alert (non-expired errors) -->
+              <div v-else-if="error && !tokenExpired" class="alert alert-danger d-flex align-items-center mb-4" role="alert">
                 <i class="bi bi-exclamation-triangle-fill me-2"></i>
                 <div>{{ error }}</div>
               </div>
 
               <!-- Success State -->
-              <div v-if="success" class="text-center">
+              <div v-if="!isValidating && !tokenExpired && success" class="text-center">
                 <div class="mb-4">
                   <i class="bi bi-check-circle display-1 text-success mb-3"></i>
                   <p class="text-muted mb-0">
@@ -39,7 +67,7 @@
               </div>
 
               <!-- Reset Form -->
-              <form v-else @submit.prevent="handleResetPassword" novalidate>
+              <form v-if="!isValidating && !tokenExpired && !success" @submit.prevent="handleResetPassword" novalidate>
                 <!-- Token Missing Warning -->
                 <div v-if="!token || !email" class="alert alert-warning mb-4" role="alert">
                   <i class="bi bi-exclamation-triangle me-2"></i>
@@ -186,6 +214,8 @@ const errors = ref({})
 const error = ref('')
 const success = ref(false)
 const isLoading = ref(false)
+const isValidating = ref(true)
+const tokenExpired = ref(false)
 const showPassword = ref(false)
 
 // Get token and email from URL
@@ -306,15 +336,28 @@ async function handleResetPassword() {
 }
 
 // Lifecycle
-onMounted(() => {
+onMounted(async () => {
   // Get token and email from URL query params
   token.value = route.query.token || ''
   email.value = route.query.email || ''
-  
-  console.log('Reset password page loaded', { 
-    hasToken: !!token.value, 
-    hasEmail: !!email.value 
-  })
+
+  // Validate token on page load
+  if (token.value && email.value) {
+    try {
+      await ApiService.validateResetToken({
+        email: email.value,
+        token: token.value
+      })
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Invalid or expired reset link.'
+      error.value = msg
+      tokenExpired.value = true
+    } finally {
+      isValidating.value = false
+    }
+  } else {
+    isValidating.value = false
+  }
 })
 
 </script>

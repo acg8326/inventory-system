@@ -6,11 +6,6 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     *
-     * @return void
-     */
     public function up()
     {
         Schema::create('clients', function (Blueprint $table) {
@@ -21,15 +16,12 @@ return new class extends Migration
             $table->string('phone')->nullable();
             $table->text('notes')->nullable();
             $table->timestamps();
+
             $table->index(['org_id', 'name']);
+            $table->index(['org_id', 'email']);
         });
     }
 
-    /**
-     * Reverse the migrations.
-     *
-     * @return void
-     */
     public function down()
     {
         Schema::dropIfExists('clients');

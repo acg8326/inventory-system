@@ -110,6 +110,11 @@ class ApiService {
     return response.data
   }
 
+  async validateResetToken(data) {
+    const response = await apiClient.post('/validate-reset-token', data)
+    return response.data
+  },
+
   async resetPassword(data) {
     const response = await apiClient.post('/reset-password', data) 
     return response.data

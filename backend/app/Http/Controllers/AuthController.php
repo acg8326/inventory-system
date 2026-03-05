@@ -191,12 +191,10 @@ class AuthController extends Controller
         $user = User::where('email', $request->email)->first();
 
         if (! $user) {
-            // Return success even if user doesn't exist (security best practice)
-            // This prevents email enumeration attacks
             return response()->json([
-                'success' => true,
-                'message' => 'If an account with that email exists, we have sent a password reset link.',
-            ]);
+                'success' => false,
+                'message' => 'No account found with that email address.',
+            ], 404);
         }
 
         // Delete any existing password reset tokens for this email
@@ -205,11 +203,13 @@ class AuthController extends Controller
         // Generate a new token
         $token = Str::random(64);
 
-        // Store the token in password_resets table
+        // Store the token in password_resets table with explicit expiration
+        $expiresAt = Carbon::now()->addMinutes(60);
         DB::table('password_resets')->insert([
             'email' => $request->email,
             'token' => Hash::make($token),
             'created_at' => Carbon::now(),
+            'expires_at' => $expiresAt,
         ]);
 
         // Build the reset URL (frontend URL)
@@ -226,7 +226,56 @@ class AuthController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'If an account with that email exists, we have sent a password reset link.',
+            'message' => 'We have sent a password reset link to your email.',
+        ]);
+    }
+
+    // Validate reset token — used by frontend on page load to check before showing form
+    public function validateResetToken(Request $request)
+    {
+        $request->validate([
+            'email' => 'required|email',
+            'token' => 'required|string',
+        ]);
+
+        $passwordReset = DB::table('password_resets')
+            ->where('email', $request->email)
+            ->first();
+
+        if (! $passwordReset) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid or expired password reset link. Please request a new one.',
+            ], 400);
+        }
+
+        if (! Hash::check($request->token, $passwordReset->token)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid or expired password reset link. Please request a new one.',
+            ], 400);
+        }
+
+        // Check expiration using expires_at if available, otherwise fall back to created_at
+        $expired = false;
+        if (! empty($passwordReset->expires_at)) {
+            $expired = Carbon::parse($passwordReset->expires_at)->isPast();
+        } else {
+            $expired = Carbon::parse($passwordReset->created_at)->addMinutes(60)->isPast();
+        }
+
+        if ($expired) {
+            DB::table('password_resets')->where('email', $request->email)->delete();
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Password reset link has expired. Please request a new one.',
+            ], 400);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Token is valid.',
         ]);
     }
 
@@ -259,10 +308,15 @@ class AuthController extends Controller
             ], 400);
         }
 
-        // Check if token is expired (60 minutes)
-        $tokenCreatedAt = Carbon::parse($passwordReset->created_at);
-        if ($tokenCreatedAt->addMinutes(60)->isPast()) {
-            // Delete expired token
+        // Check if token is expired using expires_at if available, otherwise fall back to created_at
+        $expired = false;
+        if (! empty($passwordReset->expires_at)) {
+            $expired = Carbon::parse($passwordReset->expires_at)->isPast();
+        } else {
+            $expired = Carbon::parse($passwordReset->created_at)->addMinutes(60)->isPast();
+        }
+
+        if ($expired) {
             DB::table('password_resets')->where('email', $request->email)->delete();
 
             return response()->json([
