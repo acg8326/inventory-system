@@ -102,14 +102,10 @@ class ImportController extends Controller
         }
     }
     
-    /**
-     * Get CSV template for inventory
-     * 
-     * GET /api/import/template/inventory
-     */
-    public function getInventoryTemplate()
+    public function getInventoryTemplate(Request $request)
     {
-        $template = $this->importService->getInventoryTemplate();
+        $businessType = $request->query('business_type', 'mixed');
+        $template = $this->importService->getInventoryTemplate($businessType);
         
         return response($template, 200)
             ->header('Content-Type', 'text/csv')

@@ -4,9 +4,9 @@
     <!-- ── Page Header ── -->
     <div class="page-header">
       <div class="header-left">
-        <div class="page-eyebrow">Inventory</div>
+        <div class="page-eyebrow">{{ labelMap.pageEyebrow }}</div>
         <div class="title-row">
-          <h1 class="page-title">Products &amp; Services</h1>
+          <h1 class="page-title">{{ labelMap.pageTitle }}</h1>
           <div v-if="topProduct" class="top-product-badge">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
               <path d="M7 1l1.8 3.6L13 5.3l-3 2.9.7 4.1L7 10.3 3.3 12.3l.7-4.1-3-2.9 4.2-.7z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
@@ -21,7 +21,7 @@
           <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
             <path d="M7.5 2v11M2 7.5h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
           </svg>
-          Add Item
+          {{ labelMap.addBtn }}
         </button>
         <button v-if="canBulkImport" class="action-btn" @click="showImportModal = true">
           <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
@@ -146,7 +146,7 @@
             <button class="chip" :class="{ active: activeFilter === 'needs_attention' }" @click="activeFilter = 'needs_attention'">
               Needs attention <span v-if="needsAttentionCount > 0" class="chip-count warn">{{ needsAttentionCount }}</span>
             </button>
-            <button class="chip" :class="{ active: activeFilter === 'services' }" @click="activeFilter = 'services'">
+            <button v-if="businessType === 'mixed'" class="chip" :class="{ active: activeFilter === 'services' }" @click="activeFilter = 'services'">
               Services
             </button>
           </div>
@@ -177,13 +177,13 @@
             <rect x="8" y="14" width="28" height="20" rx="3" stroke="#d1d5db" stroke-width="1.5"/>
             <path d="M14 14v-4a3 3 0 013-3h10a3 3 0 013 3v4" stroke="#d1d5db" stroke-width="1.5"/>
           </svg>
-          <h3>No inventory items yet</h3>
-          <p>Start by adding your first product or service</p>
+          <h3>{{ labelMap.emptyTitle }}</h3>
+          <p>{{ labelMap.emptyDesc }}</p>
           <button class="action-btn accent" @click="showAddItemModal = true">
             <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
               <path d="M7.5 2v11M2 7.5h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
             </svg>
-            Add Item
+            {{ labelMap.addBtn }}
           </button>
         </div>
 
@@ -270,7 +270,7 @@
     <div v-if="showAddItemModal || showEditItemModal" class="modal-overlay">
       <div class="gs-modal" @click.stop>
         <div class="modal-header">
-          <h2>{{ showEditItemModal ? 'Edit Item' : 'Add New Item' }}</h2>
+          <h2>{{ showEditItemModal ? 'Edit ' + (businessType === 'service' ? 'Service' : businessType === 'product' ? 'Product' : 'Item') : 'Add New ' + (businessType === 'service' ? 'Service' : businessType === 'product' ? 'Product' : 'Item') }}</h2>
           <button class="modal-close" @click="closeModals">
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
               <path d="M5 5l8 8M13 5l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
@@ -280,8 +280,8 @@
         <form @submit.prevent="submitItemForm" class="modal-body">
           <div class="form-grid">
             <div class="field">
-              <label for="itemName">Item Name *</label>
-              <input id="itemName" v-model="itemForm.name" type="text" placeholder="Enter item name" required :disabled="isSubmitting" />
+              <label for="itemName">{{ labelMap.itemName }}</label>
+              <input id="itemName" v-model="itemForm.name" type="text" :placeholder="labelMap.itemNamePlaceholder" required :disabled="isSubmitting" />
               <div v-if="itemFormErrors.name" class="field-error">{{ itemFormErrors.name }}</div>
             </div>
             <div class="field">
@@ -291,34 +291,27 @@
             </div>
             <div class="field">
               <label for="itemCategory">Category</label>
-              <input id="itemCategory" v-model="itemForm.category" type="text" placeholder="Enter category" :disabled="isSubmitting" />
+              <input id="itemCategory" v-model="itemForm.category" type="text" :placeholder="labelMap.categoryPlaceholder" :disabled="isSubmitting" />
             </div>
             <div class="field">
               <label for="itemUnit">Unit</label>
               <select id="itemUnit" v-model="itemForm.unit" :disabled="isSubmitting">
                 <option value="">Select unit</option>
-                <option value="Piece">Piece</option>
-                <option value="Hour">Hour</option>
-                <option value="Service">Service</option>
-                <option value="License">License</option>
-                <option value="kg">Kilogram</option>
-                <option value="lbs">Pounds</option>
-                <option value="Box">Box</option>
-                <option value="Package">Package</option>
+                <option v-for="u in unitOptions" :key="u.value" :value="u.value">{{ u.label }}</option>
               </select>
             </div>
             <div class="field">
-              <label for="itemPrice">Catalog Price *</label>
+              <label for="itemPrice">{{ labelMap.priceName }}</label>
               <input id="itemPrice" v-model="itemForm.catalog_price" type="number" step="0.01" min="0" placeholder="0.00" required :disabled="isSubmitting" />
               <div v-if="itemFormErrors.catalog_price" class="field-error">{{ itemFormErrors.catalog_price }}</div>
             </div>
             <div class="field">
-              <label for="itemStock">Stock Quantity *</label>
+              <label for="itemStock">{{ labelMap.stockName }}</label>
               <input id="itemStock" v-model="itemForm.qty_on_hand" type="number" min="0" placeholder="0" required :disabled="isSubmitting" />
               <div v-if="itemFormErrors.qty_on_hand" class="field-error">{{ itemFormErrors.qty_on_hand }}</div>
             </div>
             <div class="field">
-              <label for="itemReorder">Reorder Level</label>
+              <label for="itemReorder">{{ labelMap.reorderName }}</label>
               <input id="itemReorder" v-model="itemForm.reorder_level" type="number" min="0" placeholder="0" :disabled="isSubmitting" />
               <small class="field-help" style="color: #dc2626; font-style: italic;">If not set, the low stock alert threshold from Settings ({{ defaultLowStockThreshold }}) will apply.</small>
             </div>
@@ -328,7 +321,7 @@
           <button type="button" class="modal-btn secondary" @click="closeModals" :disabled="isSubmitting">Cancel</button>
           <button type="submit" class="modal-btn primary" @click="submitItemForm" :disabled="isSubmitting || !itemForm.name || !itemForm.catalog_price">
             <span v-if="isSubmitting" class="btn-spinner"></span>
-            {{ showEditItemModal ? 'Update Item' : 'Add Item' }}
+            {{ showEditItemModal ? 'Update' : 'Add' }} {{ businessType === 'service' ? 'Service' : businessType === 'product' ? 'Product' : 'Item' }}
           </button>
         </div>
       </div>
@@ -508,7 +501,7 @@
             <div class="import-instructions">
               <h3>Upload your CSV file</h3>
               <p>Your CSV file should include columns for product information. Download our template to see the expected format.</p>
-              <a :href="apiBaseUrl + '/import/template/inventory'" class="modal-btn secondary" download>
+              <a :href="apiBaseUrl + '/import/template/inventory?business_type=' + businessType" class="modal-btn secondary" download>
                 <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
                   <path d="M7 2v8M4 7l3 3 3-3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
                   <path d="M2 11h10" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
@@ -666,6 +659,84 @@ const orgStore = useOrganizationStore()
 const authStore = useAuthStore()
 const isStaff = computed(() => authStore.userRole === 'staff')
 const canBulkImport = computed(() => orgStore.canBulkImport)
+const businessType = computed(() => orgStore.businessType || 'mixed')
+
+// Business-type-aware unit options
+const unitOptions = computed(() => {
+  const serviceUnits = [
+    { value: 'Hour', label: 'Hour' },
+    { value: 'Service', label: 'Service' },
+    { value: 'License', label: 'License' },
+    { value: 'Package', label: 'Package' },
+  ]
+  const productUnits = [
+    { value: 'Piece', label: 'Piece' },
+    { value: 'kg', label: 'Kilogram' },
+    { value: 'lbs', label: 'Pounds' },
+    { value: 'Box', label: 'Box' },
+    { value: 'Package', label: 'Package' },
+  ]
+  if (businessType.value === 'service') return serviceUnits
+  if (businessType.value === 'product') return productUnits
+  // mixed — show all
+  return [
+    { value: 'Piece', label: 'Piece' },
+    { value: 'Hour', label: 'Hour' },
+    { value: 'Service', label: 'Service' },
+    { value: 'License', label: 'License' },
+    { value: 'kg', label: 'Kilogram' },
+    { value: 'lbs', label: 'Pounds' },
+    { value: 'Box', label: 'Box' },
+    { value: 'Package', label: 'Package' },
+  ]
+})
+
+// Business-type-aware labels
+const labelMap = computed(() => {
+  if (businessType.value === 'service') {
+    return {
+      pageTitle: 'Services',
+      pageEyebrow: 'Service Catalog',
+      addBtn: 'Add Service',
+      itemName: 'Service Name *',
+      itemNamePlaceholder: 'e.g. Monthly Support Plan',
+      categoryPlaceholder: 'e.g. Consulting, Development',
+      priceName: 'Service Rate *',
+      stockName: 'Available Capacity *',
+      reorderName: 'Minimum Threshold',
+      emptyTitle: 'No services yet',
+      emptyDesc: 'Start by adding your first service offering',
+    }
+  }
+  if (businessType.value === 'product') {
+    return {
+      pageTitle: 'Products',
+      pageEyebrow: 'Inventory',
+      addBtn: 'Add Product',
+      itemName: 'Product Name *',
+      itemNamePlaceholder: 'e.g. Wireless Mouse',
+      categoryPlaceholder: 'e.g. Electronics, Packaging',
+      priceName: 'Unit Price *',
+      stockName: 'Stock Quantity *',
+      reorderName: 'Reorder Level',
+      emptyTitle: 'No products yet',
+      emptyDesc: 'Start by adding your first product',
+    }
+  }
+  return {
+    pageTitle: 'Products & Services',
+    pageEyebrow: 'Inventory',
+    addBtn: 'Add Item',
+    itemName: 'Item Name *',
+    itemNamePlaceholder: 'Enter item name',
+    categoryPlaceholder: 'Enter category',
+    priceName: 'Catalog Price *',
+    stockName: 'Stock Quantity *',
+    reorderName: 'Reorder Level',
+    emptyTitle: 'No inventory items yet',
+    emptyDesc: 'Start by adding your first product or service',
+  }
+})
 
 const inventory = ref([])
 const defaultLowStockThreshold = ref(10)

@@ -119,14 +119,14 @@
               <span v-if="attentionInventory.length > 0" class="card-count">{{ stats.outOfStock + stats.lowStock }}</span>
             </div>
             <router-link to="/inventory" class="header-link">
-              All Inventory →
+              All {{ inventoryLabel }} →
             </router-link>
           </div>
           <div v-if="attentionInventory.length > 0" class="table-wrap">
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Product</th>
+                  <th>{{ businessType === 'service' ? 'Service' : businessType === 'product' ? 'Product' : 'Item' }}</th>
                   <th>Category</th>
                   <th>Stock</th>
                   <th>Status</th>
@@ -159,7 +159,7 @@
               <circle cx="18" cy="18" r="15" stroke="#10b981" stroke-width="1.5" opacity="0.4"/>
               <path d="M12 18l4 4 8-8" stroke="#10b981" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
-            <p>All inventory levels are healthy!</p>
+            <p>All {{ inventoryLabel.toLowerCase() }} levels are healthy!</p>
           </div>
         </div>
 
@@ -238,7 +238,11 @@
 import { ref, onMounted, computed } from 'vue'
 import ApiService from '../services/api.js'
 import { useAuthStore } from '../stores/auth.js'
+import { useOrganizationStore } from '../stores/organization.js'
 const authStore = useAuthStore()
+const orgStore = useOrganizationStore()
+const businessType = computed(() => orgStore.businessType || 'mixed')
+const inventoryLabel = computed(() => businessType.value === 'service' ? 'Services' : businessType.value === 'product' ? 'Products' : 'Inventory')
 const loading = ref(true)
 const error = ref(null)
 const stats = ref({})

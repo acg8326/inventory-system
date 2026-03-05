@@ -729,7 +729,7 @@
                       <option value="product">Product-Based</option>
                       <option value="mixed">Mixed (Service + Product)</option>
                     </select>
-                    <p class="help-text">This determines how inventory deductions are handled</p>
+                    <p class="help-text">Controls inventory labels, unit options, CSV templates, and how deductions are handled</p>
                   </div>
                   
                   <div class="form-group">

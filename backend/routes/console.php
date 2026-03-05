@@ -23,7 +23,46 @@ Artisan::command('inspire', function () {
 |--------------------------------------------------------------------------
 | Scheduled Tasks
 |--------------------------------------------------------------------------
+|
+| All scheduled times are in Asia/Manila timezone.
+| Cron on server: * * * * * cd /var/www/app/backend && php artisan schedule:run >> /dev/null 2>&1
+|
 */
 
-// Check for expired trials and past-due subscriptions daily at midnight
-Schedule::command('subscription:check-expired')->daily();
+Schedule::timezone('Asia/Manila');
+
+Schedule::command('subscription:check-expired')
+    ->daily()
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->appendOutputTo(storage_path('logs/subscription-checks.log'));
+
+Schedule::command('alerts:due-date --days=3 --include-overdue')
+    ->dailyAt('08:00')
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->appendOutputTo(storage_path('logs/due-date-reminders.log'));
+
+Schedule::command('alerts:overdue-invoices')
+    ->dailyAt('08:30')
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->appendOutputTo(storage_path('logs/overdue-invoices.log'));
+
+Schedule::command('trial:send-funnel-emails')
+    ->dailyAt('09:00')
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->appendOutputTo(storage_path('logs/trial-funnel.log'));
+
+Schedule::command('alerts:low-stock')
+    ->dailyAt('10:00')
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->appendOutputTo(storage_path('logs/low-stock-alerts.log'));
+
+Schedule::command('alerts:due-date --days=1')
+    ->dailyAt('14:00')
+    ->withoutOverlapping()
+    ->runInBackground()
+    ->appendOutputTo(storage_path('logs/due-date-reminders.log'));

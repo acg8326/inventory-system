@@ -92,7 +92,7 @@
         <!-- Edit Mode -->
         <div v-if="isEditMode && invoice.status === 'draft'" class="edit-mode">
           <div class="edit-grid-header">
-            <span>Product</span>
+            <span>{{ itemLabel }}</span>
             <span>Catalog Price</span>
             <span>Final Price</span>
             <span>Qty</span>
@@ -105,7 +105,7 @@
           <div class="edit-lines">
             <div v-for="(line, index) in editForm.lines" :key="index" class="edit-line-item">
               <select v-model="line.product_id" class="form-input" @change="updateLineFromProduct(index)" :disabled="isSubmitting">
-                <option value="">Choose product...</option>
+                <option value="">Choose {{ itemLabel.toLowerCase() }}...</option>
                 <option v-for="product in products" :key="product.id" :value="product.id">{{ product.name }}</option>
               </select>
               <input v-model.number="line.catalog_price" type="number" step="0.01" min="0" class="form-input" readonly :disabled="isSubmitting" />
@@ -327,6 +327,8 @@ const router = useRouter()
 const route = useRoute()
 const orgStore = useOrganizationStore()
 
+const businessType = computed(() => orgStore.businessType || 'mixed')
+const itemLabel = computed(() => businessType.value === 'service' ? 'Service' : businessType.value === 'product' ? 'Product' : 'Item')
 const defaultTaxRate = computed(() => orgStore.settings?.default_tax_rate ?? 12)
 
 // State

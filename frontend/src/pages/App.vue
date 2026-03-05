@@ -30,7 +30,7 @@
             <li class="nav-item">
               <router-link class="nav-link" to="/inventory" active-class="active">
                 <i class="bi bi-box-seam me-1"></i>
-                Inventory
+                {{ orgStore.businessType === 'service' ? 'Services' : orgStore.businessType === 'product' ? 'Products' : 'Inventory' }}
               </router-link>
             </li>
             <li class="nav-item">
