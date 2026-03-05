@@ -100,6 +100,11 @@ class ApiService {
     return response.data
   }
 
+  async checkEmail(email) {
+    const response = await apiClient.post('/check-email', { email })
+    return response.data
+  }
+
   async forgotPassword(data) {
     const response = await apiClient.post('/forgot-password', data)
     return response.data

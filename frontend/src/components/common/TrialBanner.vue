@@ -1,38 +1,32 @@
 <template>
-  <div v-if="showBanner" class="trial-banner" :class="urgencyClass">
-    <div class="banner-content">
-      <div class="banner-icon">
-        <span v-if="isPastDue">⚠️</span>
-        <span v-else-if="urgency === 'high' || urgency === 'critical'">⏰</span>
-        <span v-else>🎉</span>
-      </div>
-      <div class="banner-text">
-        <span v-if="isPastDue && daysRemaining > 1">
-          Your subscription payment is <strong>overdue</strong>. <strong>{{ daysRemaining }} days</strong> left before access is blocked.
-        </span>
-        <span v-else-if="isPastDue && daysRemaining === 1">
-          Your subscription payment is <strong>overdue</strong>. Access will be blocked <strong>tomorrow</strong>.
-        </span>
-        <span v-else-if="isPastDue">
-          Your subscription payment is <strong>overdue</strong>. Renew now to avoid losing access.
-        </span>
-        <span v-else-if="daysRemaining > 1">
-          Your free trial ends in <strong>{{ daysRemaining }} days</strong>
-        </span>
-        <span v-else-if="daysRemaining === 1">
-          Your free trial ends <strong>tomorrow</strong>
-        </span>
-        <span v-else>
-          Your free trial ends <strong>today</strong>
-        </span>
-      </div>
-      <router-link to="/settings" class="banner-action" @click="scrollToBilling">
-        {{ isPastDue ? 'Renew Now' : 'Subscribe Now' }}
-      </router-link>
-      <button class="banner-dismiss" @click="dismissBanner" title="Dismiss for this session">
-        ×
-      </button>
-    </div>
+  <div v-if="showBanner" class="trial-pill" :class="urgencyClass">
+    <span class="pill-icon" v-if="isPastDue">⚠️</span>
+    <span class="pill-icon" v-else-if="urgency === 'high' || urgency === 'critical'">⏰</span>
+    <span class="pill-icon" v-else>🎉</span>
+
+    <span class="pill-text">
+      <template v-if="isPastDue">
+        Payment overdue<template v-if="daysRemaining > 0"> · <strong>{{ daysRemaining }}d</strong> left</template>
+      </template>
+      <template v-else-if="daysRemaining > 7">
+        Trial · <strong>{{ daysRemaining }} days</strong> left
+      </template>
+      <template v-else-if="daysRemaining > 1">
+        Trial ends in <strong>{{ daysRemaining }}d</strong>
+      </template>
+      <template v-else-if="daysRemaining === 1">
+        Trial ends <strong>tomorrow</strong>
+      </template>
+      <template v-else>
+        Trial ends <strong>today</strong>
+      </template>
+    </span>
+
+    <router-link to="/settings" class="pill-action" @click="scrollToBilling">
+      {{ isPastDue ? 'Renew' : 'Subscribe' }}
+    </router-link>
+
+    <button class="pill-dismiss" @click="dismissBanner" title="Dismiss">&times;</button>
   </div>
 </template>
 
@@ -86,103 +80,140 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.trial-banner {
-  position: relative;
-  width: 100%;
-  padding: 10px 20px;
-  font-size: 14px;
-  transition: all 0.3s ease;
-}
-
-.banner-content {
-  display: flex;
+.trial-pill {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
-  max-width: 1200px;
-  margin: 0 auto;
+  gap: 10px;
+  padding: 7px 12px 7px 14px;
+  border-radius: 26px;
+  font-size: 14px;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: all 0.3s ease;
+  flex-shrink: 0;
 }
 
-.banner-icon {
-  font-size: 18px;
-}
-
-.banner-text {
-  color: inherit;
-}
-
-.banner-text strong {
-  font-weight: 600;
-}
-
-.banner-action {
-  background: rgba(255, 255, 255, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  color: inherit;
-  padding: 6px 16px;
-  border-radius: 6px;
-  font-weight: 500;
-  text-decoration: none;
-  transition: all 0.2s ease;
-}
-
-.banner-action:hover {
-  background: rgba(255, 255, 255, 0.3);
-  text-decoration: none;
-}
-
-.banner-dismiss {
-  background: transparent;
-  border: none;
-  color: inherit;
-  font-size: 20px;
-  cursor: pointer;
-  opacity: 0.7;
-  padding: 0 8px;
+.pill-icon {
+  font-size: 16px;
   line-height: 1;
 }
 
-.banner-dismiss:hover {
+.pill-text {
+  color: inherit;
+  font-weight: 400;
+}
+
+.pill-text strong {
+  font-weight: 700;
+}
+
+.pill-action {
+  padding: 5px 16px;
+  border-radius: 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  transition: all 0.15s ease;
+}
+
+.pill-action:hover {
+  background: rgba(255, 255, 255, 0.35);
+  text-decoration: none;
+  transform: translateY(-1px);
+}
+
+.pill-dismiss {
+  background: none;
+  border: none;
+  color: inherit;
+  font-size: 18px;
+  cursor: pointer;
+  opacity: 0.6;
+  padding: 0 4px;
+  line-height: 1;
+  transition: opacity 0.15s;
+}
+
+.pill-dismiss:hover {
   opacity: 1;
 }
 
 /* Urgency Levels */
 .urgency-low {
-  background: linear-gradient(90deg, #3b82f6, #2563eb);
-  color: white;
+  background: rgba(59, 130, 246, 0.15);
+  color: #93bbfc;
+  border: 1px solid rgba(59, 130, 246, 0.25);
+}
+
+.urgency-low .pill-action {
+  background: #3b82f6;
+  border-color: #3b82f6;
+  color: #fff;
 }
 
 .urgency-medium {
-  background: linear-gradient(90deg, #f59e0b, #d97706);
-  color: white;
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+  border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+.urgency-medium .pill-action {
+  background: #f59e0b;
+  border-color: #f59e0b;
+  color: #fff;
 }
 
 .urgency-high {
-  background: linear-gradient(90deg, #ef4444, #dc2626);
-  color: white;
-  animation: pulse 2s infinite;
+  background: rgba(239, 68, 68, 0.15);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  animation: pill-pulse 2s infinite;
+}
+
+.urgency-high .pill-action {
+  background: #ef4444;
+  border-color: #ef4444;
+  color: #fff;
 }
 
 .urgency-critical {
-  background: linear-gradient(90deg, #991b1b, #7f1d1d);
-  color: white;
-  animation: pulse 1s infinite;
+  background: rgba(239, 68, 68, 0.25);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  animation: pill-pulse 1s infinite;
+}
+
+.urgency-critical .pill-action {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #fff;
 }
 
 .urgency-past-due {
-  background: linear-gradient(90deg, #ea580c, #c2410c);
-  color: white;
-  animation: pulse 2s infinite;
+  background: rgba(234, 88, 12, 0.2);
+  color: #fdba74;
+  border: 1px solid rgba(234, 88, 12, 0.35);
+  animation: pill-pulse 2s infinite;
 }
 
-@keyframes pulse {
-  0%, 100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.85;
-  }
+.urgency-past-due .pill-action {
+  background: #ea580c;
+  border-color: #ea580c;
+  color: #fff;
 }
 
+@keyframes pill-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.8; }
+}
 
+@media (max-width: 992px) {
+  .trial-pill {
+    margin: 8px 0;
+    align-self: flex-start;
+  }
+}
 </style>

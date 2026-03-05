@@ -2,20 +2,20 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Config;
-use Carbon\Carbon;
+use App\Mail\PaymentConfirmationMail;
 use App\Models\Payment;
 use App\Services\XenditService;
-use App\Mail\PaymentConfirmationMail;
+use Carbon\Carbon;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 /**
  * SubscriptionController
- * 
+ *
  * Handles subscription lifecycle:
  * - Status checks and trial management
  * - Invoice creation (Xendit)
@@ -44,7 +44,7 @@ class SubscriptionController extends Controller
         $user = Auth::user();
         $org = $user->org;
 
-        if (!$org) {
+        if (! $org) {
             return response()->json(['success' => false, 'error' => 'No organization found'], 404);
         }
 
@@ -60,7 +60,7 @@ class SubscriptionController extends Controller
         switch ($status) {
             case 'trial':
                 if ($trialEndsAt) {
-                    $daysRemaining = max(0, $now->diffInDays($trialEndsAt, false));
+                    $daysRemaining = max(0, (int) ceil($now->diffInDays($trialEndsAt, false)));
                     if ($daysRemaining <= 0) {
                         $effectiveStatus = 'expired';
                         $isExpired = true;
@@ -73,7 +73,7 @@ class SubscriptionController extends Controller
 
             case 'active':
                 if ($paidUntil) {
-                    $daysRemaining = max(0, $now->diffInDays($paidUntil, false));
+                    $daysRemaining = max(0, (int) ceil($now->diffInDays($paidUntil, false)));
                     if ($daysRemaining <= 0) {
                         $effectiveStatus = 'past_due';
                         $daysRemaining = 0;
@@ -91,7 +91,7 @@ class SubscriptionController extends Controller
             case 'cancelled':
                 // Cancelled but paid_until still in the future — allow access until then
                 if ($paidUntil && $paidUntil->isFuture()) {
-                    $daysRemaining = max(0, $now->diffInDays($paidUntil, false));
+                    $daysRemaining = max(0, (int) ceil($now->diffInDays($paidUntil, false)));
                     $isExpired = false;
                 } else {
                     $isExpired = true;
@@ -152,8 +152,8 @@ class SubscriptionController extends Controller
                 'is_pending' => $status === 'pending',
                 'is_past_due' => $isPastDue,
                 'was_paid' => $wasPaid,
-                'can_use_app' => !$isExpired && !$isPastDue ? true : ($isPastDue ? true : false),
-                'show_trial_banner' => $status === 'trial' && !$isExpired,
+                'can_use_app' => ! $isExpired && ! $isPastDue ? true : ($isPastDue ? true : false),
+                'show_trial_banner' => $status === 'trial' && ! $isExpired,
                 'show_past_due_banner' => $isPastDue,
                 'show_expired_overlay' => $isExpired,
                 'urgency' => $this->getUrgencyLevel($daysRemaining),
@@ -230,7 +230,7 @@ class SubscriptionController extends Controller
         }
 
         // Check if Xendit is configured
-        if (!$this->xendit->isConfigured()) {
+        if (! $this->xendit->isConfigured()) {
             // Fallback: Create payment record in pending state and return instructions
             $payment = Payment::create([
                 'org_id' => $org->id,
@@ -259,7 +259,7 @@ class SubscriptionController extends Controller
         // Create Xendit invoice
         $result = $this->xendit->createInvoice($org, $plan, $months, $type);
 
-        if (!$result['success']) {
+        if (! $result['success']) {
             return response()->json([
                 'success' => false,
                 'error' => 'Failed to create payment session',
@@ -319,7 +319,7 @@ class SubscriptionController extends Controller
             ->where('org_id', $org->id)
             ->first();
 
-        if (!$payment) {
+        if (! $payment) {
             return response()->json([
                 'success' => false,
                 'error' => 'Payment not found',
@@ -364,6 +364,7 @@ class SubscriptionController extends Controller
 
                 if ($invoiceStatus === 'EXPIRED') {
                     $payment->markAsExpired();
+
                     return response()->json([
                         'success' => true,
                         'data' => ['status' => 'expired'],
@@ -397,8 +398,9 @@ class SubscriptionController extends Controller
         $callbackToken = $request->header('x-callback-token', '');
 
         // Verify webhook token
-        if (!$this->xendit->verifyWebhookToken($callbackToken)) {
+        if (! $this->xendit->verifyWebhookToken($callbackToken)) {
             Log::warning('Xendit webhook token verification failed');
+
             return response()->json(['error' => 'Invalid callback token'], 403);
         }
 
@@ -417,7 +419,7 @@ class SubscriptionController extends Controller
             'status' => $status,
         ]);
 
-        if (!$invoiceId) {
+        if (! $invoiceId) {
             return response()->json(['error' => 'Missing invoice ID'], 400);
         }
 
@@ -446,7 +448,7 @@ class SubscriptionController extends Controller
         // Find local payment by Xendit invoice ID (stored in checkout_session_id)
         $payment = Payment::where('checkout_session_id', $invoiceId)->first();
 
-        if (!$payment) {
+        if (! $payment) {
             // Try metadata org_id + create payment record
             Log::warning("Xendit webhook: no local payment for invoice {$invoiceId}");
 
@@ -471,6 +473,7 @@ class SubscriptionController extends Controller
         // Already processed
         if ($payment->status === 'paid') {
             Log::info("Xendit webhook: payment {$payment->id} already processed");
+
             return;
         }
 
@@ -673,7 +676,7 @@ class SubscriptionController extends Controller
         return response()->json([
             'success' => true,
             'message' => $previousStatus === 'active' && $org->paid_until && Carbon::parse($org->paid_until)->isFuture()
-                ? 'Subscription cancelled. You can continue using GoSevia until ' . Carbon::parse($org->paid_until)->format('M d, Y') . '.'
+                ? 'Subscription cancelled. You can continue using GoSevia until '.Carbon::parse($org->paid_until)->format('M d, Y').'.'
                 : 'Subscription cancelled.',
             'data' => [
                 'previous_status' => $previousStatus,
@@ -743,7 +746,7 @@ class SubscriptionController extends Controller
      */
     public function simulatePayment(Request $request): JsonResponse
     {
-        if (!app()->environment('local', 'testing')) {
+        if (! app()->environment('local', 'testing')) {
             return response()->json(['error' => 'Not available in production'], 403);
         }
 
@@ -798,7 +801,7 @@ class SubscriptionController extends Controller
      */
     public function simulateStatus(Request $request): JsonResponse
     {
-        if (!app()->environment('local', 'testing')) {
+        if (! app()->environment('local', 'testing')) {
             return response()->json(['error' => 'Not available in production'], 403);
         }
 
@@ -863,10 +866,19 @@ class SubscriptionController extends Controller
 
     private function getUrgencyLevel(?int $daysRemaining): string
     {
-        if ($daysRemaining === null) return 'none';
-        if ($daysRemaining <= 0) return 'critical';
-        if ($daysRemaining <= 3) return 'high';
-        if ($daysRemaining <= 7) return 'medium';
+        if ($daysRemaining === null) {
+            return 'none';
+        }
+        if ($daysRemaining <= 0) {
+            return 'critical';
+        }
+        if ($daysRemaining <= 3) {
+            return 'high';
+        }
+        if ($daysRemaining <= 7) {
+            return 'medium';
+        }
+
         return 'low';
     }
 }

@@ -2,14 +2,14 @@
 
 namespace App\Http\Middleware;
 
+use Carbon\Carbon;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Carbon\Carbon;
 
 /**
  * CheckSubscription Middleware
- * 
+ *
  * Validates subscription status and enforces restrictions for expired trials.
  * - Calculates trial days remaining
  * - Blocks restricted actions when subscription is expired
@@ -44,15 +44,13 @@ class CheckSubscription
     /**
      * Handle an incoming request.
      *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  \Closure  $next
      * @return mixed
      */
     public function handle(Request $request, Closure $next)
     {
         $user = Auth::user();
-        
-        if (!$user || !$user->org) {
+
+        if (! $user || ! $user->org) {
             return $next($request);
         }
 
@@ -60,27 +58,27 @@ class CheckSubscription
         $subscriptionStatus = $org->subscription_status ?? 'trial';
         $trialEndsAt = $org->trial_ends_at ? Carbon::parse($org->trial_ends_at) : null;
         $paidUntil = $org->paid_until ? Carbon::parse($org->paid_until) : null;
-        
+
         // Calculate subscription info
         $subscriptionInfo = $this->calculateSubscriptionInfo($subscriptionStatus, $trialEndsAt, $paidUntil);
-        
+
         // Store subscription info in request for controllers to use
         $request->attributes->set('subscription_status', $subscriptionInfo['status']);
         $request->attributes->set('subscription_days_remaining', $subscriptionInfo['days_remaining']);
         $request->attributes->set('subscription_is_expired', $subscriptionInfo['is_expired']);
-        
+
         // Check if action should be blocked
         if ($subscriptionInfo['is_expired']) {
             $path = $request->path();
             $method = $request->method();
-            
+
             // Always allow certain routes
             foreach ($this->alwaysAllowed as $allowed) {
                 if (str_starts_with($path, $allowed)) {
                     return $this->addSubscriptionHeaders($next($request), $subscriptionInfo);
                 }
             }
-            
+
             // For restricted routes, block write operations (POST, PUT, PATCH, DELETE)
             foreach ($this->restrictedWhenExpired as $restricted) {
                 if (str_starts_with($path, $restricted)) {
@@ -95,7 +93,7 @@ class CheckSubscription
                 }
             }
         }
-        
+
         return $this->addSubscriptionHeaders($next($request), $subscriptionInfo);
     }
 
@@ -112,7 +110,7 @@ class CheckSubscription
         switch ($status) {
             case 'trial':
                 if ($trialEndsAt) {
-                    $daysRemaining = max(0, $now->diffInDays($trialEndsAt, false));
+                    $daysRemaining = max(0, (int) ceil($now->diffInDays($trialEndsAt, false)));
                     if ($daysRemaining <= 0) {
                         $effectiveStatus = 'expired';
                         $isExpired = true;
@@ -126,7 +124,7 @@ class CheckSubscription
 
             case 'active':
                 if ($paidUntil) {
-                    $daysRemaining = max(0, $now->diffInDays($paidUntil, false));
+                    $daysRemaining = max(0, (int) ceil($now->diffInDays($paidUntil, false)));
                     if ($daysRemaining <= 0) {
                         $effectiveStatus = 'past_due';
                         // Grace period: don't immediately expire active subscriptions
@@ -152,7 +150,7 @@ class CheckSubscription
             case 'cancelled':
                 // Cancelled but paid_until still in the future — allow access until then
                 if ($paidUntil && $paidUntil->isFuture()) {
-                    $daysRemaining = max(0, $now->diffInDays($paidUntil, false));
+                    $daysRemaining = max(0, (int) ceil($now->diffInDays($paidUntil, false)));
                     $isExpired = false;
                 } else {
                     $isExpired = true;
@@ -201,7 +199,7 @@ class CheckSubscription
                 $response->header('X-Subscription-Days-Remaining', $subscriptionInfo['days_remaining']);
             }
         }
-        
+
         return $response;
     }
 }

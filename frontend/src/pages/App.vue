@@ -1,8 +1,5 @@
 <template>
   <div id="app" :class="{ 'auth-layout': isAuthPage }">
-    <!-- Trial Banner (shows for trial users) -->
-    <TrialBanner v-if="authStore.isAuthenticated" />
-    
     <!-- Expired Trial Overlay (blocks app when trial expired) -->
     <ExpiredTrialOverlay v-if="authStore.isAuthenticated" />
     
@@ -73,6 +70,9 @@
               </router-link>
             </li>
           </ul>
+
+          <!-- Trial/Payment Notice -->
+          <TrialBanner v-if="authStore.isAuthenticated" class="me-3" />
 
           <!-- Notification Bell -->
           <NotificationBell v-if="authStore.isAuthenticated" class="me-2" />

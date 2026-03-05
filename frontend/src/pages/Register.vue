@@ -209,9 +209,9 @@
             <span v-if="errors.password_confirmation" class="field-error">{{ errors.password_confirmation }}</span>
           </div>
 
-          <button type="button" class="submit-btn" @click="nextStep" :disabled="!isStepValid">
-            Continue
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+          <button type="button" class="submit-btn" @click="nextStep" :disabled="!isStepValid || checkingEmail">
+            {{ checkingEmail ? 'Checking...' : 'Continue' }}
+            <svg v-if="!checkingEmail" width="16" height="16" viewBox="0 0 16 16" fill="none">
               <path d="M3 8h10M9 4l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
           </button>
@@ -337,25 +337,29 @@
                 class="plan-card" :class="{ selected: form.selected_plan === plan.slug, recommended: plan.recommended }"
                 @click="selectPlan(plan.slug)">
                 <div v-if="plan.recommended" class="plan-badge">BEST VALUE</div>
-                <div class="plan-icon">{{ plan.icon }}</div>
-                <div class="plan-name">{{ plan.name }}</div>
-                <div class="plan-price">
-                  <span class="plan-currency">₱</span>
-                  <span class="plan-amount">{{ plan.price.toLocaleString() }}</span>
-                  <span class="plan-period">/mo</span>
+                <div class="plan-header">
+                  <div class="plan-icon">{{ plan.icon }}</div>
+                  <div class="plan-name">{{ plan.name }}</div>
+                  <div class="plan-price">
+                    <span class="plan-currency">₱</span>
+                    <span class="plan-amount">{{ plan.price.toLocaleString() }}</span>
+                    <span class="plan-period">/mo</span>
+                  </div>
+                  <div class="plan-tagline">{{ plan.tagline }}</div>
                 </div>
-                <div class="plan-tagline">{{ plan.tagline }}</div>
-                <ul class="plan-features">
-                  <li v-for="f in plan.features" :key="f">
-                    <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                      <path d="M2.5 7l3 3 6-6" stroke="#10b981" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                    {{ f }}
-                  </li>
-                </ul>
-                <button type="button" class="plan-select-btn" :class="{ active: form.selected_plan === plan.slug }">
-                  {{ form.selected_plan === plan.slug ? '✓ Selected' : `Select ${plan.name}` }}
-                </button>
+                <div class="plan-body">
+                  <ul class="plan-features">
+                    <li v-for="f in plan.features" :key="f">
+                      <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                        <path d="M2.5 7l3 3 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                      </svg>
+                      {{ f }}
+                    </li>
+                  </ul>
+                  <button type="button" class="plan-select-btn" :class="{ active: form.selected_plan === plan.slug }">
+                    {{ form.selected_plan === plan.slug ? '✓ Selected' : `Select ${plan.name}` }}
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -363,7 +367,11 @@
 
           <!-- Confirmation View -->
           <div v-else class="confirm-layout">
-            <div class="confirm-card" :class="{ 'trial-confirm': form.selected_plan === 'trial' }">
+            <div class="confirm-card" :class="{
+              'trial-confirm': form.selected_plan === 'trial',
+              'basic-confirm': form.selected_plan === 'basic',
+              'growth-confirm': form.selected_plan === 'growth'
+            }">
 
               <div class="confirm-header">
                 <div class="confirm-icon">{{ selectedPlanDetails.icon }}</div>
@@ -386,7 +394,7 @@
                 <div class="confirm-features-grid">
                   <div v-for="f in selectedPlanDetails.features" :key="f" class="confirm-feature">
                     <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-                      <path d="M2.5 7l3 3 6-6" stroke="#10b981" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M2.5 7l3 3 6-6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
                     </svg>
                     {{ f }}
                   </div>
@@ -492,6 +500,7 @@ const isLoading = ref(false)
 const showPassword = ref(false)
 const showConfirmPassword = ref(false)
 const checkingOrgName = ref(false)
+const checkingEmail = ref(false)
 const selectedPlanDetails = ref(null)
 const submitted = ref(false)
 
@@ -597,12 +606,32 @@ async function validateOrgName() {
 
 function clearFieldError(field) { if (errors.value[field]) delete errors.value[field] }
 
-function nextStep() {
+async function nextStep() {
   submitted.value = true
   const fields = ['name', 'email', 'password', 'password_confirmation']
   let hasErrors = false
   fields.forEach(f => { validateField(f); if (errors.value[f]) hasErrors = true })
-  if (!hasErrors) currentStep.value++
+  if (hasErrors) return
+
+  // Check email availability before proceeding to step 2
+  if (currentStep.value === 1 && form.value.email) {
+    checkingEmail.value = true
+    try {
+      const result = await ApiService.checkEmail(form.value.email)
+      if (!result.available) {
+        errors.value.email = 'This email address is already registered'
+        checkingEmail.value = false
+        return
+      }
+    } catch {
+      errors.value.email = 'Unable to verify email availability'
+      checkingEmail.value = false
+      return
+    }
+    checkingEmail.value = false
+  }
+
+  currentStep.value++
 }
 
 function previousStep() {
@@ -1047,62 +1076,105 @@ onMounted(() => document.getElementById('name')?.focus())
 
 .plan-card {
   background: #fff; border: 1.5px solid #e5e7eb; border-radius: 14px;
-  padding: 20px; cursor: pointer; transition: all 0.25s; position: relative;
+  cursor: pointer; transition: all 0.25s; position: relative;
+  overflow: hidden; display: flex; flex-direction: column;
 }
-.plan-card:hover { border-color: #e8674a; transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0,0,0,0.08); }
-.plan-card.selected { border-color: #e8674a; background: rgba(232,103,74,0.03); }
+.plan-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0;
+  height: 3px; background: linear-gradient(90deg, #e8674a, #f59e0b);
+  opacity: 0; transition: opacity 0.25s;
+}
+.plan-card:hover::before { opacity: 1; }
+.plan-card:hover { border-color: #e8674a; transform: translateY(-3px); box-shadow: 0 10px 30px rgba(232,103,74,0.12); }
+.plan-card.selected { border-color: #e8674a; box-shadow: 0 0 0 3px rgba(232,103,74,0.12); }
+.plan-card.selected::before { opacity: 1; }
 .plan-card.recommended { border-color: #111827; }
+.plan-card.recommended::before { background: linear-gradient(90deg, #111827, #374151); opacity: 1; }
+.plan-card.recommended:hover { border-color: #111827; box-shadow: 0 10px 30px rgba(17,24,39,0.15); }
+.plan-card.recommended.selected { border-color: #111827; box-shadow: 0 0 0 3px rgba(17,24,39,0.12); }
 .plan-badge {
-  position: absolute; top: -11px; left: 50%; transform: translateX(-50%);
+  position: absolute; top: -1px; left: 50%; transform: translateX(-50%);
   background: #111827; color: #fff; font-size: 10px; font-weight: 700;
-  padding: 4px 14px; border-radius: 20px; letter-spacing: 0.5px; white-space: nowrap;
+  padding: 5px 16px; border-radius: 0 0 10px 10px; letter-spacing: 0.5px; white-space: nowrap; z-index: 1;
 }
-.plan-icon { font-size: 28px; margin-bottom: 8px; }
-.plan-name { font-family: 'Playfair Display', serif; font-size: 18px; font-weight: 700; color: #111827; margin-bottom: 6px; }
-.plan-price { display: flex; align-items: baseline; gap: 1px; margin-bottom: 4px; }
-.plan-currency { font-size: 15px; font-weight: 600; color: #111827; }
-.plan-amount { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 700; color: #111827; }
-.plan-period { font-size: 13px; color: #9ca3af; }
-.plan-tagline { font-size: 12px; color: #9ca3af; margin-bottom: 14px; }
-.plan-features { list-style: none; padding: 0; margin: 0 0 14px; display: flex; flex-direction: column; gap: 7px; }
-.plan-features li { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #374151; }
+
+.plan-header {
+  padding: 24px 20px 16px; text-align: center;
+  background: linear-gradient(180deg, #f8f9fb 0%, #fff 100%);
+  border-bottom: 1px solid #f3f4f6;
+}
+.plan-card.recommended .plan-header {
+  background: linear-gradient(180deg, #f8f6f4 0%, #fff 100%);
+}
+.plan-icon { font-size: 32px; margin-bottom: 8px; }
+.plan-name { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 700; color: #111827; margin-bottom: 8px; }
+.plan-price { display: flex; align-items: baseline; justify-content: center; gap: 1px; margin-bottom: 4px; }
+.plan-currency { font-size: 16px; font-weight: 700; color: #111827; }
+.plan-amount { font-family: 'Playfair Display', serif; font-size: 32px; font-weight: 700; color: #111827; }
+.plan-period { font-size: 13px; color: #9ca3af; font-weight: 500; }
+.plan-tagline { font-size: 12.5px; color: #9ca3af; font-weight: 500; }
+
+.plan-body { padding: 16px 20px 20px; flex: 1; display: flex; flex-direction: column; }
+.plan-features { list-style: none; padding: 0; margin: 0 0 16px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.plan-features li { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #374151; font-weight: 450; }
+.plan-features li svg { color: #10b981; flex-shrink: 0; }
+.plan-card.recommended .plan-features li svg { color: #f59e0b; }
 .plan-select-btn {
-  width: 100%; padding: 10px 16px; border-radius: 8px;
-  font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 600;
+  width: 100%; padding: 11px 16px; border-radius: 10px;
+  font-family: 'DM Sans', sans-serif; font-size: 13.5px; font-weight: 600;
   border: 1.5px solid #e5e7eb; background: #f9fafb; color: #374151;
   cursor: pointer; transition: all 0.2s;
 }
 .plan-select-btn:hover { border-color: #e8674a; color: #e8674a; background: rgba(232,103,74,0.04); }
-.plan-select-btn.active { background: #111827; border-color: #111827; color: #fff; }
+.plan-card.recommended .plan-select-btn { border-color: #111827; background: #111827; color: #fff; }
+.plan-card.recommended .plan-select-btn:hover { background: #1f2937; }
+.plan-select-btn.active { background: linear-gradient(135deg, #e8674a, #d9534f); border-color: #e8674a; color: #fff; }
+.plan-card.recommended .plan-select-btn.active { background: linear-gradient(135deg, #111827, #1f2937); border-color: #111827; }
 
 .plan-back-row { margin-top: 20px; display: flex; justify-content: flex-start; }
 
 /* Confirmation */
 .confirm-layout { display: flex; justify-content: center; }
 .confirm-card {
-  width: 100%; max-width: 480px;
+  width: 100%; max-width: 520px;
   background: #fff; border: 1.5px solid #e5e7eb; border-radius: 16px; overflow: hidden;
+  position: relative; box-shadow: 0 8px 30px rgba(0,0,0,0.08);
+}
+.confirm-card::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0;
+  height: 4px; background: linear-gradient(90deg, #e5e7eb, #d1d5db);
 }
 .confirm-card.trial-confirm { border-color: #bbf7d0; }
+.confirm-card.trial-confirm::before { background: linear-gradient(90deg, #10b981, #059669); }
+.confirm-card.basic-confirm { border-color: #f9a88e; }
+.confirm-card.basic-confirm::before { background: linear-gradient(90deg, #e8674a, #f59e0b); }
+.confirm-card.growth-confirm { border-color: #374151; }
+.confirm-card.growth-confirm::before { background: linear-gradient(90deg, #111827, #374151); }
 
 .confirm-header {
-  text-align: center; padding: 28px 24px 20px;
-  background: linear-gradient(135deg, rgba(17,24,39,0.04), rgba(17,24,39,0.02));
+  text-align: center; padding: 32px 24px 22px;
   border-bottom: 1px solid #f3f4f6;
+  background: linear-gradient(180deg, #f8f9fb 0%, #fff 100%);
 }
-.trial-confirm .confirm-header { background: linear-gradient(135deg, rgba(16,185,129,0.07), rgba(5,150,105,0.04)); }
-.confirm-icon { font-size: 44px; margin-bottom: 10px; }
-.confirm-header h3 { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; color: #111827; margin-bottom: 8px; }
+.trial-confirm .confirm-header { background: linear-gradient(180deg, #f0fdf4 0%, #fff 100%); }
+.basic-confirm .confirm-header { background: linear-gradient(180deg, #fef7f4 0%, #fff 100%); }
+.growth-confirm .confirm-header { background: linear-gradient(180deg, #f8f6f4 0%, #fff 100%); }
+.confirm-icon { font-size: 48px; margin-bottom: 12px; }
+.confirm-header h3 { font-family: 'Playfair Display', serif; font-size: 24px; font-weight: 700; color: #111827; margin-bottom: 10px; }
 .confirm-price { display: flex; align-items: baseline; justify-content: center; gap: 2px; }
-.confirm-free { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 700; color: #059669; }
-.confirm-currency { font-size: 15px; font-weight: 600; color: #111827; }
-.confirm-amount { font-family: 'Playfair Display', serif; font-size: 28px; font-weight: 700; color: #111827; }
-.confirm-period { font-size: 13px; color: #9ca3af; }
+.confirm-free { font-family: 'Playfair Display', serif; font-size: 32px; font-weight: 700; color: #059669; }
+.confirm-currency { font-size: 17px; font-weight: 700; color: #111827; }
+.confirm-amount { font-family: 'Playfair Display', serif; font-size: 34px; font-weight: 700; color: #111827; }
+.confirm-period { font-size: 14px; color: #9ca3af; font-weight: 500; }
 
 .confirm-features { padding: 20px 24px; border-bottom: 1px solid #f3f4f6; }
-.confirm-features-title { font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 12px; }
-.confirm-features-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.confirm-feature { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #374151; }
+.confirm-features-title { font-size: 13px; font-weight: 700; color: #374151; margin-bottom: 14px; text-transform: uppercase; letter-spacing: 0.03em; }
+.confirm-features-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.confirm-feature { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: #374151; font-weight: 450; }
+.confirm-feature svg { flex-shrink: 0; }
+.trial-confirm .confirm-feature svg { color: #10b981; }
+.basic-confirm .confirm-feature svg { color: #10b981; }
+.growth-confirm .confirm-feature svg { color: #f59e0b; }
 
 .trial-info {
   display: flex; align-items: flex-start; gap: 10px;

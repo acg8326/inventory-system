@@ -2,16 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use App\Models\User;
-use App\Mail\PasswordResetMail;
-use Carbon\Carbon;
 
 class AuthController extends Controller
 {
@@ -25,7 +22,7 @@ class AuthController extends Controller
 
         $user = User::where('email', $request->email)->first();
 
-        if (!$user || !Hash::check($request->password, $user->password)) {
+        if (! $user || ! Hash::check($request->password, $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['The provided credentials are incorrect.'],
             ]);
@@ -55,15 +52,19 @@ class AuthController extends Controller
             'email' => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:8|confirmed',
             'org_name' => 'required|string|max:255|unique:orgs,name',
-            'plan' => 'nullable|string|in:basic,growth',
+            'plan' => 'nullable|string|in:trial,basic,growth',
         ]);
 
-        // Default to basic plan if not specified
-        $selectedPlan = $request->plan ?? 'basic';
+        // Trial gets full Growth access; default to basic if not specified
+        $selectedPlan = match ($request->plan) {
+            'trial' => 'growth',
+            null => 'basic',
+            default => $request->plan,
+        };
 
         // Use database transaction to ensure data consistency
         DB::beginTransaction();
-        
+
         try {
             // Step 1: Create the organization with 14-day trial
             $trialEndsAt = now()->addDays(14);
@@ -134,17 +135,17 @@ class AuthController extends Controller
                     'trial_ends_at' => $trialEndsAt->toDateString(),
                     'days_remaining' => 14,
                     'is_trial' => true,
-                ]
+                ],
             ], 201);
 
         } catch (\Exception $e) {
             // Rollback the transaction if anything fails
             DB::rollback();
-            
+
             return response()->json([
                 'error' => 'Registration failed',
                 'message' => 'Could not create user and organization',
-                'details' => $e->getMessage()
+                'details' => $e->getMessage(),
             ], 500);
         }
     }
@@ -156,7 +157,7 @@ class AuthController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Logout successful'
+            'message' => 'Logout successful',
         ]);
     }
 
@@ -170,7 +171,7 @@ class AuthController extends Controller
                 'email' => $request->user()->email,
                 'org_id' => $request->user()->org_id,
                 'role' => $request->user()->role ?? 'admin',
-            ]
+            ],
         ]);
     }
 
@@ -183,13 +184,13 @@ class AuthController extends Controller
 
         // Check if user exists
         $user = User::where('email', $request->email)->first();
-        
-        if (!$user) {
+
+        if (! $user) {
             // Return success even if user doesn't exist (security best practice)
             // This prevents email enumeration attacks
             return response()->json([
                 'success' => true,
-                'message' => 'If an account with that email exists, we have sent a password reset link.'
+                'message' => 'If an account with that email exists, we have sent a password reset link.',
             ]);
         }
 
@@ -203,12 +204,12 @@ class AuthController extends Controller
         DB::table('password_resets')->insert([
             'email' => $request->email,
             'token' => Hash::make($token),
-            'created_at' => Carbon::now()
+            'created_at' => Carbon::now(),
         ]);
 
         // Build the reset URL (frontend URL)
         $frontendUrl = config('app.frontend_url', 'http://localhost:5173');
-        $resetUrl = $frontendUrl . '/reset-password?token=' . $token . '&email=' . urlencode($request->email);
+        $resetUrl = $frontendUrl.'/reset-password?token='.$token.'&email='.urlencode($request->email);
 
         // Dispatch event — listener sends the email (decoupled from HTTP response)
         \App\Events\PasswordResetRequested::dispatch(
@@ -220,7 +221,7 @@ class AuthController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'If an account with that email exists, we have sent a password reset link.'
+            'message' => 'If an account with that email exists, we have sent a password reset link.',
         ]);
     }
 
@@ -238,18 +239,18 @@ class AuthController extends Controller
             ->where('email', $request->email)
             ->first();
 
-        if (!$passwordReset) {
+        if (! $passwordReset) {
             return response()->json([
                 'success' => false,
-                'message' => 'Invalid or expired password reset link.'
+                'message' => 'Invalid or expired password reset link.',
             ], 400);
         }
 
         // Check if token matches
-        if (!Hash::check($request->token, $passwordReset->token)) {
+        if (! Hash::check($request->token, $passwordReset->token)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Invalid or expired password reset link.'
+                'message' => 'Invalid or expired password reset link.',
             ], 400);
         }
 
@@ -258,20 +259,20 @@ class AuthController extends Controller
         if ($tokenCreatedAt->addMinutes(60)->isPast()) {
             // Delete expired token
             DB::table('password_resets')->where('email', $request->email)->delete();
-            
+
             return response()->json([
                 'success' => false,
-                'message' => 'Password reset link has expired. Please request a new one.'
+                'message' => 'Password reset link has expired. Please request a new one.',
             ], 400);
         }
 
         // Find the user
         $user = User::where('email', $request->email)->first();
 
-        if (!$user) {
+        if (! $user) {
             return response()->json([
                 'success' => false,
-                'message' => 'User not found.'
+                'message' => 'User not found.',
             ], 404);
         }
 
@@ -290,7 +291,7 @@ class AuthController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Password has been reset successfully. You can now log in with your new password.'
+            'message' => 'Password has been reset successfully. You can now log in with your new password.',
         ]);
     }
 
@@ -314,7 +315,7 @@ class AuthController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'org_id' => $user->org_id,
-            ]
+            ],
         ]);
     }
 
@@ -328,10 +329,10 @@ class AuthController extends Controller
 
         $user = $request->user();
 
-        if (!Hash::check($request->current_password, $user->password)) {
+        if (! Hash::check($request->current_password, $user->password)) {
             return response()->json([
                 'success' => false,
-                'message' => 'Current password is incorrect'
+                'message' => 'Current password is incorrect',
             ], 400);
         }
 
@@ -341,7 +342,7 @@ class AuthController extends Controller
 
         return response()->json([
             'success' => true,
-            'message' => 'Password changed successfully'
+            'message' => 'Password changed successfully',
         ]);
     }
 
@@ -349,7 +350,7 @@ class AuthController extends Controller
     public function dashboardStats(Request $request)
     {
         $orgId = $request->attributes->get('org_id');
-        
+
         // Calculate out of stock count (items with zero quantity)
         $outOfStock = DB::table('inventory')
             ->where('org_id', $orgId)
@@ -362,7 +363,7 @@ class AuthController extends Controller
             ->where('qty_on_hand', '>', 0)
             ->whereColumn('qty_on_hand', '<=', 'reorder_level')
             ->count();
-        
+
         // Calculate overdue invoices (finalized invoices past due date)
         $overdueInvoices = DB::table('invoices')
             ->where('org_id', $orgId)
@@ -370,23 +371,23 @@ class AuthController extends Controller
             ->whereNotNull('due_date')
             ->where('due_date', '<', now()->toDateString())
             ->count();
-        
+
         // Calculate total clients
         $totalClients = DB::table('clients')
             ->where('org_id', $orgId)
             ->count();
-        
+
         // Calculate monthly revenue (from finalized invoices this month)
         // Use date range instead of whereMonth/whereYear for index friendliness
         $monthStart = now()->startOfMonth()->toDateString();
-        $monthEnd   = now()->copy()->endOfMonth()->toDateString();
-        
+        $monthEnd = now()->copy()->endOfMonth()->toDateString();
+
         $monthlyRevenue = DB::table('invoices')
             ->where('org_id', $orgId)
             ->where('status', 'final')
             ->whereBetween('created_at', [$monthStart, $monthEnd])
             ->sum('grand_total');
-        
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -394,8 +395,8 @@ class AuthController extends Controller
                 'overdueInvoices' => $overdueInvoices,
                 'monthlyRevenue' => round((float) $monthlyRevenue, 2),
                 'lowStock' => $lowStock,
-                'outOfStock' => $outOfStock
-            ]
+                'outOfStock' => $outOfStock,
+            ],
         ]);
     }
 
@@ -408,7 +409,7 @@ class AuthController extends Controller
     public function dashboardSummary(Request $request)
     {
         $orgId = $request->attributes->get('org_id');
-        $today  = now()->toDateString();
+        $today = now()->toDateString();
 
         // ── Inventory: single query → counts + attention list ────
         // Fetches ALL OOS + low-stock rows (typically < 50 for any SMB).
@@ -417,10 +418,10 @@ class AuthController extends Controller
             ->where('org_id', $orgId)
             ->where(function ($q) {
                 $q->where('qty_on_hand', '<=', 0)
-                  ->orWhere(function ($q2) {
-                      $q2->where('qty_on_hand', '>', 0)
-                         ->whereColumn('qty_on_hand', '<=', 'reorder_level');
-                  });
+                    ->orWhere(function ($q2) {
+                        $q2->where('qty_on_hand', '>', 0)
+                            ->whereColumn('qty_on_hand', '<=', 'reorder_level');
+                    });
             })
             ->orderBy('qty_on_hand', 'asc')
             ->orderBy('name', 'asc')
@@ -428,10 +429,11 @@ class AuthController extends Controller
             ->get();
 
         $outOfStock = $allAttentionItems->where('qty_on_hand', '<=', 0)->count();
-        $lowStock   = $allAttentionItems->count() - $outOfStock;
+        $lowStock = $allAttentionItems->count() - $outOfStock;
 
         $attentionInventory = $allAttentionItems->take(10)->map(function ($item) {
             $item->status = $item->qty_on_hand <= 0 ? 'out_of_stock' : 'low_stock';
+
             return $item;
         })->values();
 
@@ -446,7 +448,7 @@ class AuthController extends Controller
         // Monthly revenue — use date range instead of whereMonth/whereYear
         // so the (org_id, status, paid_at) index can be used.
         $monthStart = now()->startOfMonth()->toDateString();
-        $monthEnd   = now()->copy()->endOfMonth()->toDateString();
+        $monthEnd = now()->copy()->endOfMonth()->toDateString();
 
         $monthlyRevenue = (float) DB::table('invoices')
             ->where('org_id', $orgId)
@@ -497,7 +499,7 @@ class AuthController extends Controller
                             ->where('invoices.status', 'final')
                             ->where(function ($q) use ($today) {
                                 $q->whereNull('invoices.due_date')
-                                  ->orWhere('invoices.due_date', '>=', $today);
+                                    ->orWhere('invoices.due_date', '>=', $today);
                             })
                             ->select(
                                 'invoices.id', 'invoices.client_id', 'clients.name as client_name',
@@ -528,31 +530,50 @@ class AuthController extends Controller
             ->orderBy('sort_date', 'asc')
             ->limit(10)
             ->select('id', 'client_id', 'client_name', 'status', 'grand_total',
-                     'invoice_date', 'due_date', 'created_at', 'effective_status')
+                'invoice_date', 'due_date', 'created_at', 'effective_status')
             ->get();
 
         return response()->json([
             'success' => true,
             'data' => [
                 'stats' => [
-                    'lowStock'        => $lowStock,
-                    'outOfStock'      => $outOfStock,
+                    'lowStock' => $lowStock,
+                    'outOfStock' => $outOfStock,
                     'overdueInvoices' => $overdueInvoices,
-                    'totalClients'    => $totalClients,
-                    'monthlyRevenue'  => round($monthlyRevenue, 2),
-                    'topClient'       => $topClient ? $topClient->name : null,
+                    'totalClients' => $totalClients,
+                    'monthlyRevenue' => round($monthlyRevenue, 2),
+                    'topClient' => $topClient ? $topClient->name : null,
                 ],
                 'attentionInventory' => $attentionInventory,
-                'actionInvoices'     => $actionInvoices,
-            ]
+                'actionInvoices' => $actionInvoices,
+            ],
         ]);
     }
 
     // Check organization name availability
+    public function checkEmail(Request $request)
+    {
+        $request->validate([
+            'email' => 'required|string|email|max:255',
+        ]);
+
+        $exists = DB::table('users')
+            ->where('email', $request->email)
+            ->exists();
+
+        return response()->json([
+            'success' => true,
+            'available' => ! $exists,
+            'message' => $exists
+                ? 'This email address is already registered'
+                : 'Email address is available',
+        ]);
+    }
+
     public function checkOrgName(Request $request)
     {
         $request->validate([
-            'org_name' => 'required|string|max:255'
+            'org_name' => 'required|string|max:255',
         ]);
 
         $exists = DB::table('orgs')
@@ -561,10 +582,10 @@ class AuthController extends Controller
 
         return response()->json([
             'success' => true,
-            'available' => !$exists,
-            'message' => $exists 
-                ? 'Organization name is already taken' 
-                : 'Organization name is available'
+            'available' => ! $exists,
+            'message' => $exists
+                ? 'Organization name is already taken'
+                : 'Organization name is available',
         ]);
     }
 }
