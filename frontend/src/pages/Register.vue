@@ -663,6 +663,11 @@ async function confirmPlanAndRegister() {
   error.value = ''; errors.value = {}; success.value = ''
   isLoading.value = true
   try {
+    // For paid plans, set checkout flag BEFORE registration so overlay never flashes
+    if (form.value.selected_plan !== 'trial') {
+      orgStore.setCheckoutInProgress(true)
+    }
+
     const result = await authStore.register({
       name: form.value.name, email: form.value.email,
       password: form.value.password, password_confirmation: form.value.password_confirmation,
@@ -680,12 +685,22 @@ async function confirmPlanAndRegister() {
             setTimeout(() => { window.location.href = checkout.data.checkout_url }, 1000)
             return
           }
-        } catch (e) { console.error('Checkout failed:', e) }
+        } catch (e) {
+          console.error('Checkout failed:', e)
+          // Checkout failed — clear the flag so overlay can show
+          orgStore.clearCheckoutInProgress()
+        }
       }
       success.value = 'Account created! Redirecting to dashboard...'
       setTimeout(() => router.push('/'), 1500)
-    } else { error.value = result.error }
-  } catch (e) { error.value = 'An unexpected error occurred. Please try again.' }
+    } else {
+      error.value = result.error
+      orgStore.clearCheckoutInProgress()
+    }
+  } catch (e) {
+    error.value = 'An unexpected error occurred. Please try again.'
+    orgStore.clearCheckoutInProgress()
+  }
   finally { isLoading.value = false }
 }
 

@@ -58,7 +58,7 @@ class InvoiceController extends Controller
      *   }
      * ]
      */
-    public function index(Request $request): JsonResponse
+    public function index(Request $request, PlanService $planService): JsonResponse
     {
         // Get organization ID from middleware (LoadOrgSettings)
         $orgId = $request->attributes->get('org_id');
@@ -82,7 +82,25 @@ class InvoiceController extends Controller
                 return $invoice;
             });
 
-        return response()->json($invoices);
+        // Include invoice usage meta for plan limit display
+        $org = Org::find($orgId);
+        $currentMonthCount = DB::table('invoices')
+            ->where('org_id', $orgId)
+            ->whereYear('created_at', now()->year)
+            ->whereMonth('created_at', now()->month)
+            ->count();
+        $invoiceLimit = $planService->getInvoiceLimit($org->plan ?? 'basic');
+
+        return response()->json([
+            'data' => $invoices,
+            'meta' => [
+                'invoice_usage' => [
+                    'current' => $currentMonthCount,
+                    'limit' => $invoiceLimit,
+                    'remaining' => $invoiceLimit !== null ? max(0, $invoiceLimit - $currentMonthCount) : null,
+                ],
+            ],
+        ]);
     }
 
     /**

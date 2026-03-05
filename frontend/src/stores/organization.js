@@ -38,6 +38,9 @@ export const useOrganizationStore = defineStore('organization', () => {
     show_expired_overlay: false,
   })
 
+  // Checkout-in-progress flag — suppresses the expired overlay during payment redirect
+  const checkoutInProgress = ref(sessionStorage.getItem('gosevia_checkout_in_progress') === '1')
+
   // Getters
   const businessType = computed(() => settings.value?.business_type || 'mixed')
   const isInvoiceBasedInventory = computed(() => inventoryMode.value?.is_invoice_based ?? true)
@@ -69,12 +72,25 @@ export const useOrganizationStore = defineStore('organization', () => {
   const subscriptionStatus = computed(() => subscription.value.status)
   const subscriptionDaysRemaining = computed(() => subscription.value.days_remaining)
   const isTrial = computed(() => subscription.value.is_trial)
-  const isSubscriptionExpired = computed(() => subscription.value.is_expired)
+  const isSubscriptionExpired = computed(() => subscription.value.is_expired && !checkoutInProgress.value)
   const subscriptionUrgency = computed(() => subscription.value.urgency)
   const showTrialBanner = computed(() => subscription.value.show_trial_banner)
   const showPastDueBanner = computed(() => subscription.value.show_past_due_banner)
   const isPastDue = computed(() => subscription.value.is_past_due)
-  const showExpiredOverlay = computed(() => subscription.value.show_expired_overlay)
+  const showExpiredOverlay = computed(() => subscription.value.show_expired_overlay && !checkoutInProgress.value)
+
+  // Checkout flow helpers
+  function setCheckoutInProgress(val) {
+    checkoutInProgress.value = val
+    if (val) {
+      sessionStorage.setItem('gosevia_checkout_in_progress', '1')
+    } else {
+      sessionStorage.removeItem('gosevia_checkout_in_progress')
+    }
+  }
+  function clearCheckoutInProgress() {
+    setCheckoutInProgress(false)
+  }
 
   // Actions
   async function loadSettings() {
@@ -200,6 +216,12 @@ export const useOrganizationStore = defineStore('organization', () => {
           show_trial_banner: response.data.show_trial_banner,
           show_past_due_banner: response.data.show_past_due_banner,
           show_expired_overlay: response.data.show_expired_overlay,
+        }
+
+        // Auto-clear checkout flag when subscription is no longer pending
+        // (payment succeeded or status changed)
+        if (checkoutInProgress.value && response.data.original_status !== 'pending') {
+          setCheckoutInProgress(false)
         }
       }
       return { success: true, data: response.data }
@@ -327,6 +349,7 @@ export const useOrganizationStore = defineStore('organization', () => {
     showPastDueBanner,
     isPastDue,
     showExpiredOverlay,
+    checkoutInProgress,
     
     // Actions
     fetchOrganization,
@@ -341,6 +364,8 @@ export const useOrganizationStore = defineStore('organization', () => {
     loadSubscriptionStatus,
     checkFeatureAccess,
     checkReportAccess,
+    setCheckoutInProgress,
+    clearCheckoutInProgress,
     clearError
   }
 })

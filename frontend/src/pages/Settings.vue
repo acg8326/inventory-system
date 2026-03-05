@@ -2413,6 +2413,11 @@ async function checkPaymentReturn() {
   // Retrieve invoice ID stored before Xendit redirect
   const invoiceId = localStorage.getItem('gosevia_pending_invoice')
 
+  // Always clear checkout-in-progress flag when returning from payment gateway
+  if (paymentStatus) {
+    orgStore.clearCheckoutInProgress()
+  }
+
   if (paymentStatus === 'success' && invoiceId) {
     activeSection.value = 'billing'
     localStorage.removeItem('gosevia_pending_invoice')

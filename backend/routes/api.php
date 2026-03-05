@@ -38,6 +38,9 @@ Route::post('/reset-password', [AuthController::class, 'resetPassword']);
 Route::post('/check-org-name', [AuthController::class, 'checkOrgName']);
 Route::post('/check-email', [AuthController::class, 'checkEmail']);
 
+// Xendit webhook (server-to-server, no auth — verified by x-callback-token header)
+Route::post('/subscription/webhook', [SubscriptionController::class, 'webhook']);
+
 // CSV Import Templates (public - no sensitive data)
 Route::get('/import/template/inventory', [ImportController::class, 'getInventoryTemplate']);
 Route::get('/import/template/clients', [ImportController::class, 'getClientsTemplate']);
@@ -200,6 +203,8 @@ Route::middleware(['auth:sanctum', 'load.org.settings', 'check.subscription'])->
     Route::prefix('subscription')->group(function () {
         Route::get('/status', [SubscriptionController::class, 'status']);
         Route::post('/checkout', [SubscriptionController::class, 'checkout']);
+        Route::post('/verify-payment', [SubscriptionController::class, 'verifyPayment']);
+        Route::post('/start-trial', [SubscriptionController::class, 'startTrial']);
         Route::post('/cancel', [SubscriptionController::class, 'cancel']);
         // DEV ONLY: Remove before production!
         Route::post('/simulate-payment', [SubscriptionController::class, 'simulatePayment']);
@@ -266,7 +271,7 @@ Route::middleware(['auth:sanctum', 'load.org.settings', 'check.subscription'])->
     });
 
     // Reports routes with appropriate middleware protection
-    Route::prefix('reports')->middleware(['module.guards'])->group(function () {
+    Route::prefix('reports')->middleware(['module.guards', 'plan.gate'])->group(function () {
         Route::get('/sales-summary', [ReportsController::class, 'salesSummary']);
         Route::get('/inventory-status', [ReportsController::class, 'inventoryStatus']);
         Route::get('/products-top', [ReportsController::class, 'productsTop']);
@@ -283,7 +288,7 @@ Route::middleware(['auth:sanctum', 'load.org.settings', 'check.subscription'])->
     });
 
     // Invoice Templates routes (Growth tier feature)
-    Route::prefix('invoice-templates')->group(function () {
+    Route::prefix('invoice-templates')->middleware(['plan.gate'])->group(function () {
         Route::get('/', [InvoiceTemplateController::class, 'index']);
         Route::get('/options', [InvoiceTemplateController::class, 'options']);
         Route::get('/{templateId}', [InvoiceTemplateController::class, 'show']);

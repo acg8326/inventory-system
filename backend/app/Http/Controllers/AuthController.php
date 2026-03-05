@@ -66,12 +66,16 @@ class AuthController extends Controller
         DB::beginTransaction();
 
         try {
-            // Step 1: Create the organization with 14-day trial
-            $trialEndsAt = now()->addDays(14);
+            // Determine subscription status based on plan selection
+            $isTrial = $request->plan === 'trial' || $request->plan === null;
+            $trialEndsAt = $isTrial ? now()->addDays(14) : null;
+            $subscriptionStatus = $isTrial ? 'trial' : 'pending'; // pending = awaiting payment
+
+            // Step 1: Create the organization
             $orgId = DB::table('orgs')->insertGetId([
                 'name' => $request->org_name,
                 'plan' => $selectedPlan,
-                'subscription_status' => 'trial',
+                'subscription_status' => $subscriptionStatus,
                 'trial_ends_at' => $trialEndsAt,
                 'paid_until' => null,
                 'created_at' => now(),
@@ -131,10 +135,11 @@ class AuthController extends Controller
                     'plan' => $selectedPlan,
                 ],
                 'subscription' => [
-                    'status' => 'trial',
-                    'trial_ends_at' => $trialEndsAt->toDateString(),
-                    'days_remaining' => 14,
-                    'is_trial' => true,
+                    'status' => $subscriptionStatus,
+                    'trial_ends_at' => $trialEndsAt?->toDateString(),
+                    'days_remaining' => $isTrial ? 14 : 0,
+                    'is_trial' => $isTrial,
+                    'is_pending' => ! $isTrial,
                 ],
             ], 201);
 

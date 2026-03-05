@@ -2,19 +2,17 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\DB;
 use App\Services\PlanService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Invoice Template Controller
- * 
+ *
  * Manages invoice templates for organizations on the Growth tier.
  * Provides CRUD operations for template customization including
  * logo, colors, layout, and content sections.
- * 
- * @package App\Http\Controllers
  */
 class InvoiceTemplateController extends Controller
 {
@@ -93,14 +91,11 @@ class InvoiceTemplateController extends Controller
 
     /**
      * List all available templates
-     *
-     * @param Request $request
-     * @return JsonResponse
      */
     public function index(Request $request): JsonResponse
     {
         $orgId = $request->attributes->get('org_id');
-        
+
         // Get org's saved templates
         $savedTemplates = DB::table('invoice_templates')
             ->where('org_id', $orgId)
@@ -116,6 +111,7 @@ class InvoiceTemplateController extends Controller
             } else {
                 $template['is_customized'] = false;
             }
+
             return $template;
         });
 
@@ -132,16 +128,12 @@ class InvoiceTemplateController extends Controller
 
     /**
      * Get a specific template configuration
-     *
-     * @param Request $request
-     * @param string $templateId
-     * @return JsonResponse
      */
     public function show(Request $request, string $templateId): JsonResponse
     {
         $orgId = $request->attributes->get('org_id');
 
-        if (!isset($this->defaultTemplates[$templateId])) {
+        if (! isset($this->defaultTemplates[$templateId])) {
             return response()->json([
                 'error' => 'Template not found',
             ], 404);
@@ -174,17 +166,14 @@ class InvoiceTemplateController extends Controller
 
     /**
      * Update/customize a template
-     *
-     * @param Request $request
-     * @param string $templateId
-     * @return JsonResponse
      */
     public function update(Request $request, string $templateId): JsonResponse
     {
         $orgId = $request->attributes->get('org_id');
+        $org = \App\Models\Org::find($orgId);
 
         // Check if feature is available
-        if (!$this->planService->orgCanAccessFeature($orgId, 'template_editor')) {
+        if (! $org || ! $this->planService->orgCanAccessFeature($org, 'template_editor')) {
             return response()->json([
                 'error' => 'Feature not available',
                 'message' => 'Invoice template customization is available on the Growth plan.',
@@ -192,7 +181,7 @@ class InvoiceTemplateController extends Controller
             ], 403);
         }
 
-        if (!isset($this->defaultTemplates[$templateId])) {
+        if (! isset($this->defaultTemplates[$templateId])) {
             return response()->json([
                 'error' => 'Template not found',
             ], 404);
@@ -219,7 +208,7 @@ class InvoiceTemplateController extends Controller
             ->where('org_id', $orgId)
             ->where('template_id', $templateId)
             ->first();
-        
+
         if ($saved) {
             $existingConfig = array_merge($existingConfig, json_decode($saved->config, true) ?? []);
         }
@@ -248,16 +237,22 @@ class InvoiceTemplateController extends Controller
 
     /**
      * Set a template as active
-     *
-     * @param Request $request
-     * @param string $templateId
-     * @return JsonResponse
      */
     public function activate(Request $request, string $templateId): JsonResponse
     {
         $orgId = $request->attributes->get('org_id');
+        $org = \App\Models\Org::find($orgId);
 
-        if (!isset($this->defaultTemplates[$templateId])) {
+        // Check if feature is available (Growth plan required)
+        if (! $org || ! $this->planService->orgCanAccessFeature($org, 'template_editor')) {
+            return response()->json([
+                'error' => 'Feature not available',
+                'message' => 'Invoice template customization is available on the Growth plan.',
+                'upgrade_required' => true,
+            ], 403);
+        }
+
+        if (! isset($this->defaultTemplates[$templateId])) {
             return response()->json([
                 'error' => 'Template not found',
             ], 404);
@@ -275,16 +270,22 @@ class InvoiceTemplateController extends Controller
 
     /**
      * Reset a template to defaults
-     *
-     * @param Request $request
-     * @param string $templateId
-     * @return JsonResponse
      */
     public function reset(Request $request, string $templateId): JsonResponse
     {
         $orgId = $request->attributes->get('org_id');
+        $org = \App\Models\Org::find($orgId);
 
-        if (!isset($this->defaultTemplates[$templateId])) {
+        // Check if feature is available (Growth plan required)
+        if (! $org || ! $this->planService->orgCanAccessFeature($org, 'template_editor')) {
+            return response()->json([
+                'error' => 'Feature not available',
+                'message' => 'Invoice template customization is available on the Growth plan.',
+                'upgrade_required' => true,
+            ], 403);
+        }
+
+        if (! isset($this->defaultTemplates[$templateId])) {
             return response()->json([
                 'error' => 'Template not found',
             ], 404);
@@ -303,16 +304,12 @@ class InvoiceTemplateController extends Controller
 
     /**
      * Preview a template with sample data
-     *
-     * @param Request $request
-     * @param string $templateId
-     * @return JsonResponse
      */
     public function preview(Request $request, string $templateId): JsonResponse
     {
         $orgId = $request->attributes->get('org_id');
 
-        if (!isset($this->defaultTemplates[$templateId])) {
+        if (! isset($this->defaultTemplates[$templateId])) {
             return response()->json([
                 'error' => 'Template not found',
             ], 404);
@@ -361,8 +358,6 @@ class InvoiceTemplateController extends Controller
 
     /**
      * Get customization options/schema
-     *
-     * @return JsonResponse
      */
     public function options(): JsonResponse
     {

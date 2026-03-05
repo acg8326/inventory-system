@@ -2,42 +2,71 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Services\PlanService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Reports Controller
- * 
+ *
  * Provides various business intelligence and reporting endpoints for organizations.
  * All reports are scoped to the authenticated user's organization and respect
- * middleware security layers including module guards for feature access.
- * 
- * Available reports:
- * - Sales summary (daily sales totals)
- * - Inventory status (stock levels and reorder alerts)
- * - Top products analysis (future implementation)
- * - Customer insights (future implementation)
- * 
+ * middleware security layers including module guards and plan gates for feature access.
+ *
+ * Standard reports (all plans): low_stock_alert, top_sales, top_clients
+ * Enhanced reports (Growth+): sales_summary, revenue_summary, inventory_status, products_top, customers_insights
+ *
  * @author GoSevia Development Team
+ *
  * @version 1.0
  */
 class ReportsController extends Controller
 {
+    protected PlanService $planService;
+
+    public function __construct(PlanService $planService)
+    {
+        $this->planService = $planService;
+    }
+
+    /**
+     * Check if the current org can access enhanced reports.
+     * Returns a 403 JsonResponse if blocked, or null if access is allowed.
+     */
+    private function guardEnhancedReport(Request $request): ?JsonResponse
+    {
+        $orgId = $request->attributes->get('org_id');
+        $org = \App\Models\Org::find($orgId);
+        $planSlug = $org->plan ?? 'basic';
+
+        if (! $this->planService->planHasFeature($planSlug, 'enhanced_reports')) {
+            return response()->json([
+                'error' => 'feature_locked',
+                'feature' => 'enhanced_reports',
+                'message' => 'This report requires the Growth plan or higher.',
+                'required_plan' => 'growth',
+                'current_plan' => $planSlug,
+            ], 403);
+        }
+
+        return null;
+    }
+
     /**
      * Sales Summary Report
-     * 
+     *
      * Generates a daily sales summary showing total sales amounts grouped by date.
      * This report helps track sales performance over time and identify trends.
-     * 
+     *
      * The report includes:
      * - Daily sales totals from finalized invoices
      * - Date-ordered results for easy trend analysis
      * - Organization-scoped data only
-     * 
-     * @param Request $request HTTP request containing org_id in attributes (set by middleware)
+     *
+     * @param  Request  $request  HTTP request containing org_id in attributes (set by middleware)
      * @return JsonResponse Array of daily sales data
-     * 
+     *
      * @example Response:
      * [
      *   {
@@ -53,7 +82,7 @@ class ReportsController extends Controller
      *     "total": 2100.25
      *   }
      * ]
-     * 
+     *
      * Business Use Cases:
      * - Daily sales performance tracking
      * - Revenue trend analysis
@@ -62,13 +91,18 @@ class ReportsController extends Controller
      */
     public function salesSummary(Request $request): JsonResponse
     {
+        // Enhanced report — Growth plan required
+        if ($blocked = $this->guardEnhancedReport($request)) {
+            return $blocked;
+        }
+
         // Get organization ID from middleware (LoadOrgSettings)
         $orgId = $request->attributes->get('org_id');
-        
+
         // Get date range parameter (default to 30 days)
         $days = $request->input('days', 30);
         $startDate = now()->subDays($days)->startOfDay();
-        
+
         // Query daily sales totals for this organization
         $salesData = DB::table('invoices')
             ->selectRaw('DATE(created_at) as d, SUM(grand_total) as total, COUNT(*) as invoice_count')
@@ -78,46 +112,46 @@ class ReportsController extends Controller
             ->groupBy('d')
             ->orderBy('d', 'desc')
             ->get();
-        
+
         // Debug logging
         \Log::info('Sales Summary Query Debug', [
             'org_id' => $orgId,
             'days' => $days,
             'start_date' => $startDate,
             'total_records' => $salesData->count(),
-            'sample_data' => $salesData->take(3)
+            'sample_data' => $salesData->take(3),
         ]);
-        
+
         // Also check if we have any finalized/paid invoices at all
         $totalFinalInvoices = DB::table('invoices')
             ->where('org_id', $orgId)
             ->whereIn('status', ['final', 'paid'])
             ->count();
-            
+
         \Log::info('Total finalized/paid invoices for org', [
             'org_id' => $orgId,
-            'count' => $totalFinalInvoices
+            'count' => $totalFinalInvoices,
         ]);
-        
+
         return response()->json($salesData);
     }
-    
+
     /**
      * Inventory Status Report
-     * 
+     *
      * Provides current inventory levels and reorder alerts for all products.
      * This report helps with inventory management and identifies products
      * that need restocking.
-     * 
+     *
      * The report includes:
      * - Product ID and name
      * - Current quantity on hand
      * - Reorder level threshold
      * - Alphabetical sorting for easy browsing
-     * 
-     * @param Request $request HTTP request containing org_id in attributes
+     *
+     * @param  Request  $request  HTTP request containing org_id in attributes
      * @return JsonResponse Array of inventory status data
-     * 
+     *
      * @example Response:
      * [
      *   {
@@ -133,7 +167,7 @@ class ReportsController extends Controller
      *     "reorder_level": 15
      *   }
      * ]
-     * 
+     *
      * Business Use Cases:
      * - Stock level monitoring
      * - Reorder alerts (qty_on_hand <= reorder_level)
@@ -142,35 +176,45 @@ class ReportsController extends Controller
      */
     public function inventoryStatus(Request $request): JsonResponse
     {
+        // Enhanced report — Growth plan required
+        if ($blocked = $this->guardEnhancedReport($request)) {
+            return $blocked;
+        }
+
         // Get organization ID from middleware (LoadOrgSettings)
         $orgId = $request->attributes->get('org_id');
-        
+
         // Query current inventory levels for this organization
         $inventoryData = DB::table('inventory')
             ->select('id', 'name', 'qty_on_hand', 'reorder_level', 'catalog_price')
             ->where('org_id', $orgId)
             ->orderBy('name') // Alphabetical order for easy browsing
             ->get();
-        
+
         return response()->json($inventoryData);
     }
-    
+
     /**
      * Top Products Report
-     * 
+     *
      * Analyzes product performance to identify best-selling items.
      * Includes sales volume, revenue, and performance rankings.
-     * 
-     * @param Request $request HTTP request containing org_id
+     *
+     * @param  Request  $request  HTTP request containing org_id
      * @return JsonResponse Array of top products by sales
      */
     public function productsTop(Request $request): JsonResponse
     {
+        // Enhanced report — Growth plan required
+        if ($blocked = $this->guardEnhancedReport($request)) {
+            return $blocked;
+        }
+
         $orgId = $request->attributes->get('org_id');
         $days = $request->input('days', 30);
         $limit = $request->input('limit', 10);
         $startDate = now()->subDays($days)->startOfDay();
-        
+
         // Get top products by quantity sold and revenue
         $topProducts = DB::table('invoice_lines')
             ->join('invoices', 'invoice_lines.invoice_id', '=', 'invoices.id')
@@ -192,7 +236,7 @@ class ReportsController extends Controller
             ->orderBy('total_revenue', 'desc')
             ->limit($limit)
             ->get();
-        
+
         // Calculate rank and format response
         $result = $topProducts->map(function ($product, $index) {
             return [
@@ -204,29 +248,34 @@ class ReportsController extends Controller
                 'total_sold' => (int) $product->total_sold,
                 'total_revenue' => round((float) $product->total_revenue, 2),
                 'avg_price' => round((float) $product->avg_price, 2),
-                'order_count' => (int) $product->order_count
+                'order_count' => (int) $product->order_count,
             ];
         });
-        
+
         return response()->json($result);
     }
-    
+
     /**
      * Customer Insights Report
-     * 
+     *
      * Provides customer behavior analysis including lifetime value,
      * purchase frequency, and customer segmentation.
-     * 
-     * @param Request $request HTTP request containing org_id
+     *
+     * @param  Request  $request  HTTP request containing org_id
      * @return JsonResponse Array of customer insights data
      */
     public function customersInsights(Request $request): JsonResponse
     {
+        // Enhanced report — Growth plan required
+        if ($blocked = $this->guardEnhancedReport($request)) {
+            return $blocked;
+        }
+
         $orgId = $request->attributes->get('org_id');
         $days = $request->input('days', 365); // Default to 1 year for customer analysis
         $limit = $request->input('limit', 20);
         $startDate = now()->subDays($days)->startOfDay();
-        
+
         // Get customer insights with purchase behavior
         $customerData = DB::table('clients')
             ->leftJoin('invoices', function ($join) use ($orgId, $startDate) {
@@ -251,12 +300,12 @@ class ReportsController extends Controller
             ->orderBy('total_spent', 'desc')
             ->limit($limit)
             ->get();
-        
+
         // Calculate customer segments and additional metrics
         $result = $customerData->map(function ($customer) {
             $totalSpent = (float) $customer->total_spent;
             $orderCount = (int) $customer->total_orders;
-            
+
             // Determine customer segment based on spending
             $segment = 'new';
             if ($totalSpent >= 50000) {
@@ -268,12 +317,12 @@ class ReportsController extends Controller
             } elseif ($orderCount > 0) {
                 $segment = 'occasional';
             }
-            
+
             // Calculate days since last order
-            $daysSinceLastOrder = $customer->last_order_date 
-                ? now()->diffInDays($customer->last_order_date) 
+            $daysSinceLastOrder = $customer->last_order_date
+                ? now()->diffInDays($customer->last_order_date)
                 : null;
-            
+
             // Determine activity status
             $status = 'active';
             if ($daysSinceLastOrder === null) {
@@ -283,7 +332,7 @@ class ReportsController extends Controller
             } elseif ($daysSinceLastOrder > 90) {
                 $status = 'at_risk';
             }
-            
+
             return [
                 'client_id' => $customer->client_id,
                 'client_name' => $customer->client_name,
@@ -296,20 +345,20 @@ class ReportsController extends Controller
                 'first_order_date' => $customer->first_order_date,
                 'days_since_last_order' => $daysSinceLastOrder,
                 'customer_segment' => $segment,
-                'status' => $status
+                'status' => $status,
             ];
         });
-        
+
         return response()->json($result);
     }
-    
+
     /**
      * Top Sales Report
-     * 
+     *
      * Shows highest value invoices/sales transactions.
      * Useful for identifying large deals and sales patterns.
-     * 
-     * @param Request $request HTTP request containing org_id
+     *
+     * @param  Request  $request  HTTP request containing org_id
      * @return JsonResponse Array of top sales by value
      */
     public function topSales(Request $request): JsonResponse
@@ -318,7 +367,7 @@ class ReportsController extends Controller
         $days = $request->input('days', 30);
         $limit = $request->input('limit', 10);
         $startDate = now()->subDays($days)->startOfDay();
-        
+
         $topSales = DB::table('invoices')
             ->join('clients', 'invoices.client_id', '=', 'clients.id')
             ->select(
@@ -339,7 +388,7 @@ class ReportsController extends Controller
             ->orderBy('invoices.grand_total', 'desc')
             ->limit($limit)
             ->get();
-        
+
         $result = $topSales->map(function ($sale, $index) {
             return [
                 'rank' => $index + 1,
@@ -351,20 +400,20 @@ class ReportsController extends Controller
                 'tax_total' => round((float) $sale->tax_total, 2),
                 'discount_total' => round((float) $sale->discount_total, 2),
                 'line_count' => (int) $sale->line_count,
-                'date' => $sale->created_at
+                'date' => $sale->created_at,
             ];
         });
-        
+
         return response()->json($result);
     }
-    
+
     /**
      * Top Clients Report
-     * 
+     *
      * Shows clients with highest total revenue.
      * Useful for identifying key accounts and VIP customers.
-     * 
-     * @param Request $request HTTP request containing org_id
+     *
+     * @param  Request  $request  HTTP request containing org_id
      * @return JsonResponse Array of top clients by revenue
      */
     public function topClients(Request $request): JsonResponse
@@ -373,7 +422,7 @@ class ReportsController extends Controller
         $days = $request->input('days', 30);
         $limit = $request->input('limit', 10);
         $startDate = now()->subDays($days)->startOfDay();
-        
+
         $topClients = DB::table('clients')
             ->leftJoin('invoices', function ($join) use ($orgId, $startDate) {
                 $join->on('clients.id', '=', 'invoices.client_id')
@@ -397,7 +446,7 @@ class ReportsController extends Controller
             ->orderBy('total_revenue', 'desc')
             ->limit($limit)
             ->get();
-        
+
         $result = $topClients->map(function ($client, $index) {
             return [
                 'rank' => $index + 1,
@@ -408,22 +457,22 @@ class ReportsController extends Controller
                 'total_revenue' => round((float) $client->total_revenue, 2),
                 'invoice_count' => (int) $client->invoice_count,
                 'avg_invoice_value' => round((float) $client->avg_invoice_value, 2),
-                'last_purchase' => $client->last_purchase
+                'last_purchase' => $client->last_purchase,
             ];
         });
-        
+
         return response()->json($result);
     }
-    
+
     /**
      * Low Stock Alert Report
-     * 
+     *
      * Additional helper method to identify products that need immediate attention
      * based on reorder levels. This is useful for proactive inventory management.
-     * 
-     * @param Request $request HTTP request containing org_id
+     *
+     * @param  Request  $request  HTTP request containing org_id
      * @return JsonResponse Array of products below reorder level
-     * 
+     *
      * @example Response:
      * [
      *   {
@@ -440,7 +489,7 @@ class ReportsController extends Controller
     {
         // Get organization ID from middleware
         $orgId = $request->attributes->get('org_id');
-        
+
         // Find products below reorder level
         $lowStockItems = DB::table('inventory')
             ->select('id', 'name', 'qty_on_hand', 'reorder_level')
@@ -451,38 +500,43 @@ class ReportsController extends Controller
             ->map(function ($item) {
                 // Calculate shortage and urgency level
                 $shortage = $item->reorder_level - $item->qty_on_hand;
-                $urgency = $item->qty_on_hand <= 0 ? 'critical' : 
+                $urgency = $item->qty_on_hand <= 0 ? 'critical' :
                           ($item->qty_on_hand <= ($item->reorder_level * 0.5) ? 'high' : 'medium');
-                
+
                 return [
                     'id' => $item->id,
                     'name' => $item->name,
                     'qty_on_hand' => $item->qty_on_hand,
                     'reorder_level' => $item->reorder_level,
                     'shortage' => $shortage,
-                    'urgency' => $urgency
+                    'urgency' => $urgency,
                 ];
             });
-        
+
         return response()->json($lowStockItems);
     }
-    
+
     /**
      * Revenue Summary Report
-     * 
+     *
      * Provides monthly revenue summary with growth calculations
-     * 
-     * @param Request $request HTTP request with optional date parameters
+     *
+     * @param  Request  $request  HTTP request with optional date parameters
      * @return JsonResponse Monthly revenue data with growth metrics
      */
     public function revenueSummary(Request $request): JsonResponse
     {
+        // Enhanced report — Growth plan required
+        if ($blocked = $this->guardEnhancedReport($request)) {
+            return $blocked;
+        }
+
         $orgId = $request->attributes->get('org_id');
-        
+
         // Get number of months parameter (default to 12)
         $months = $request->input('months', 12);
         $startDate = now()->subMonths($months);
-        
+
         // Get monthly revenue for the specified period
         $monthlyRevenue = DB::table('invoices')
             ->selectRaw('
@@ -497,16 +551,16 @@ class ReportsController extends Controller
             ->groupBy('month')
             ->orderBy('month', 'desc')
             ->get();
-        
+
         // Debug logging
         \Log::info('Revenue Summary Query Debug', [
             'org_id' => $orgId,
             'months' => $months,
             'start_date' => $startDate,
             'total_records' => $monthlyRevenue->count(),
-            'sample_data' => $monthlyRevenue->take(3)
+            'sample_data' => $monthlyRevenue->take(3),
         ]);
-        
+
         return response()->json($monthlyRevenue);
     }
 }

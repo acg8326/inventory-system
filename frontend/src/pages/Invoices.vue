@@ -23,7 +23,7 @@
           Import CSV
           <span class="plan-badge">Growth</span>
         </div>
-        <button class="action-btn accent" @click="createNewInvoice">
+        <button class="action-btn accent" @click="createNewInvoice" :disabled="invoiceLimitReached" :title="invoiceLimitReached ? 'Monthly invoice limit reached — upgrade to Growth' : ''">
           <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
             <path d="M7.5 2v11M2 7.5h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
           </svg>
@@ -100,6 +100,29 @@
           </div>
           <div class="kpi-value">{{ overdueCount }}</div>
           <div class="kpi-label">Overdue</div>
+        </div>
+      </div>
+
+      <!-- ── Invoice Limit Banner (Basic plan) ── -->
+      <div v-if="hasInvoiceLimit" class="invoice-limit-banner" :class="{ 'limit-warning': invoiceLimitNearby, 'limit-reached': invoiceLimitReached }">
+        <div class="limit-info">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+            <rect x="2" y="1.5" width="12" height="13" rx="2" stroke="currentColor" stroke-width="1.3"/>
+            <path d="M5 5h6M5 8h6M5 11h3" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"/>
+          </svg>
+          <span v-if="invoiceLimitReached">
+            Monthly invoice limit reached ({{ invoiceUsage.current }}/{{ invoiceUsage.limit }}).
+            <strong>Upgrade to Growth</strong> for unlimited invoices.
+          </span>
+          <span v-else-if="invoiceLimitNearby">
+            {{ invoiceUsage.remaining }} invoice{{ invoiceUsage.remaining === 1 ? '' : 's' }} remaining this month ({{ invoiceUsage.current }}/{{ invoiceUsage.limit }})
+          </span>
+          <span v-else>
+            {{ invoiceUsage.current }}/{{ invoiceUsage.limit }} invoices used this month
+          </span>
+        </div>
+        <div class="limit-bar-wrap">
+          <div class="limit-bar" :style="{ width: `${Math.min(100, (invoiceUsage.current / invoiceUsage.limit) * 100)}%` }"></div>
         </div>
       </div>
 
@@ -623,6 +646,12 @@ const authStore = useAuthStore()
 const isStaff = computed(() => authStore.userRole === 'staff')
 const canBulkImport = computed(() => orgStore.canBulkImport)
 
+// Invoice usage tracking (plan limits)
+const invoiceUsage = ref({ current: 0, limit: null, remaining: null })
+const hasInvoiceLimit = computed(() => invoiceUsage.value.limit !== null)
+const invoiceLimitNearby = computed(() => invoiceUsage.value.remaining !== null && invoiceUsage.value.remaining <= 5)
+const invoiceLimitReached = computed(() => invoiceUsage.value.remaining !== null && invoiceUsage.value.remaining <= 0)
+
 // State Management
 const activeTab = ref('all')
 const invoices = ref([])
@@ -731,7 +760,15 @@ const loadInvoices = async () => {
     isLoading.value = true
     error.value = ''
     const response = await ApiService.getInvoices()
-    invoices.value = response || []
+    // Support both new { data, meta } shape and legacy flat array
+    if (response?.data && response?.meta) {
+      invoices.value = response.data || []
+      if (response.meta.invoice_usage) {
+        invoiceUsage.value = response.meta.invoice_usage
+      }
+    } else {
+      invoices.value = response || []
+    }
   } catch (err) {
     console.error('Error loading invoices:', err)
     if (err.response?.status === 401) {
@@ -1143,6 +1180,56 @@ const formatCurrency = (value) => {
   gap: 14px;
   margin-bottom: 14px;
 }
+
+/* ── Invoice Limit Banner ── */
+.invoice-limit-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #f0f4ff;
+  border: 1px solid #dbe4ff;
+  border-radius: 10px;
+  padding: 10px 16px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: #3b5998;
+}
+.invoice-limit-banner.limit-warning {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+.invoice-limit-banner.limit-reached {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+.invoice-limit-banner .limit-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+.invoice-limit-banner .limit-info strong {
+  font-weight: 600;
+}
+.invoice-limit-banner .limit-bar-wrap {
+  width: 100px;
+  height: 6px;
+  background: rgba(0,0,0,0.08);
+  border-radius: 3px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.invoice-limit-banner .limit-bar {
+  height: 100%;
+  border-radius: 3px;
+  background: #3b82f6;
+  transition: width 0.3s ease;
+}
+.invoice-limit-banner.limit-warning .limit-bar { background: #f59e0b; }
+.invoice-limit-banner.limit-reached .limit-bar { background: #ef4444; }
+
 .kpi-card {
   background: #fff;
   border: 1px solid #e9edf4;

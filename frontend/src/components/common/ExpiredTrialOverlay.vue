@@ -235,6 +235,9 @@ const showOverlay = computed(() => {
 async function subscribe() {
   subscribing.value = true
   try {
+    // Set checkout flag to suppress overlay during redirect
+    orgStore.setCheckoutInProgress(true)
+
     const response = await ApiService.checkoutSubscription(selectedPlan.value)
     
     if (response.data?.checkout_url) {
@@ -246,14 +249,17 @@ async function subscribe() {
       window.location.href = response.data.checkout_url
     } else if (response.data?.mode === 'manual') {
       // Xendit not configured yet
+      orgStore.clearCheckoutInProgress()
       alert(response.data.instructions || 'Please contact support to set up your subscription.')
       router.push('/settings')
     } else {
+      orgStore.clearCheckoutInProgress()
       alert(response.message || 'Please contact support to set up your subscription.')
       router.push('/settings')
     }
   } catch (error) {
     console.error('Subscription error:', error)
+    orgStore.clearCheckoutInProgress()
     alert('Failed to start subscription. Please try again or contact support.')
   } finally {
     subscribing.value = false
