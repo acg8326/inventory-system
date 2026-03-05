@@ -44,6 +44,20 @@
             </div>
           </div>
           
+          <!-- My Account Section -->
+          <div class="nav-section">
+            <div class="section-label">MY ACCOUNT</div>
+            <div class="nav-links">
+              <a 
+                href="#" 
+                class="nav-chip"
+                @click.prevent="router.push('/profile')"
+              >
+                Profile
+              </a>
+            </div>
+          </div>
+          
           <!-- Feature Settings -->
           <div class="nav-section">
             <div class="section-label">FEATURE SETTINGS</div>
@@ -688,9 +702,25 @@
                   <div class="info-note">
                     <i class="bi bi-info-circle"></i>
                     <div>
-                      <strong>Low-stock alerts</strong> are based on each product's <strong>Reorder Level</strong>, which you can set when adding or editing an inventory item.
+                      <strong>Low-stock alerts</strong> use each product's <strong>Reorder Level</strong>. Products without a reorder level will fall back to the <strong>Default Low Stock Threshold</strong> below.
                     </div>
                   </div>
+                  
+                  <div class="form-group">
+                    <label class="form-label">Default Low Stock Threshold</label>
+                    <input 
+                      v-model.number="settings.default_low_stock_threshold" 
+                      type="number"
+                      min="0"
+                      max="99999"
+                      class="form-control"
+                      placeholder="10"
+                      @change="updateSettings"
+                    />
+                    <p class="help-text">Products without a Reorder Level will use this value to trigger low stock alerts</p>
+                  </div>
+                  
+                  <div class="divider"></div>
                   
                   <div class="form-group">
                     <label class="form-label">Business Type</label>
@@ -1698,11 +1728,13 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
 import { useOrganizationStore } from '../stores/organization.js'
 import ApiService from '../services/api.js'
 import { PLANS, PLAN_HIERARCHY, getPlanComparison, formatPlanPrice } from '../utils/plans.js'
 
+const router = useRouter()
 const authStore = useAuthStore()
 const orgStore = useOrganizationStore()
 const subscription = computed(() => orgStore.subscription)
@@ -1822,7 +1854,9 @@ const settings = ref({
   low_stock_alerts_enabled: true,
   invoice_status_alerts_enabled: true,
   due_date_reminders_enabled: false,
-  enhanced_reports_enabled: false
+  enhanced_reports_enabled: false,
+  // Low stock threshold (from add_default_low_stock_threshold migration)
+  default_low_stock_threshold: 10
 })
 
 // UI-only settings (not persisted to database)
@@ -2018,7 +2052,8 @@ async function updateSettings() {
       low_stock_alerts_enabled: settings.value.low_stock_alerts_enabled,
       invoice_status_alerts_enabled: settings.value.invoice_status_alerts_enabled,
       due_date_reminders_enabled: settings.value.due_date_reminders_enabled,
-      enhanced_reports_enabled: settings.value.enhanced_reports_enabled
+      enhanced_reports_enabled: settings.value.enhanced_reports_enabled,
+      default_low_stock_threshold: settings.value.default_low_stock_threshold
     }
     
     const response = await ApiService.updateSettings(dbSettings)
@@ -2035,8 +2070,6 @@ async function updateSettings() {
     error.value = err.response?.data?.message || err.message || 'Failed to update settings'
   }
 }
-
-// Profile update & password change removed — handled by Profile page
 
 function showSuccessMessage(message) {
   successMessage.value = message
@@ -3300,6 +3333,38 @@ input:checked + .toggle-slider:before {
   display: flex;
   justify-content: flex-end;
 }
+
+/* Password Strength Indicator */
+.password-strength {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.strength-track {
+  flex: 1;
+  height: 4px;
+  background: #e5e7eb;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.password-strength .strength-bar {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.3s, background 0.3s;
+}
+.password-strength .strength-bar.weak { background: #ef4444; }
+.password-strength .strength-bar.fair { background: #f59e0b; }
+.password-strength .strength-bar.good { background: #3b82f6; }
+.password-strength .strength-bar.strong { background: #059669; }
+.strength-text {
+  font-size: 11.5px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.strength-text.weak { color: #ef4444; }
+.strength-text.fair { color: #f59e0b; }
+.strength-text.good { color: #3b82f6; }
+.strength-text.strong { color: #059669; }
 
 /* Section Spacing */
 .section-spacing {

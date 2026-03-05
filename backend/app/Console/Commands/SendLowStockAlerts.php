@@ -2,21 +2,18 @@
 
 namespace App\Console\Commands;
 
+use App\Mail\LowStockAlertMail;
+use App\Models\User;
+use App\Services\PlanService;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use App\Mail\LowStockAlertMail;
-use App\Models\Org;
-use App\Models\User;
-use App\Services\PlanService;
 
 /**
  * Send Low Stock Alert Emails
- * 
+ *
  * Checks all organizations with email alerts enabled and sends
  * notifications for items below their reorder point.
- * 
- * @package App\Console\Commands
  */
 class SendLowStockAlerts extends Command
 {
@@ -62,6 +59,7 @@ class SendLowStockAlerts extends Command
 
         if ($orgs->isEmpty()) {
             $this->info('No organizations with low stock alerts enabled.');
+
             return Command::SUCCESS;
         }
 
@@ -69,29 +67,49 @@ class SendLowStockAlerts extends Command
 
         foreach ($orgs as $org) {
             // Verify the organization has the feature
-            if (!$planService->orgCanAccessFeature($org, 'email_alerts')) {
+            if (! $planService->orgCanAccessFeature($org, 'email_alerts')) {
                 $this->warn("Org {$org->name} (ID: {$org->id}) - Email alerts not available on current plan.");
+
                 continue;
             }
 
             // Get low stock items for this organization
-            // Uses COALESCE to match the same logic as Inventory::scopeLowStock()
+            // Items with their own reorder_level use that; items without use the global threshold
+            $globalThreshold = DB::table('org_settings')
+                ->where('org_id', $org->id)
+                ->value('default_low_stock_threshold') ?? 0;
+
             $lowStockItems = DB::table('inventory')
                 ->select('id', 'name', 'sku', 'qty_on_hand', 'reorder_level', 'category')
                 ->where('org_id', $org->id)
-                ->where('reorder_level', '>', 0)
-                ->whereColumn('qty_on_hand', '<=', 'reorder_level')
+                ->where(function ($query) use ($globalThreshold) {
+                    // Items with their own reorder level
+                    $query->where(function ($q) {
+                        $q->where('reorder_level', '>', 0)
+                            ->whereColumn('qty_on_hand', '<=', 'reorder_level');
+                    });
+                    // Items without reorder level but below global threshold
+                    if ($globalThreshold > 0) {
+                        $query->orWhere(function ($q) use ($globalThreshold) {
+                            $q->where(function ($inner) {
+                                $inner->where('reorder_level', 0)
+                                    ->orWhereNull('reorder_level');
+                            })->where('qty_on_hand', '<=', $globalThreshold);
+                        });
+                    }
+                })
                 ->orderBy('qty_on_hand', 'asc')
                 ->get()
-                ->map(fn($item) => (array) $item)
+                ->map(fn ($item) => (array) $item)
                 ->toArray();
 
             if (empty($lowStockItems)) {
                 $this->line("Org {$org->name} (ID: {$org->id}) - No low stock items.");
+
                 continue;
             }
 
-            $this->info("Org {$org->name} (ID: {$org->id}) - Found " . count($lowStockItems) . " low stock item(s).");
+            $this->info("Org {$org->name} (ID: {$org->id}) - Found ".count($lowStockItems).' low stock item(s).');
 
             // Get admin users for this organization
             $admins = User::where('org_id', $org->id)
@@ -100,7 +118,8 @@ class SendLowStockAlerts extends Command
                 ->get();
 
             if ($admins->isEmpty()) {
-                $this->warn("  No admin users found with email addresses.");
+                $this->warn('  No admin users found with email addresses.');
+
                 continue;
             }
 
@@ -118,7 +137,7 @@ class SendLowStockAlerts extends Command
                         $this->line("  Queued alert for: {$admin->email}");
                         $totalAlertsSent++;
                     } catch (\Exception $e) {
-                        $this->error("  Failed to send to {$admin->email}: " . $e->getMessage());
+                        $this->error("  Failed to send to {$admin->email}: ".$e->getMessage());
                     }
                 }
             }

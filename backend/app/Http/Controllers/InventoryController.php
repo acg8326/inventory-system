@@ -2,15 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Inventory;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
-use App\Services\StockIntegrityService;
-use App\Services\UsageStockHandler;
-use App\Services\StockService;
-use App\Models\InventoryMovement;
 use App\Events\LowStockDetected;
+use App\Models\Inventory;
+use App\Models\InventoryMovement;
+use App\Models\OrgSetting;
+use App\Services\StockIntegrityService;
+use App\Services\StockService;
+use App\Services\UsageStockHandler;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class InventoryController extends Controller
 {
@@ -25,17 +26,22 @@ class InventoryController extends Controller
         $inventory = Inventory::byOrg($user->org_id)
             ->orderBy('name')
             ->get();
-            
+
+        // Get global low stock threshold from org settings
+        $globalThreshold = DB::table('org_settings')
+            ->where('org_id', $user->org_id)
+            ->value('default_low_stock_threshold') ?? 0;
+
         return response()->json([
             'success' => true,
-            'data' => $inventory
+            'data' => $inventory,
+            'default_low_stock_threshold' => (int) $globalThreshold,
         ]);
     }
 
     /**
      * Store a newly created resource in storage.
      *
-     * @param  \Illuminate\Http\Request  $request
      * @return \Illuminate\Http\Response
      */
     public function store(Request $request)
@@ -64,7 +70,7 @@ class InventoryController extends Controller
         if ($validator->fails()) {
             return response()->json([
                 'success' => false,
-                'errors' => $validator->errors()
+                'errors' => $validator->errors(),
             ], 422);
         }
         $inventory = Inventory::create([
@@ -75,13 +81,13 @@ class InventoryController extends Controller
             'unit' => $request->unit,
             'catalog_price' => $request->catalog_price,
             'qty_on_hand' => $request->qty_on_hand,
-            'reorder_level' => $request->reorder_level,
+            'reorder_level' => $request->reorder_level ?? 0,
         ]);
 
         return response()->json([
             'success' => true,
             'data' => $inventory,
-            'message' => 'Inventory item created successfully'
+            'message' => 'Inventory item created successfully',
         ], 201);
     }
 
@@ -96,23 +102,22 @@ class InventoryController extends Controller
         $user = $request->user();
         $inventory = Inventory::byOrg($user->org_id)->find($id);
 
-        if (!$inventory) {
+        if (! $inventory) {
             return response()->json([
                 'success' => false,
-                'message' => 'Inventory item not found'
+                'message' => 'Inventory item not found',
             ], 404);
         }
 
         return response()->json([
             'success' => true,
-            'data' => $inventory
+            'data' => $inventory,
         ]);
     }
 
     /**
      * Update the specified resource in storage.
      *
-     * @param  \Illuminate\Http\Request  $request
      * @param  int  $id
      * @return \Illuminate\Http\Response
      */
@@ -121,10 +126,10 @@ class InventoryController extends Controller
         $user = $request->user();
         $inventory = Inventory::byOrg($user->org_id)->find($id);
 
-        if (!$inventory) {
+        if (! $inventory) {
             return response()->json([
                 'success' => false,
-                'message' => 'Inventory item not found'
+                'message' => 'Inventory item not found',
             ], 404);
         }
 
@@ -141,7 +146,7 @@ class InventoryController extends Controller
             'unit' => 'nullable|string|max:255',
             'catalog_price' => 'required|numeric|min:0',
             'qty_on_hand' => 'required|integer|min:0',
-            'reorder_level' => 'required|integer|min:0',
+            'reorder_level' => 'nullable|integer|min:0',
         ], [
             'name.unique' => 'A product with this name already exists in your inventory.',
             'sku.unique' => 'A product with this SKU already exists in your inventory.',
@@ -150,24 +155,27 @@ class InventoryController extends Controller
         if ($validator->fails()) {
             return response()->json([
                 'success' => false,
-                'errors' => $validator->errors()
+                'errors' => $validator->errors(),
             ], 422);
         }
 
         $inventory->update($request->only([
-            'name', 'sku', 'category', 'unit', 'catalog_price', 'qty_on_hand', 'reorder_level'
+            'name', 'sku', 'category', 'unit', 'catalog_price', 'qty_on_hand', 'reorder_level',
         ]));
 
-        // Check if stock is at or below reorder level after update
-        $threshold = $inventory->reorder_level;
-        if ($threshold > 0 && $inventory->qty_on_hand <= $threshold) {
+        // Check if stock is at or below reorder level after update (with global fallback)
+        $globalThreshold = DB::table('org_settings')
+            ->where('org_id', $user->org_id)
+            ->value('default_low_stock_threshold') ?? 0;
+        $effectiveThreshold = $inventory->getEffectiveReorderLevel($globalThreshold);
+        if ($effectiveThreshold > 0 && $inventory->qty_on_hand <= $effectiveThreshold) {
             LowStockDetected::dispatch($inventory->fresh(), $inventory->qty_on_hand);
         }
 
         return response()->json([
             'success' => true,
             'data' => $inventory,
-            'message' => 'Inventory item updated successfully'
+            'message' => 'Inventory item updated successfully',
         ]);
     }
 
@@ -182,80 +190,99 @@ class InventoryController extends Controller
         $user = $request->user();
         $inventory = Inventory::byOrg($user->org_id)->find($id);
 
-        if (!$inventory) {
+        if (! $inventory) {
             return response()->json([
                 'success' => false,
-                'message' => 'Inventory item not found'
+                'message' => 'Inventory item not found',
             ], 404);
         }
 
-        $inventory->delete();
+        // Block deletion if the product is referenced in any invoice line
+        $invoiceCount = DB::table('invoice_lines')
+            ->where('product_id', $inventory->id)
+            ->count();
+
+        if ($invoiceCount > 0) {
+            return response()->json([
+                'success' => false,
+                'message' => "Cannot delete this product — it is used in {$invoiceCount} invoice(s). You can set its stock to 0 instead.",
+            ], 409);
+        }
+
+        DB::transaction(function () use ($inventory) {
+            // Remove stock movement history for this item
+            InventoryMovement::where('inventory_id', $inventory->id)->delete();
+
+            $inventory->delete();
+        });
 
         return response()->json([
             'success' => true,
-            'message' => 'Inventory item deleted successfully'
+            'message' => 'Inventory item deleted successfully',
         ]);
     }
-    
+
     /**
      * Get low stock items for the organization
      *
-     * @param  \Illuminate\Http\Request  $request
      * @return \Illuminate\Http\Response
      */
     public function lowStock(Request $request)
     {
         $user = $request->user();
+
+        $globalThreshold = OrgSetting::where('org_id', $user->org_id)
+            ->value('default_low_stock_threshold') ?? 10;
+
         $lowStock = Inventory::byOrg($user->org_id)
-            ->lowStock()
+            ->lowStock($globalThreshold)
             ->orderBy('name')
             ->get();
 
         return response()->json([
             'success' => true,
             'data' => $lowStock,
-            'count' => $lowStock->count()
+            'count' => $lowStock->count(),
+            'default_low_stock_threshold' => $globalThreshold,
         ]);
     }
-    
+
     /**
      * Perform inventory audit
      *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int|null  $id Inventory item ID (optional)
+     * @param  int|null  $id  Inventory item ID (optional)
      * @return \Illuminate\Http\Response
      */
     public function audit(Request $request, $id = null)
     {
         $user = $request->user();
-        
+
         // If specific item requested, verify it belongs to organization
         if ($id) {
             $inventory = Inventory::byOrg($user->org_id)->find($id);
-            if (!$inventory) {
+            if (! $inventory) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Inventory item not found'
+                    'message' => 'Inventory item not found',
                 ], 404);
             }
         }
-        
+
         $fixDiscrepancies = $request->boolean('fix_discrepancies', false);
-        
+
         $integrityService = app(StockIntegrityService::class);
         $auditResults = $integrityService->performInventoryAudit($id, $fixDiscrepancies);
-        
+
         return response()->json([
             'success' => true,
             'audit_results' => $auditResults,
-            'message' => 'Inventory audit completed'
+            'message' => 'Inventory audit completed',
         ]);
     }
-    
+
     /**
      * Reconcile inventory item
      *
-     * @param  \Illuminate\Http\Request  $request
      * @param  int  $id
      * @return \Illuminate\Http\Response
      */
@@ -264,29 +291,28 @@ class InventoryController extends Controller
         $user = $request->user();
         $inventory = Inventory::byOrg($user->org_id)->find($id);
 
-        if (!$inventory) {
+        if (! $inventory) {
             return response()->json([
                 'success' => false,
-                'message' => 'Inventory item not found'
+                'message' => 'Inventory item not found',
             ], 404);
         }
-        
+
         $createMissingMovements = $request->boolean('create_missing_movements', false);
-        
+
         $integrityService = app(StockIntegrityService::class);
         $reconcileResults = $integrityService->reconcileInventory($id, $createMissingMovements);
-        
+
         return response()->json([
             'success' => true,
             'reconcile_results' => $reconcileResults,
-            'message' => 'Inventory reconciliation completed'
+            'message' => 'Inventory reconciliation completed',
         ]);
     }
-    
+
     /**
      * Get inventory movements for an item
      *
-     * @param  \Illuminate\Http\Request  $request
      * @param  int  $id
      * @return \Illuminate\Http\Response
      */
@@ -295,33 +321,32 @@ class InventoryController extends Controller
         $user = $request->user();
         $inventory = Inventory::byOrg($user->org_id)->find($id);
 
-        if (!$inventory) {
+        if (! $inventory) {
             return response()->json([
                 'success' => false,
-                'message' => 'Inventory item not found'
+                'message' => 'Inventory item not found',
             ], 404);
         }
-        
+
         $limit = $request->get('limit', 50);
         $movements = InventoryMovement::where('inventory_id', $id)
             ->where('org_id', $user->org_id)
             ->orderByDesc('created_at')
             ->limit($limit)
             ->get();
-        
+
         return response()->json([
             'success' => true,
             'inventory_id' => $id,
             'inventory_name' => $inventory->name,
             'movements' => $movements,
-            'count' => $movements->count()
+            'count' => $movements->count(),
         ]);
     }
-    
+
     /**
      * Adjust inventory stock manually
      *
-     * @param  \Illuminate\Http\Request  $request
      * @param  int  $id
      * @return \Illuminate\Http\Response
      */
@@ -330,33 +355,33 @@ class InventoryController extends Controller
         $user = $request->user();
         $inventory = Inventory::byOrg($user->org_id)->find($id);
 
-        if (!$inventory) {
+        if (! $inventory) {
             return response()->json([
                 'success' => false,
-                'message' => 'Inventory item not found'
+                'message' => 'Inventory item not found',
             ], 404);
         }
-        
+
         $validator = Validator::make($request->all(), [
             'adjustment_type' => 'required|in:add,deduct,set',
             'quantity' => 'required|numeric|min:0',
             'reason' => 'required|string|max:255',
-            'notes' => 'nullable|string|max:1000'
+            'notes' => 'nullable|string|max:1000',
         ]);
 
         if ($validator->fails()) {
             return response()->json([
                 'success' => false,
-                'errors' => $validator->errors()
+                'errors' => $validator->errors(),
             ], 422);
         }
-        
+
         try {
             DB::beginTransaction();
-            
+
             $stockService = app(StockService::class);
             $oldStock = $inventory->qty_on_hand;
-            
+
             switch ($request->adjustment_type) {
                 case 'add':
                     $stockService->addStock(
@@ -369,11 +394,11 @@ class InventoryController extends Controller
                             'adjustment_type' => 'add',
                             'old_stock' => $oldStock,
                             'notes' => $request->notes,
-                            'adjusted_by' => $user->id
+                            'adjusted_by' => $user->id,
                         ]
                     );
                     break;
-                    
+
                 case 'deduct':
                     $stockService->deductStock(
                         $id,
@@ -385,15 +410,15 @@ class InventoryController extends Controller
                             'adjustment_type' => 'deduct',
                             'old_stock' => $oldStock,
                             'notes' => $request->notes,
-                            'adjusted_by' => $user->id
+                            'adjusted_by' => $user->id,
                         ]
                     );
                     break;
-                    
+
                 case 'set':
                     $newStock = $request->quantity;
                     $difference = $newStock - $oldStock;
-                    
+
                     if ($difference > 0) {
                         $stockService->addStock(
                             $id,
@@ -406,7 +431,7 @@ class InventoryController extends Controller
                                 'old_stock' => $oldStock,
                                 'new_stock' => $newStock,
                                 'notes' => $request->notes,
-                                'adjusted_by' => $user->id
+                                'adjusted_by' => $user->id,
                             ]
                         );
                     } elseif ($difference < 0) {
@@ -421,18 +446,18 @@ class InventoryController extends Controller
                                 'old_stock' => $oldStock,
                                 'new_stock' => $newStock,
                                 'notes' => $request->notes,
-                                'adjusted_by' => $user->id
+                                'adjusted_by' => $user->id,
                             ]
                         );
                     }
                     break;
             }
-            
+
             DB::commit();
-            
+
             // Get updated inventory
             $updatedInventory = $inventory->fresh();
-            
+
             return response()->json([
                 'success' => true,
                 'message' => 'Stock adjusted successfully',
@@ -441,23 +466,23 @@ class InventoryController extends Controller
                     'type' => $request->adjustment_type,
                     'quantity' => $request->quantity,
                     'old_stock' => $oldStock,
-                    'new_stock' => $updatedInventory->qty_on_hand
-                ]
+                    'new_stock' => $updatedInventory->qty_on_hand,
+                ],
             ]);
-            
+
         } catch (\Exception $e) {
             DB::rollBack();
+
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to adjust stock: ' . $e->getMessage()
+                'message' => 'Failed to adjust stock: '.$e->getMessage(),
             ], 500);
         }
     }
-    
+
     /**
      * Get usage summary for inventory item
      *
-     * @param  \Illuminate\Http\Request  $request
      * @param  int  $id
      * @return \Illuminate\Http\Response
      */
@@ -466,41 +491,40 @@ class InventoryController extends Controller
         $user = $request->user();
         $inventory = Inventory::byOrg($user->org_id)->find($id);
 
-        if (!$inventory) {
+        if (! $inventory) {
             return response()->json([
                 'success' => false,
-                'message' => 'Inventory item not found'
+                'message' => 'Inventory item not found',
             ], 404);
         }
-        
+
         $startDate = $request->get('start_date');
         $endDate = $request->get('end_date');
-        
+
         $usageStockHandler = app(UsageStockHandler::class);
         $summary = $usageStockHandler->getUsageSummary($id, $startDate, $endDate);
-        
+
         return response()->json([
             'success' => true,
-            'usage_summary' => $summary
+            'usage_summary' => $summary,
         ]);
     }
-    
+
     /**
      * Generate integrity report for all inventory
      *
-     * @param  \Illuminate\Http\Request  $request
      * @return \Illuminate\Http\Response
      */
     public function integrityReport(Request $request)
     {
         $user = $request->user();
-        
+
         $integrityService = app(StockIntegrityService::class);
         $report = $integrityService->generateIntegrityReport($user->org_id);
-        
+
         return response()->json([
             'success' => true,
-            'integrity_report' => $report
+            'integrity_report' => $report,
         ]);
     }
 }

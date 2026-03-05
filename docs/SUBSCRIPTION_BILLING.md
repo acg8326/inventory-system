@@ -60,10 +60,7 @@ User pays → Xendit redirects back to /settings?payment=success
 |--------|----------|------|-------------|
 | GET | `/api/subscription/status` | ✅ | Current status, plan, days remaining |
 | POST | `/api/subscription/checkout` | ✅ | Create Xendit invoice → returns `checkout_url` |
-| POST | `/api/subscription/verify-payment` | ✅ | Verify invoice after redirect |
-| GET | `/api/subscription/billing-history` | ✅ | List past payments |
 | POST | `/api/subscription/cancel` | ✅ | Cancel subscription |
-| POST | `/api/webhooks/xendit` | ❌ | Xendit webhook (public, verified by token) |
 
 **Dev only** (blocked in production):
 
@@ -71,6 +68,18 @@ User pays → Xendit redirects back to /settings?payment=success
 |--------|----------|-------------|
 | POST | `/api/subscription/simulate-payment` | Fake a successful payment |
 | POST | `/api/subscription/simulate-status` | Set any subscription status |
+
+**Plan endpoints:**
+
+| Method | Endpoint | Auth | Description |
+|--------|----------|------|-------------|
+| GET | `/api/plans` | ✅ | List all available plans |
+| GET | `/api/plans/current` | ✅ | Current org's plan details |
+| GET | `/api/plans/comparison` | ✅ | Side-by-side plan comparison |
+| GET | `/api/plans/check-feature/{feature}` | ✅ | Check if feature is available on current plan |
+| GET | `/api/plans/reports` | ✅ | Available reports for current plan |
+| POST | `/api/plans/upgrade` | ✅ | Request plan upgrade |
+| POST | `/api/plans/switch-dev` | ✅ | Switch plan in dev mode |
 
 ---
 

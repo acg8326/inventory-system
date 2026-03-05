@@ -8,15 +8,16 @@ use Illuminate\Database\Eloquent\Model;
 class OrgSetting extends Model
 {
     use HasFactory;
-    
+
     protected $primaryKey = 'org_id';
+
     public $incrementing = false;
-    
+
     protected $fillable = [
         'org_id',
         'business_type',
         'invoices_enabled',
-        'customer_reports_enabled', 
+        'customer_reports_enabled',
         'invoice_customization_enabled',
         'default_pricing_mode',
         'default_tax_rate',
@@ -24,9 +25,10 @@ class OrgSetting extends Model
         'allow_stock_restoration',
         'require_void_approval',
         'void_time_limit_hours',
-        'stock_deduction_timing'
+        'stock_deduction_timing',
+        'default_low_stock_threshold',
     ];
-    
+
     protected function casts(): array
     {
         return [
@@ -37,39 +39,40 @@ class OrgSetting extends Model
             'require_void_approval' => 'boolean',
             'void_time_limit_hours' => 'integer',
             'default_tax_rate' => 'decimal:2',
+            'default_low_stock_threshold' => 'integer',
         ];
     }
-    
+
     // Relationship: OrgSetting belongs to an organization
     public function org()
     {
         return $this->belongsTo(Org::class);
     }
-    
+
     // Business logic: Check if organization uses invoice-based inventory
     public function isInvoiceBasedInventory()
     {
         return $this->inventory_mode === 'invoice';
     }
-    
+
     // Business logic: Check if organization uses usage-based inventory
     public function isUsageBasedInventory()
     {
         return $this->inventory_mode === 'usage';
     }
-    
+
     // Business logic: Check if stock restoration is allowed
     public function canRestoreStock()
     {
         return $this->allow_stock_restoration;
     }
-    
+
     // Business logic: Check if void approval is required
     public function requiresVoidApproval()
     {
         return $this->require_void_approval;
     }
-    
+
     // Business logic: Get stock deduction timing
     public function getStockDeductionTiming()
     {

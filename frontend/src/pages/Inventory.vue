@@ -320,7 +320,7 @@
             <div class="field">
               <label for="itemReorder">Reorder Level</label>
               <input id="itemReorder" v-model="itemForm.reorder_level" type="number" min="0" placeholder="0" :disabled="isSubmitting" />
-              <small class="field-help">Alert when stock falls below this level</small>
+              <small class="field-help" style="color: #dc2626; font-style: italic;">If not set, the low stock alert threshold from Settings ({{ defaultLowStockThreshold }}) will apply.</small>
             </div>
           </div>
         </form>
@@ -448,7 +448,10 @@
                 </div>
                 <div class="detail-item">
                   <label>Reorder Level</label>
-                  <span>{{ selectedItem?.reorder_level || 0 }} {{ selectedItem?.unit || 'units' }}</span>
+                  <span>
+                    {{ selectedItem?.reorder_level > 0 ? selectedItem.reorder_level : defaultLowStockThreshold }} {{ selectedItem?.unit || 'units' }}
+                    <small v-if="!selectedItem?.reorder_level || selectedItem?.reorder_level <= 0" style="color: #6b7280; font-size: 11px;"> (default)</small>
+                  </span>
                 </div>
                 <div class="detail-item">
                   <label>Status</label>
@@ -665,6 +668,7 @@ const isStaff = computed(() => authStore.userRole === 'staff')
 const canBulkImport = computed(() => orgStore.canBulkImport)
 
 const inventory = ref([])
+const defaultLowStockThreshold = ref(10)
 const isLoading = ref(false)
 const error = ref('')
 const successMessage = ref('')
@@ -723,8 +727,8 @@ const filteredInventory = computed(() => {
   } else if (activeFilter.value === 'low_stock') {
     filtered = filtered.filter(item => {
       const qty = parseInt(item.qty_on_hand) || 0
-      const reorderLevel = parseInt(item.reorder_level) || 0
-      return qty > 0 && qty <= reorderLevel
+      const effectiveReorder = getEffectiveReorderLevel(item)
+      return qty > 0 && qty <= effectiveReorder
     })
   } else if (activeFilter.value === 'out_of_stock') {
     filtered = filtered.filter(item => {
@@ -734,8 +738,8 @@ const filteredInventory = computed(() => {
   } else if (activeFilter.value === 'needs_attention') {
     filtered = filtered.filter(item => {
       const qty = parseInt(item.qty_on_hand) || 0
-      const reorderLevel = parseInt(item.reorder_level) || 0
-      return qty <= 0 || (qty > 0 && qty <= reorderLevel)
+      const effectiveReorder = getEffectiveReorderLevel(item)
+      return qty <= 0 || (qty > 0 && qty <= effectiveReorder)
     })
   } else if (activeFilter.value === 'services') {
     filtered = filtered.filter(item =>
@@ -750,8 +754,8 @@ const filteredInventory = computed(() => {
 const lowStockItems = computed(() => {
   return inventory.value.filter(item => {
     const qty = parseInt(item.qty_on_hand) || 0
-    const reorderLevel = parseInt(item.reorder_level) || 0
-    return qty > 0 && qty <= reorderLevel
+    const effectiveReorder = getEffectiveReorderLevel(item)
+    return qty > 0 && qty <= effectiveReorder
   })
 })
 
@@ -779,6 +783,9 @@ const loadInventory = async () => {
   try {
     const response = await ApiService.getInventory()
     inventory.value = response.data || []
+    if (response.default_low_stock_threshold !== undefined) {
+      defaultLowStockThreshold.value = parseInt(response.default_low_stock_threshold) || 10
+    }
     await loadTopProduct()
   } catch (err) {
     console.error('Error loading inventory:', err)
@@ -1044,15 +1051,22 @@ const executeImport = async () => {
 const finishImport = () => { closeImportModal() }
 
 const getStockStatus = (item) => {
+  const effectiveReorder = getEffectiveReorderLevel(item)
   if (item.qty_on_hand <= 0) return 'Out of Stock'
-  if (item.qty_on_hand <= item.reorder_level) return 'Low Stock'
+  if (item.qty_on_hand <= effectiveReorder) return 'Low Stock'
   return 'In Stock'
 }
 
 const getStockStatusClass = (item) => {
+  const effectiveReorder = getEffectiveReorderLevel(item)
   if (item.qty_on_hand <= 0) return 'danger'
-  if (item.qty_on_hand <= item.reorder_level) return 'warning'
+  if (item.qty_on_hand <= effectiveReorder) return 'warning'
   return 'success'
+}
+
+const getEffectiveReorderLevel = (item) => {
+  const reorderLevel = parseInt(item.reorder_level) || 0
+  return reorderLevel > 0 ? reorderLevel : defaultLowStockThreshold.value
 }
 
 const calculateNewStock = () => {
