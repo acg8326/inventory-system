@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "GoSevia API Testing Collection",
-    "description": "Complete testing collection for GoSevia Invoice Management System",
+    "name": "GoSevia API Collection",
+    "description": "API collection for GoSevia Invoice & Inventory Management Platform.\n\nAuth routes are rate-limited (5 req/min). Sensitive routes (check-email, check-org) are rate-limited (3 req/min). All protected routes require Bearer token via Sanctum (tokens expire after 24 hours).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -12,205 +12,191 @@
           "name": "Register User",
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Test User\",\n  \"email\": \"testuser@gosevia.com\",\n  \"password\": \"password123\",\n  \"password_confirmation\": \"password123\",\n  \"org_name\": \"Test Organization\"\n}"
             },
-            "url": {
-              "raw": "{{base_url}}/register",
-              "host": ["{{base_url}}"],
-              "path": ["register"]
-            }
+            "url": { "raw": "{{base_url}}/register", "host": ["{{base_url}}"], "path": ["register"] }
           },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "    const response = pm.response.json();",
-                  "    pm.environment.set(\"auth_token\", response.access_token);",
-                  "    pm.environment.set(\"user_id\", response.user.id);",
-                  "    pm.environment.set(\"org_id\", response.user.org_id);",
-                  "    console.log(\"Registration successful - Token saved\");",
-                  "}",
-                  "",
-                  "pm.test(\"Registration successful\", function () {",
-                  "    pm.response.to.have.status(201);",
-                  "    const response = pm.response.json();",
-                  "    pm.expect(response).to.have.property(\"access_token\");",
-                  "    pm.expect(response).to.have.property(\"user\");",
-                  "});"
-                ]
-              }
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "if (pm.response.code === 201) {",
+                "    const r = pm.response.json();",
+                "    pm.environment.set('auth_token', r.access_token);",
+                "    pm.environment.set('user_id', r.user.id);",
+                "    pm.environment.set('org_id', r.user.org_id);",
+                "}",
+                "pm.test('Registration successful', () => {",
+                "    pm.response.to.have.status(201);",
+                "    pm.expect(pm.response.json()).to.have.property('access_token');",
+                "});"
+              ]
             }
-          ]
+          }]
         },
         {
           "name": "Login User",
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"email\": \"testuser@gosevia.com\",\n  \"password\": \"password123\"\n}"
             },
-            "url": {
-              "raw": "{{base_url}}/login",
-              "host": ["{{base_url}}"],
-              "path": ["login"]
-            }
+            "url": { "raw": "{{base_url}}/login", "host": ["{{base_url}}"], "path": ["login"] }
           },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "if (pm.response.code === 200) {",
-                  "    const response = pm.response.json();",
-                  "    pm.environment.set(\"auth_token\", response.access_token);",
-                  "    pm.environment.set(\"user_id\", response.user.id);",
-                  "    pm.environment.set(\"org_id\", response.user.org_id);",
-                  "    console.log(\"Login successful - Token updated\");",
-                  "}",
-                  "",
-                  "pm.test(\"Login successful\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "    const response = pm.response.json();",
-                  "    pm.expect(response).to.have.property(\"access_token\");",
-                  "});"
-                ]
-              }
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "if (pm.response.code === 200) {",
+                "    const r = pm.response.json();",
+                "    pm.environment.set('auth_token', r.access_token);",
+                "    pm.environment.set('user_id', r.user.id);",
+                "    pm.environment.set('org_id', r.user.org_id);",
+                "}",
+                "pm.test('Login successful', () => {",
+                "    pm.response.to.have.status(200);",
+                "    pm.expect(pm.response.json()).to.have.property('access_token');",
+                "});"
+              ]
             }
-          ]
+          }]
         },
         {
           "name": "Get Current User",
           "request": {
             "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{auth_token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/user",
-              "host": ["{{base_url}}"],
-              "path": ["user"]
-            }
-          }
-        }
-      ]
-    },
-    {
-      "name": "02. Middleware Tests",
-      "item": [
-        {
-          "name": "Test Middleware Stack",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{auth_token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/test/middleware",
-              "host": ["{{base_url}}"],
-              "path": ["test", "middleware"]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "pm.test(\"Middleware test successful\", function () {",
-                  "    pm.response.to.have.status(200);",
-                  "    const response = pm.response.json();",
-                  "    pm.expect(response).to.have.property(\"org_id\");",
-                  "    pm.expect(response).to.have.property(\"org_settings\");",
-                  "});"
-                ]
-              }
-            }
-          ]
-        },
-        {
-          "name": "Test Module Guards",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{auth_token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/test/module-access",
-              "host": ["{{base_url}}"],
-              "path": ["test", "module-access"]
-            }
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/user", "host": ["{{base_url}}"], "path": ["user"] }
           }
         },
         {
-          "name": "Test Pricing Guards",
+          "name": "Update Profile",
           "request": {
-            "method": "POST",
+            "method": "PUT",
             "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{auth_token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"attempt_price_edit\": true,\n  \"subtotal\": 100.00\n}"
+              "raw": "{\n  \"name\": \"Updated Name\",\n  \"email\": \"testuser@gosevia.com\"\n}"
             },
-            "url": {
-              "raw": "{{base_url}}/test/pricing",
-              "host": ["{{base_url}}"],
-              "path": ["test", "pricing"]
-            }
+            "url": { "raw": "{{base_url}}/profile", "host": ["{{base_url}}"], "path": ["profile"] }
+          }
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"password123\",\n  \"password\": \"newpassword123\",\n  \"password_confirmation\": \"newpassword123\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/change-password", "host": ["{{base_url}}"], "path": ["change-password"] }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/logout", "host": ["{{base_url}}"], "path": ["logout"] }
           }
         }
       ]
     },
     {
-      "name": "03. Settings Management",
+      "name": "02. Password Reset",
+      "item": [
+        {
+          "name": "Check Email Exists",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"testuser@gosevia.com\"\n}" },
+            "url": { "raw": "{{base_url}}/check-email", "host": ["{{base_url}}"], "path": ["check-email"] }
+          }
+        },
+        {
+          "name": "Check Org Name",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"org_name\": \"Test Organization\"\n}" },
+            "url": { "raw": "{{base_url}}/check-org-name", "host": ["{{base_url}}"], "path": ["check-org-name"] }
+          }
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"testuser@gosevia.com\"\n}" },
+            "url": { "raw": "{{base_url}}/forgot-password", "host": ["{{base_url}}"], "path": ["forgot-password"] }
+          }
+        },
+        {
+          "name": "Validate Reset Token",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"token\": \"{{reset_token}}\",\n  \"email\": \"testuser@gosevia.com\"\n}" },
+            "url": { "raw": "{{base_url}}/validate-reset-token", "host": ["{{base_url}}"], "path": ["validate-reset-token"] }
+          }
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{reset_token}}\",\n  \"email\": \"testuser@gosevia.com\",\n  \"password\": \"newpassword123\",\n  \"password_confirmation\": \"newpassword123\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/reset-password", "host": ["{{base_url}}"], "path": ["reset-password"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Dashboard",
+      "item": [
+        {
+          "name": "Dashboard Stats",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/dashboard-stats", "host": ["{{base_url}}"], "path": ["dashboard-stats"] }
+          }
+        },
+        {
+          "name": "Dashboard Summary",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/dashboard-summary", "host": ["{{base_url}}"], "path": ["dashboard-summary"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Settings",
       "item": [
         {
           "name": "Get Settings",
           "request": {
             "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{auth_token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/settings",
-              "host": ["{{base_url}}"],
-              "path": ["settings"]
-            }
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/settings", "host": ["{{base_url}}"], "path": ["settings"] }
           }
         },
         {
@@ -218,323 +204,911 @@
           "request": {
             "method": "PUT",
             "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{auth_token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"business_type\": \"service\",\n  \"invoices_enabled\": true,\n  \"customer_reports_enabled\": true,\n  \"invoice_customization_enabled\": true,\n  \"default_pricing_mode\": \"flex\"\n}"
             },
-            "url": {
-              "raw": "{{base_url}}/settings",
-              "host": ["{{base_url}}"],
-              "path": ["settings"]
-            }
+            "url": { "raw": "{{base_url}}/settings", "host": ["{{base_url}}"], "path": ["settings"] }
           }
         },
         {
           "name": "Get Features",
           "request": {
             "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/settings/features", "host": ["{{base_url}}"], "path": ["settings", "features"] }
+          }
+        },
+        {
+          "name": "Get Inventory Mode",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/settings/inventory-mode", "host": ["{{base_url}}"], "path": ["settings", "inventory-mode"] }
+          }
+        },
+        {
+          "name": "Update Inventory Mode",
+          "request": {
+            "method": "PUT",
             "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{auth_token}}"
-              }
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
             ],
-            "url": {
-              "raw": "{{base_url}}/settings/features",
-              "host": ["{{base_url}}"],
-              "path": ["settings", "features"]
-            }
+            "body": { "mode": "raw", "raw": "{\n  \"inventory_mode\": \"invoice\"\n}" },
+            "url": { "raw": "{{base_url}}/settings/inventory-mode", "host": ["{{base_url}}"], "path": ["settings", "inventory-mode"] }
           }
         }
       ]
     },
     {
-      "name": "04. Client Management",
+      "name": "05. Clients",
       "item": [
+        {
+          "name": "List Clients",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/clients", "host": ["{{base_url}}"], "path": ["clients"] }
+          }
+        },
         {
           "name": "Create Client",
           "request": {
             "method": "POST",
             "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{auth_token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Test Client Company\",\n  \"email\": \"client@testcompany.com\",\n  \"phone\": \"+1-555-0123\",\n  \"address\": \"123 Business St, City, State 12345\",\n  \"contact_person\": \"John Doe\"\n}"
+              "raw": "{\n  \"name\": \"Test Client Company\",\n  \"email\": \"client@testcompany.com\",\n  \"phone\": \"+63-912-345-6789\",\n  \"address\": \"123 Business St, Makati, Metro Manila\",\n  \"contact_person\": \"Juan Dela Cruz\"\n}"
             },
-            "url": {
-              "raw": "{{base_url}}/clients",
-              "host": ["{{base_url}}"],
-              "path": ["clients"]
-            }
+            "url": { "raw": "{{base_url}}/clients", "host": ["{{base_url}}"], "path": ["clients"] }
           },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "    const response = pm.response.json();",
-                  "    pm.environment.set(\"test_client_id\", response.id);",
-                  "    console.log(\"Client created with ID: \" + response.id);",
-                  "}"
-                ]
-              }
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "if (pm.response.code === 201) {",
+                "    pm.environment.set('test_client_id', pm.response.json().id);",
+                "}"
+              ]
             }
-          ]
+          }]
         },
         {
-          "name": "List Clients",
+          "name": "Show Client",
           "request": {
             "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/clients/{{test_client_id}}", "host": ["{{base_url}}"], "path": ["clients", "{{test_client_id}}"] }
+          }
+        },
+        {
+          "name": "Update Client",
+          "request": {
+            "method": "PUT",
             "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{auth_token}}"
-              }
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
             ],
-            "url": {
-              "raw": "{{base_url}}/clients",
-              "host": ["{{base_url}}"],
-              "path": ["clients"]
-            }
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Updated Client Name\",\n  \"email\": \"updated@testcompany.com\"\n}" },
+            "url": { "raw": "{{base_url}}/clients/{{test_client_id}}", "host": ["{{base_url}}"], "path": ["clients", "{{test_client_id}}"] }
+          }
+        },
+        {
+          "name": "Client Balance",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/clients/{{test_client_id}}/balance", "host": ["{{base_url}}"], "path": ["clients", "{{test_client_id}}", "balance"] }
+          }
+        },
+        {
+          "name": "Client Invoices",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/clients/{{test_client_id}}/invoices", "host": ["{{base_url}}"], "path": ["clients", "{{test_client_id}}", "invoices"] }
+          }
+        },
+        {
+          "name": "Log Client Usage",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"product_id\": {{test_product_id}},\n  \"qty\": 2,\n  \"notes\": \"Service usage\"\n}" },
+            "url": { "raw": "{{base_url}}/clients/{{test_client_id}}/usage", "host": ["{{base_url}}"], "path": ["clients", "{{test_client_id}}", "usage"] }
+          }
+        },
+        {
+          "name": "Client Usage History",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/clients/{{test_client_id}}/usage-history", "host": ["{{base_url}}"], "path": ["clients", "{{test_client_id}}", "usage-history"] }
+          }
+        },
+        {
+          "name": "Delete Client",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/clients/{{test_client_id}}", "host": ["{{base_url}}"], "path": ["clients", "{{test_client_id}}"] }
           }
         }
       ]
     },
     {
-      "name": "05. Inventory Management",
+      "name": "06. Inventory",
       "item": [
+        {
+          "name": "List Inventory",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/inventory", "host": ["{{base_url}}"], "path": ["inventory"] }
+          }
+        },
         {
           "name": "Create Product",
           "request": {
             "method": "POST",
             "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{auth_token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
             ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Test Product A\",\n  \"description\": \"A sample product for testing\",\n  \"price\": 50.00,\n  \"qty_on_hand\": 100,\n  \"reorder_level\": 10,\n  \"sku\": \"TEST-001\"\n}"
             },
-            "url": {
-              "raw": "{{base_url}}/inventory",
-              "host": ["{{base_url}}"],
-              "path": ["inventory"]
-            }
+            "url": { "raw": "{{base_url}}/inventory", "host": ["{{base_url}}"], "path": ["inventory"] }
           },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "    const response = pm.response.json();",
-                  "    pm.environment.set(\"test_product_id\", response.id);",
-                  "    console.log(\"Product created with ID: \" + response.id);",
-                  "}"
-                ]
-              }
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "if (pm.response.code === 201) {",
+                "    pm.environment.set('test_product_id', pm.response.json().id);",
+                "}"
+              ]
             }
-          ]
+          }]
         },
         {
-          "name": "List Inventory",
+          "name": "Show Product",
           "request": {
             "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/inventory/{{test_product_id}}", "host": ["{{base_url}}"], "path": ["inventory", "{{test_product_id}}"] }
+          }
+        },
+        {
+          "name": "Update Product",
+          "request": {
+            "method": "PUT",
             "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{auth_token}}"
-              }
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
             ],
-            "url": {
-              "raw": "{{base_url}}/inventory",
-              "host": ["{{base_url}}"],
-              "path": ["inventory"]
-            }
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Updated Product\",\n  \"price\": 55.00\n}" },
+            "url": { "raw": "{{base_url}}/inventory/{{test_product_id}}", "host": ["{{base_url}}"], "path": ["inventory", "{{test_product_id}}"] }
+          }
+        },
+        {
+          "name": "Low Stock",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/inventory/stats/low-stock", "host": ["{{base_url}}"], "path": ["inventory", "stats", "low-stock"] }
+          }
+        },
+        {
+          "name": "Audit Trail",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/inventory/audit", "host": ["{{base_url}}"], "path": ["inventory", "audit"] }
+          }
+        },
+        {
+          "name": "Stock Movements",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/inventory/{{test_product_id}}/movements", "host": ["{{base_url}}"], "path": ["inventory", "{{test_product_id}}", "movements"] }
+          }
+        },
+        {
+          "name": "Adjust Stock",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"qty\": 10,\n  \"type\": \"addition\",\n  \"reason\": \"Restocking\"\n}" },
+            "url": { "raw": "{{base_url}}/inventory/{{test_product_id}}/adjust-stock", "host": ["{{base_url}}"], "path": ["inventory", "{{test_product_id}}", "adjust-stock"] }
+          }
+        },
+        {
+          "name": "Reconcile",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"actual_qty\": 95,\n  \"reason\": \"Physical count adjustment\"\n}" },
+            "url": { "raw": "{{base_url}}/inventory/{{test_product_id}}/reconcile", "host": ["{{base_url}}"], "path": ["inventory", "{{test_product_id}}", "reconcile"] }
+          }
+        },
+        {
+          "name": "Usage Summary",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/inventory/{{test_product_id}}/usage-summary", "host": ["{{base_url}}"], "path": ["inventory", "{{test_product_id}}", "usage-summary"] }
+          }
+        },
+        {
+          "name": "Integrity Report",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/inventory/integrity-report", "host": ["{{base_url}}"], "path": ["inventory", "integrity-report"] }
+          }
+        },
+        {
+          "name": "Delete Product",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/inventory/{{test_product_id}}", "host": ["{{base_url}}"], "path": ["inventory", "{{test_product_id}}"] }
           }
         }
       ]
     },
     {
-      "name": "06. Invoice Management",
+      "name": "07. Invoices",
       "item": [
-        {
-          "name": "Create Complex Invoice",
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{auth_token}}"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"client_id\": 1,\n  \"lines\": [\n    {\n      \"product_id\": 1,\n      \"qty\": 2,\n      \"catalog_price\": 50.00,\n      \"final_price\": 45.00,\n      \"line_discount_type\": \"percent\",\n      \"line_discount_value\": 10,\n      \"tax_rate\": 8.5\n    },\n    {\n      \"product_id\": 1,\n      \"qty\": 1,\n      \"catalog_price\": 50.00,\n      \"final_price\": 50.00,\n      \"line_discount_type\": \"amount\",\n      \"line_discount_value\": 5.00,\n      \"tax_rate\": 8.5\n    }\n  ],\n  \"invoice_discount\": {\n    \"type\": \"amount\",\n    \"value\": 10.00\n  }\n}"
-            },
-            "url": {
-              "raw": "{{base_url}}/invoices",
-              "host": ["{{base_url}}"],
-              "path": ["invoices"]
-            }
-          },
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  "if (pm.response.code === 201) {",
-                  "    const response = pm.response.json();",
-                  "    pm.environment.set(\"test_invoice_id\", response.id);",
-                  "    console.log(\"Invoice created with ID: \" + response.id);",
-                  "    ",
-                  "    // Test calculations",
-                  "    pm.test(\"Has manual pricing detected\", function () {",
-                  "        pm.expect(response.totals.has_manual_pricing).to.be.true;",
-                  "    });",
-                  "    ",
-                  "    pm.test(\"Grand total is calculated correctly\", function () {",
-                  "        pm.expect(response.totals.grand_total).to.be.a(\"number\");",
-                  "    });",
-                  "}"
-                ]
-              }
-            }
-          ]
-        },
         {
           "name": "List Invoices",
           "request": {
             "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/invoices", "host": ["{{base_url}}"], "path": ["invoices"] }
+          }
+        },
+        {
+          "name": "Create Invoice",
+          "request": {
+            "method": "POST",
             "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{auth_token}}"
-              }
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
             ],
-            "url": {
-              "raw": "{{base_url}}/invoices",
-              "host": ["{{base_url}}"],
-              "path": ["invoices"]
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"client_id\": {{test_client_id}},\n  \"lines\": [\n    {\n      \"product_id\": {{test_product_id}},\n      \"qty\": 2,\n      \"catalog_price\": 50.00,\n      \"final_price\": 45.00,\n      \"line_discount_type\": \"percent\",\n      \"line_discount_value\": 10,\n      \"tax_rate\": 12\n    }\n  ]\n}"
+            },
+            "url": { "raw": "{{base_url}}/invoices", "host": ["{{base_url}}"], "path": ["invoices"] }
+          },
+          "event": [{
+            "listen": "test",
+            "script": {
+              "exec": [
+                "if (pm.response.code === 201) {",
+                "    pm.environment.set('test_invoice_id', pm.response.json().id);",
+                "}"
+              ]
             }
+          }]
+        },
+        {
+          "name": "Show Invoice",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/invoices/{{test_invoice_id}}", "host": ["{{base_url}}"], "path": ["invoices", "{{test_invoice_id}}"] }
+          }
+        },
+        {
+          "name": "Update Invoice",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"notes\": \"Updated invoice notes\"\n}" },
+            "url": { "raw": "{{base_url}}/invoices/{{test_invoice_id}}", "host": ["{{base_url}}"], "path": ["invoices", "{{test_invoice_id}}"] }
           }
         },
         {
           "name": "Finalize Invoice",
           "request": {
             "method": "POST",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{auth_token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/invoices/{{test_invoice_id}}/finalize",
-              "host": ["{{base_url}}"],
-              "path": ["invoices", "{{test_invoice_id}}", "finalize"]
-            }
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/invoices/{{test_invoice_id}}/finalize", "host": ["{{base_url}}"], "path": ["invoices", "{{test_invoice_id}}", "finalize"] }
+          }
+        },
+        {
+          "name": "Mark Invoice Paid",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/invoices/{{test_invoice_id}}/mark-paid", "host": ["{{base_url}}"], "path": ["invoices", "{{test_invoice_id}}", "mark-paid"] }
+          }
+        },
+        {
+          "name": "Download PDF",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/invoices/{{test_invoice_id}}/pdf", "host": ["{{base_url}}"], "path": ["invoices", "{{test_invoice_id}}", "pdf"] }
+          }
+        },
+        {
+          "name": "Preview PDF",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/invoices/{{test_invoice_id}}/pdf/preview", "host": ["{{base_url}}"], "path": ["invoices", "{{test_invoice_id}}", "pdf", "preview"] }
+          }
+        },
+        {
+          "name": "Preview Email",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/invoices/{{test_invoice_id}}/email/preview", "host": ["{{base_url}}"], "path": ["invoices", "{{test_invoice_id}}", "email", "preview"] }
+          }
+        },
+        {
+          "name": "Send Invoice Email",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/invoices/{{test_invoice_id}}/email", "host": ["{{base_url}}"], "path": ["invoices", "{{test_invoice_id}}", "email"] }
+          }
+        },
+        {
+          "name": "Overdue Stats",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/invoices/stats/overdue", "host": ["{{base_url}}"], "path": ["invoices", "stats", "overdue"] }
+          }
+        },
+        {
+          "name": "Revenue Stats",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/invoices/stats/revenue", "host": ["{{base_url}}"], "path": ["invoices", "stats", "revenue"] }
+          }
+        },
+        {
+          "name": "Delete Invoice",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/invoices/{{test_invoice_id}}", "host": ["{{base_url}}"], "path": ["invoices", "{{test_invoice_id}}"] }
           }
         }
       ]
     },
     {
-      "name": "07. Reports",
+      "name": "08. Invoice Lines",
+      "item": [
+        {
+          "name": "List Lines",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/invoices/{{test_invoice_id}}/lines", "host": ["{{base_url}}"], "path": ["invoices", "{{test_invoice_id}}", "lines"] }
+          }
+        },
+        {
+          "name": "Add Line",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"product_id\": {{test_product_id}},\n  \"qty\": 1,\n  \"catalog_price\": 50.00,\n  \"final_price\": 50.00,\n  \"tax_rate\": 12\n}"
+            },
+            "url": { "raw": "{{base_url}}/invoices/{{test_invoice_id}}/lines", "host": ["{{base_url}}"], "path": ["invoices", "{{test_invoice_id}}", "lines"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "09. Invoice Templates",
+      "item": [
+        {
+          "name": "List Templates",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/invoice-templates", "host": ["{{base_url}}"], "path": ["invoice-templates"] }
+          }
+        },
+        {
+          "name": "Template Options",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/invoice-templates/options", "host": ["{{base_url}}"], "path": ["invoice-templates", "options"] }
+          }
+        },
+        {
+          "name": "Show Template",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/invoice-templates/1", "host": ["{{base_url}}"], "path": ["invoice-templates", "1"] }
+          }
+        },
+        {
+          "name": "Preview Template",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/invoice-templates/1/preview", "host": ["{{base_url}}"], "path": ["invoice-templates", "1", "preview"] }
+          }
+        },
+        {
+          "name": "Activate Template",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/invoice-templates/1/activate", "host": ["{{base_url}}"], "path": ["invoice-templates", "1", "activate"] }
+          }
+        },
+        {
+          "name": "Reset Template",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/invoice-templates/1/reset", "host": ["{{base_url}}"], "path": ["invoice-templates", "1", "reset"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Usage",
+      "item": [
+        {
+          "name": "List Usage",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/usage", "host": ["{{base_url}}"], "path": ["usage"] }
+          }
+        },
+        {
+          "name": "Log Usage",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"client_id\": {{test_client_id}},\n  \"product_id\": {{test_product_id}},\n  \"qty\": 1,\n  \"notes\": \"Service usage\"\n}" },
+            "url": { "raw": "{{base_url}}/usage", "host": ["{{base_url}}"], "path": ["usage"] }
+          }
+        },
+        {
+          "name": "Client Summary",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/usage/client-summary", "host": ["{{base_url}}"], "path": ["usage", "client-summary"] }
+          }
+        },
+        {
+          "name": "Statistics",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/usage/statistics", "host": ["{{base_url}}"], "path": ["usage", "statistics"] }
+          }
+        },
+        {
+          "name": "Validate Usage",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"client_id\": {{test_client_id}},\n  \"product_id\": {{test_product_id}},\n  \"qty\": 1\n}" },
+            "url": { "raw": "{{base_url}}/usage/validate", "host": ["{{base_url}}"], "path": ["usage", "validate"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. Reports",
       "item": [
         {
           "name": "Sales Summary",
           "request": {
             "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{auth_token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/reports/sales-summary",
-              "host": ["{{base_url}}"],
-              "path": ["reports", "sales-summary"]
-            }
-          }
-        },
-        {
-          "name": "Inventory Status",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{auth_token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/reports/inventory-status",
-              "host": ["{{base_url}}"],
-              "path": ["reports", "inventory-status"]
-            }
-          }
-        },
-        {
-          "name": "Low Stock Alert",
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{auth_token}}"
-              }
-            ],
-            "url": {
-              "raw": "{{base_url}}/reports/low-stock-alert",
-              "host": ["{{base_url}}"],
-              "path": ["reports", "low-stock-alert"]
-            }
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/reports/sales-summary", "host": ["{{base_url}}"], "path": ["reports", "sales-summary"] }
           }
         },
         {
           "name": "Revenue Summary",
           "request": {
             "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/reports/revenue-summary", "host": ["{{base_url}}"], "path": ["reports", "revenue-summary"] }
+          }
+        },
+        {
+          "name": "Inventory Status",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/reports/inventory-status", "host": ["{{base_url}}"], "path": ["reports", "inventory-status"] }
+          }
+        },
+        {
+          "name": "Top Products",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/reports/products-top", "host": ["{{base_url}}"], "path": ["reports", "products-top"] }
+          }
+        },
+        {
+          "name": "Top Clients",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/reports/top-clients", "host": ["{{base_url}}"], "path": ["reports", "top-clients"] }
+          }
+        },
+        {
+          "name": "Top Sales",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/reports/top-sales", "host": ["{{base_url}}"], "path": ["reports", "top-sales"] }
+          }
+        },
+        {
+          "name": "Customer Insights",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/reports/customers-insights", "host": ["{{base_url}}"], "path": ["reports", "customers-insights"] }
+          }
+        },
+        {
+          "name": "Low Stock Alert",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/reports/low-stock-alert", "host": ["{{base_url}}"], "path": ["reports", "low-stock-alert"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. Plans & Subscription",
+      "item": [
+        {
+          "name": "List Plans",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/plans", "host": ["{{base_url}}"], "path": ["plans"] }
+          }
+        },
+        {
+          "name": "Current Plan",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/plans/current", "host": ["{{base_url}}"], "path": ["plans", "current"] }
+          }
+        },
+        {
+          "name": "Plan Comparison",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/plans/comparison", "host": ["{{base_url}}"], "path": ["plans", "comparison"] }
+          }
+        },
+        {
+          "name": "Check Feature",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/plans/check-feature/bulk_import", "host": ["{{base_url}}"], "path": ["plans", "check-feature", "bulk_import"] }
+          }
+        },
+        {
+          "name": "Subscription Status",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/subscription/status", "host": ["{{base_url}}"], "path": ["subscription", "status"] }
+          }
+        },
+        {
+          "name": "Start Trial",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/subscription/start-trial", "host": ["{{base_url}}"], "path": ["subscription", "start-trial"] }
+          }
+        },
+        {
+          "name": "Checkout",
+          "request": {
+            "method": "POST",
             "header": [
-              {
-                "key": "Authorization",
-                "value": "Bearer {{auth_token}}"
-              }
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
             ],
-            "url": {
-              "raw": "{{base_url}}/reports/revenue-summary",
-              "host": ["{{base_url}}"],
-              "path": ["reports", "revenue-summary"]
-            }
+            "body": { "mode": "raw", "raw": "{\n  \"plan\": \"growth\"\n}" },
+            "url": { "raw": "{{base_url}}/subscription/checkout", "host": ["{{base_url}}"], "path": ["subscription", "checkout"] }
+          }
+        },
+        {
+          "name": "Verify Payment",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"external_id\": \"{{payment_external_id}}\"\n}" },
+            "url": { "raw": "{{base_url}}/subscription/verify-payment", "host": ["{{base_url}}"], "path": ["subscription", "verify-payment"] }
+          }
+        },
+        {
+          "name": "Cancel Subscription",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/subscription/cancel", "host": ["{{base_url}}"], "path": ["subscription", "cancel"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "13. Notifications",
+      "item": [
+        {
+          "name": "List Notifications",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/notifications", "host": ["{{base_url}}"], "path": ["notifications"] }
+          }
+        },
+        {
+          "name": "Unread Count",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/notifications/unread-count", "host": ["{{base_url}}"], "path": ["notifications", "unread-count"] }
+          }
+        },
+        {
+          "name": "Mark One Read",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/notifications/1/read", "host": ["{{base_url}}"], "path": ["notifications", "1", "read"] }
+          }
+        },
+        {
+          "name": "Mark All Read",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/notifications/read-all", "host": ["{{base_url}}"], "path": ["notifications", "read-all"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "14. CSV Import",
+      "item": [
+        {
+          "name": "Preview CSV",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [{ "key": "file", "type": "file", "src": "" }]
+            },
+            "url": { "raw": "{{base_url}}/import/preview", "host": ["{{base_url}}"], "path": ["import", "preview"] }
+          }
+        },
+        {
+          "name": "Detect Mapping",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [{ "key": "file", "type": "file", "src": "" }]
+            },
+            "url": { "raw": "{{base_url}}/import/detect-mapping", "host": ["{{base_url}}"], "path": ["import", "detect-mapping"] }
+          }
+        },
+        {
+          "name": "Get Field Mappings",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/import/fields/inventory", "host": ["{{base_url}}"], "path": ["import", "fields", "inventory"] }
+          }
+        },
+        {
+          "name": "Import with Mapping",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "file", "type": "file", "src": "" },
+                { "key": "mapping", "value": "{}", "type": "text" }
+              ]
+            },
+            "url": { "raw": "{{base_url}}/import/mapped/inventory", "host": ["{{base_url}}"], "path": ["import", "mapped", "inventory"] }
+          }
+        },
+        {
+          "name": "Download Clients Template",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/import/template/clients", "host": ["{{base_url}}"], "path": ["import", "template", "clients"] }
+          }
+        },
+        {
+          "name": "Download Inventory Template",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/import/template/inventory", "host": ["{{base_url}}"], "path": ["import", "template", "inventory"] }
+          }
+        },
+        {
+          "name": "Download Invoices Template",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/import/template/invoices", "host": ["{{base_url}}"], "path": ["import", "template", "invoices"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "15. User Management",
+      "item": [
+        {
+          "name": "List Users",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/users", "host": ["{{base_url}}"], "path": ["users"] }
+          }
+        },
+        {
+          "name": "Create User",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Staff User\",\n  \"email\": \"staff@gosevia.com\",\n  \"password\": \"password123\",\n  \"role\": \"staff\"\n}" },
+            "url": { "raw": "{{base_url}}/users", "host": ["{{base_url}}"], "path": ["users"] }
+          }
+        },
+        {
+          "name": "Get Roles",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/users/roles", "host": ["{{base_url}}"], "path": ["users", "roles"] }
+          }
+        },
+        {
+          "name": "Resend Invite",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/users/1/resend-invite", "host": ["{{base_url}}"], "path": ["users", "1", "resend-invite"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "16. Organizations",
+      "item": [
+        {
+          "name": "List Orgs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/orgs", "host": ["{{base_url}}"], "path": ["orgs"] }
+          }
+        },
+        {
+          "name": "Update Current Org",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"name\": \"Updated Org Name\"\n}" },
+            "url": { "raw": "{{base_url}}/orgs/update", "host": ["{{base_url}}"], "path": ["orgs", "update"] }
+          }
+        },
+        {
+          "name": "Get Org Settings",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{auth_token}}" }],
+            "url": { "raw": "{{base_url}}/orgs/{{org_id}}/settings", "host": ["{{base_url}}"], "path": ["orgs", "{{org_id}}", "settings"] }
+          }
+        },
+        {
+          "name": "Update Org Settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{auth_token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"business_type\": \"product\"\n}" },
+            "url": { "raw": "{{base_url}}/orgs/{{org_id}}/settings", "host": ["{{base_url}}"], "path": ["orgs", "{{org_id}}", "settings"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "17. Webhook",
+      "item": [
+        {
+          "name": "Xendit Payment Webhook",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "x-callback-token", "value": "{{xendit_webhook_token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"external_id\": \"gosevia_1_basic_12345\",\n  \"status\": \"PAID\",\n  \"amount\": 2499,\n  \"paid_at\": \"2024-01-15T10:00:00.000Z\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/subscription/webhook", "host": ["{{base_url}}"], "path": ["subscription", "webhook"] }
           }
         }
       ]
@@ -545,18 +1119,9 @@
       "listen": "prerequest",
       "script": {
         "exec": [
-          "// Log the request for debugging",
-          "console.log(`Making ${pm.request.method} request to: ${pm.request.url}`);",
-          "",
-          "// Check if auth token exists for protected routes",
-          "if (pm.request.url.toString().includes('/api/') && ",
-          "    !pm.request.url.toString().includes('/login') && ",
-          "    !pm.request.url.toString().includes('/register')) {",
-          "    ",
-          "    const token = pm.environment.get(\"auth_token\");",
-          "    if (!token) {",
-          "        console.warn(\"Warning: No auth token found. This request may fail.\");",
-          "    }",
+          "const token = pm.environment.get('auth_token');",
+          "if (!token && !pm.request.url.toString().includes('/login') && !pm.request.url.toString().includes('/register') && !pm.request.url.toString().includes('/forgot-password')) {",
+          "    console.warn('No auth token set. Run Login or Register first.');",
           "}"
         ]
       }
@@ -565,32 +1130,17 @@
       "listen": "test",
       "script": {
         "exec": [
-          "// Common tests for all API responses",
-          "pm.test(\"Response time is less than 2000ms\", function () {",
-          "    pm.expect(pm.response.responseTime).to.be.below(2000);",
-          "});",
-          "",
-          "pm.test(\"Response has correct Content-Type\", function () {",
-          "    if (pm.response.headers.get(\"Content-Type\")) {",
-          "        pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/json\");",
+          "pm.test('Response time < 2000ms', () => pm.expect(pm.response.responseTime).to.be.below(2000));",
+          "pm.test('JSON response', () => {",
+          "    if (pm.response.headers.get('Content-Type')) {",
+          "        pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
           "    }",
-          "});",
-          "",
-          "// Log response for debugging",
-          "if (pm.response.code >= 400) {",
-          "    console.error(`Error ${pm.response.code}: ${pm.response.text()}`);",
-          "} else {",
-          "    console.log(`Success ${pm.response.code}: Request completed successfully`);",
-          "}"
+          "});"
         ]
       }
     }
   ],
   "variable": [
-    {
-      "key": "base_url",
-      "value": "http://localhost:8000/api",
-      "type": "string"
-    }
+    { "key": "base_url", "value": "http://localhost:8000/api", "type": "string" }
   ]
 }
