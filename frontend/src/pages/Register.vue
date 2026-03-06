@@ -273,9 +273,9 @@
               <input v-model="form.terms" type="checkbox" :disabled="isLoading" />
               <span class="checkbox-custom"></span>
               I agree to the
-              <a href="#" class="inline-link">Terms of Service</a>
+              <a href="/terms" target="_blank" class="inline-link">Terms of Service</a>
               and
-              <a href="#" class="inline-link">Privacy Policy</a>
+              <a href="/privacy" target="_blank" class="inline-link">Privacy Policy</a>
             </label>
             <span v-if="errors.terms" class="field-error">{{ errors.terms }}</span>
           </div>

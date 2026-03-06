@@ -3,8 +3,8 @@
     <!-- Expired Trial Overlay (blocks app when trial expired) -->
     <ExpiredTrialOverlay v-if="authStore.isAuthenticated" />
     
-    <!-- Navigation Bar (hidden on auth pages) -->
-    <nav v-if="!isAuthPage" class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <!-- Navigation Bar (hidden on auth & legal pages) -->
+    <nav v-if="!hideNavbar" class="navbar navbar-expand-lg navbar-dark bg-dark">
       <div class="container-fluid px-3 px-lg-4">
         <router-link class="navbar-brand d-flex align-items-center" to="/">
           <img src="@/assets/logo.png" alt="GoSevia" height="50" class="me-2">
@@ -119,7 +119,7 @@
     </nav>
 
     <!-- Main Content -->
-    <main :class="isAuthPage ? 'auth-content' : 'main-content'">
+    <main :class="isAuthPage ? 'auth-content' : hideNavbar ? '' : 'main-content'">
       <!-- Loading Overlay -->
       <LoadingSpinner 
         v-if="isInitializing" 
@@ -177,12 +177,18 @@ const isInitializing = ref(true)
 const globalError = ref('')
 const { isDark, initTheme, toggleTheme } = useTheme()
 
-// Auth pages that should have no navbar and full-screen layout
+// Auth pages: no navbar, locked viewport (login, register, etc.)
 const AUTH_ROUTES = ['/login', '/register', '/forgot-password', '/reset-password']
+// Legal pages: no navbar, but scrollable
+const LEGAL_ROUTES = ['/terms', '/privacy']
 
 const isAuthPage = computed(() => 
   AUTH_ROUTES.some(path => route.path.startsWith(path))
 )
+const isLegalPage = computed(() =>
+  LEGAL_ROUTES.some(path => route.path.startsWith(path))
+)
+const hideNavbar = computed(() => isAuthPage.value || isLegalPage.value)
 
 // Computed properties
 const userInitials = computed(() => getInitials(authStore.userName))

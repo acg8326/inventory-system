@@ -60,14 +60,10 @@ User pays → Xendit redirects back to /settings?payment=success
 |--------|----------|------|-------------|
 | GET | `/api/subscription/status` | ✅ | Current status, plan, days remaining |
 | POST | `/api/subscription/checkout` | ✅ | Create Xendit invoice → returns `checkout_url` |
+| POST | `/api/subscription/verify-payment` | ✅ | Verify payment after redirect from Xendit |
+| POST | `/api/subscription/start-trial` | ✅ | Switch pending org to 14-day trial |
 | POST | `/api/subscription/cancel` | ✅ | Cancel subscription |
-
-**Dev only** (blocked in production):
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/api/subscription/simulate-payment` | Fake a successful payment |
-| POST | `/api/subscription/simulate-status` | Set any subscription status |
+| POST | `/api/subscription/webhook` | ❌ | Xendit webhook callback (public) |
 
 **Plan endpoints:**
 
@@ -79,7 +75,6 @@ User pays → Xendit redirects back to /settings?payment=success
 | GET | `/api/plans/check-feature/{feature}` | ✅ | Check if feature is available on current plan |
 | GET | `/api/plans/reports` | ✅ | Available reports for current plan |
 | POST | `/api/plans/upgrade` | ✅ | Request plan upgrade |
-| POST | `/api/plans/switch-dev` | ✅ | Switch plan in dev mode |
 
 ---
 
@@ -89,7 +84,7 @@ User pays → Xendit redirects back to /settings?payment=success
 |--------|---------|:---:|
 | `trial` | Free 14-day trial | ✅ |
 | `active` | Paid, `paid_until` in the future | ✅ |
-| `pending` | Checkout created, waiting for payment | ✅ |
+| `pending` | Checkout created, waiting for payment | ❌ |
 | `past_due` | `paid_until` passed, needs renewal | ❌ |
 | `expired` | Trial ended, never subscribed | ❌ |
 | `cancelled` | User cancelled (access until `paid_until`) | ✅* |
@@ -176,12 +171,14 @@ Xendit sends a POST to `/api/webhooks/xendit` when an invoice is paid or expires
 php artisan subscription:check-expired
 ```
 
-Runs daily at midnight. Does 4 things:
+Defined in `routes/console.php`. Runs daily at midnight (Asia/Manila). Does 4 things:
 
 1. **Expire trials** — `trial` → `expired` for orgs past `trial_ends_at`
 2. **Flag past-due** — `active` → `past_due` for orgs past `paid_until`
 3. **Clean stale checkouts** — expire pending payments older than 24 hours
 4. **Send reminders** — email admins 3 days and 1 day before trial ends
+
+Uses `withoutOverlapping()` and logs to `storage/logs/subscription-checks.log`.
 
 ---
 
@@ -229,16 +226,15 @@ Add to crontab:
 
 ### 5. Local dev (no Xendit keys)
 
-Without keys, checkout returns "manual" mode with instructions. Use simulate endpoints:
+Without keys, checkout returns "manual" mode with instructions. You can test the subscription flow by directly updating database values:
 
 ```bash
-# Simulate a successful payment
-curl -X POST http://localhost:8000/api/subscription/simulate-payment \
-  -H "Authorization: Bearer YOUR_TOKEN" \
-  -d '{"plan": "growth", "months": 1}'
+# In tinker, set an org to active with a paid_until date
+php artisan tinker
+>>> App\Models\Org::find(1)->update(['subscription_status' => 'active', 'plan' => 'growth', 'paid_until' => now()->addDays(30)]);
 
-# Set any subscription status
-curl -X POST http://localhost:8000/api/subscription/simulate-status \
-  -H "Authorization: Bearer YOUR_TOKEN" \
-  -d '{"status": "trial", "days_remaining": 3}'
+# Or set to expired
+>>> App\Models\Org::find(1)->update(['subscription_status' => 'expired']);
 ```
+
+> **Note:** The trial email funnel can be tested separately with `php artisan trial:test-funnel-emails --email=your@email.com --day=welcome`

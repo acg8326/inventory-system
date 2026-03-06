@@ -103,6 +103,18 @@ const routes = [
     meta: { requiresAuth: true }
   },
   
+  // Legal / public pages (no auth required)
+  {
+    path: '/terms',
+    name: 'TermsOfService',
+    component: () => import('../pages/TermsOfService.vue')
+  },
+  {
+    path: '/privacy',
+    name: 'PrivacyPolicy',
+    component: () => import('../pages/PrivacyPolicy.vue')
+  },
+
   // Catch all route
   {
     path: '/:pathMatch(.*)*',
