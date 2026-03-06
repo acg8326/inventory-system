@@ -165,11 +165,11 @@ class AuthController extends Controller
 
         } catch (\Exception $e) {
             DB::rollback();
+            \Log::error('Registration failed', ['error' => $e->getMessage()]);
 
             return response()->json([
                 'error' => 'Registration failed',
-                'message' => 'Could not create user and organization',
-                'details' => $e->getMessage(),
+                'message' => 'Could not create your account. Please try again.',
             ], 500);
         }
     }

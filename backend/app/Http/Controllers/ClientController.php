@@ -398,8 +398,9 @@ class ClientController extends Controller
             
         } catch (\Exception $e) {
             DB::rollBack();
+            \Log::error('Client usage logging failed', ['client_id' => $id, 'error' => $e->getMessage()]);
             return response()->json([
-                'error' => 'Failed to log usage: ' . $e->getMessage()
+                'error' => 'Failed to log usage. Please try again.'
             ], 500);
         }
     }
@@ -531,8 +532,9 @@ class ClientController extends Controller
             
         } catch (\Exception $e) {
             DB::rollBack();
+            \Log::error('Client usage update failed', ['usage_id' => $usageId, 'error' => $e->getMessage()]);
             return response()->json([
-                'error' => 'Failed to update usage: ' . $e->getMessage()
+                'error' => 'Failed to update usage. Please try again.'
             ], 500);
         }
     }
@@ -579,8 +581,9 @@ class ClientController extends Controller
             
         } catch (\Exception $e) {
             DB::rollBack();
+            \Log::error('Client usage deletion failed', ['usage_id' => $usageId, 'error' => $e->getMessage()]);
             return response()->json([
-                'error' => 'Failed to delete usage: ' . $e->getMessage()
+                'error' => 'Failed to delete usage. Please try again.'
             ], 500);
         }
     }

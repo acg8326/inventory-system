@@ -472,10 +472,11 @@ class InventoryController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
+            \Log::error('Stock adjustment failed', ['inventory_id' => $id, 'error' => $e->getMessage()]);
 
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to adjust stock: '.$e->getMessage(),
+                'message' => 'Failed to adjust stock. Please try again.',
             ], 500);
         }
     }

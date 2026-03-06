@@ -102,7 +102,6 @@ export const useOrganizationStore = defineStore('organization', () => {
       // Handle both wrapped and unwrapped response
       const settingsData = response?.data || response
       settings.value = settingsData
-      console.log('Organization store - settings loaded:', settingsData)
       return { success: true, data: settingsData }
     } catch (err) {
       error.value = err.response?.data?.message || err.message || 'Failed to load settings'
@@ -198,7 +197,6 @@ export const useOrganizationStore = defineStore('organization', () => {
   async function loadSubscriptionStatus() {
     try {
       const response = await ApiService.getSubscriptionStatus()
-      console.log('loadSubscriptionStatus response:', response)
       
       if (response.success && response.data) {
         subscription.value = {
@@ -226,7 +224,6 @@ export const useOrganizationStore = defineStore('organization', () => {
       }
       return { success: true, data: response.data }
     } catch (err) {
-      console.log('Subscription status not available, using defaults:', err.message)
       return { success: false, error: 'Failed to load subscription status' }
     }
   }
@@ -237,7 +234,6 @@ export const useOrganizationStore = defineStore('organization', () => {
     
     try {
       const response = await ApiService.getCurrentPlan()
-      console.log('loadPlanData response:', response)
       if (response.success && response.data) {
         currentPlan.value = {
           slug: response.data.plan.slug,
@@ -246,8 +242,6 @@ export const useOrganizationStore = defineStore('organization', () => {
           features: response.data.plan.advanced_features || {},
           limits: { users: response.data.plan.display?.limits?.users || 1 }
         }
-        console.log('currentPlan updated to:', currentPlan.value.slug)
-        
         if (response.data.usage) {
           planUsage.value = response.data.usage
         }
@@ -256,7 +250,6 @@ export const useOrganizationStore = defineStore('organization', () => {
       }
       return { success: true, data: response.data }
     } catch (err) {
-      console.log('Plan data not available, using defaults:', err.message)
       return { success: false, error: 'Failed to load plan data' }
     } finally {
       isLoading.value = false

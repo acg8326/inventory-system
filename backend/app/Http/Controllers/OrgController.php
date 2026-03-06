@@ -84,7 +84,7 @@ class OrgController extends Controller
             'email' => 'nullable|email|max:255',
             'tin' => 'nullable|string|max:50',
             'website' => 'nullable|url|max:255',
-            'logo' => 'nullable|image|mimes:png,jpg,jpeg,gif,svg|max:2048',
+            'logo' => 'nullable|image|mimes:png,jpg,jpeg,gif|max:2048',
         ]);
         
         $updateData = [

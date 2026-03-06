@@ -26,13 +26,18 @@ use Illuminate\Support\Facades\Route;
 
 // ─── Public routes (no authentication required) ─────────────────────────────
 
-Route::post('/login', [AuthController::class, 'login']);
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
-Route::post('/validate-reset-token', [AuthController::class, 'validateResetToken']);
-Route::post('/reset-password', [AuthController::class, 'resetPassword']);
-Route::post('/check-org-name', [AuthController::class, 'checkOrgName']);
-Route::post('/check-email', [AuthController::class, 'checkEmail']);
+Route::middleware('throttle:auth')->group(function () {
+    Route::post('/login', [AuthController::class, 'login']);
+    Route::post('/register', [AuthController::class, 'register']);
+    Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
+    Route::post('/validate-reset-token', [AuthController::class, 'validateResetToken']);
+    Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+});
+
+Route::middleware('throttle:sensitive')->group(function () {
+    Route::post('/check-org-name', [AuthController::class, 'checkOrgName']);
+    Route::post('/check-email', [AuthController::class, 'checkEmail']);
+});
 
 // Xendit webhook (server-to-server, no auth — verified by x-callback-token header)
 Route::post('/subscription/webhook', [SubscriptionController::class, 'webhook']);

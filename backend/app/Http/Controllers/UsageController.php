@@ -166,9 +166,10 @@ class UsageController extends Controller
             
         } catch (\Exception $e) {
             DB::rollBack();
+            \Log::error('Usage logging failed', ['error' => $e->getMessage()]);
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to log usage: ' . $e->getMessage()
+                'message' => 'Failed to log usage. Please try again.'
             ], 500);
         }
     }
@@ -261,9 +262,10 @@ class UsageController extends Controller
             
         } catch (\Exception $e) {
             DB::rollBack();
+            \Log::error('Usage update failed', ['usage_id' => $id, 'error' => $e->getMessage()]);
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to update usage: ' . $e->getMessage()
+                'message' => 'Failed to update usage. Please try again.'
             ], 500);
         }
     }
@@ -306,9 +308,10 @@ class UsageController extends Controller
             
         } catch (\Exception $e) {
             DB::rollBack();
+            \Log::error('Usage deletion failed', ['usage_id' => $id, 'error' => $e->getMessage()]);
             return response()->json([
                 'success' => false,
-                'message' => 'Failed to delete usage: ' . $e->getMessage()
+                'message' => 'Failed to delete usage. Please try again.'
             ], 500);
         }
     }
