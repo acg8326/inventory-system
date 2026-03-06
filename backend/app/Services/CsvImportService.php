@@ -242,11 +242,13 @@ class CsvImportService
      */
     private function mapInventoryRecord(array $record): array
     {
+        $rawUnit = $record['unit'] ?? $record['uom'] ?? null;
+
         return [
             'name' => $record['name'] ?? $record['item_name'] ?? $record['product_name'] ?? null,
             'sku' => $record['sku'] ?? $record['item_code'] ?? $record['code'] ?? null,
             'category' => $record['category'] ?? $record['type'] ?? null,
-            'unit' => $record['unit'] ?? $record['uom'] ?? null,
+            'unit' => $this->normalizeUnit($rawUnit),
             'catalog_price' => $this->parseNumber($record['catalog_price'] ?? $record['price'] ?? $record['unit_price'] ?? 0),
             'qty_on_hand' => (int)($record['qty_on_hand'] ?? $record['quantity'] ?? $record['stock'] ?? $record['qty'] ?? 0),
             'reorder_level' => (int)($record['reorder_level'] ?? $record['reorder'] ?? $record['min_stock'] ?? 0),
@@ -280,14 +282,63 @@ class CsvImportService
         return (float)$cleaned;
     }
     
-    /**
-     * Get sample CSV template for inventory
-     */
-    public function getInventoryTemplate(): string
+    public function getInventoryTemplate(string $businessType = 'mixed'): string
     {
-        return "name,sku,category,unit,catalog_price,qty_on_hand,reorder_level\n" .
-               "Sample Product,SKU001,General,pcs,100.00,50,10\n" .
-               "Another Item,SKU002,Electronics,unit,250.00,25,5";
+        $header = "name,sku,category,unit,catalog_price,qty_on_hand,reorder_level";
+
+        $samples = match ($businessType) {
+            'service' => [
+                "Web Development,SVC001,Development,Hour,75.00,100,10",
+                "Monthly Support Plan,SVC002,Support,Service,250.00,50,5",
+                "Software License,SVC003,Software,License,499.00,20,3",
+            ],
+            'product' => [
+                "Wireless Mouse,PRD001,Electronics,Piece,29.99,150,20",
+                "Organic Coffee Beans,PRD002,Food & Beverage,kg,18.50,80,15",
+                "Shipping Boxes (Medium),PRD003,Packaging,Box,3.50,500,50",
+            ],
+            default => [
+                "Consulting Session,MIX001,Services,Hour,100.00,40,5",
+                "Branded T-Shirt,MIX002,Merchandise,Piece,24.99,200,25",
+                "Maintenance Package,MIX003,Support,Package,150.00,30,5",
+            ],
+        };
+
+        return $header . "\n" . implode("\n", $samples);
+    }
+
+    public function normalizeUnit(?string $unit): ?string
+    {
+        if (empty($unit)) {
+            return null;
+        }
+
+        $map = [
+            // Piece
+            'pcs' => 'Piece', 'pc' => 'Piece', 'ea' => 'Piece', 'each' => 'Piece',
+            'piece' => 'Piece', 'pieces' => 'Piece', 'unit' => 'Piece', 'units' => 'Piece',
+            'item' => 'Piece', 'items' => 'Piece',
+            // Hour
+            'hr' => 'Hour', 'hrs' => 'Hour', 'hour' => 'Hour', 'hours' => 'Hour',
+            // Service
+            'svc' => 'Service', 'service' => 'Service', 'services' => 'Service',
+            // License
+            'lic' => 'License', 'license' => 'License', 'licenses' => 'License',
+            'licence' => 'License', 'licences' => 'License',
+            // kg
+            'kg' => 'kg', 'kgs' => 'kg', 'kilogram' => 'kg', 'kilograms' => 'kg', 'kilo' => 'kg',
+            // lbs
+            'lb' => 'lbs', 'lbs' => 'lbs', 'pound' => 'lbs', 'pounds' => 'lbs',
+            // Box
+            'box' => 'Box', 'boxes' => 'Box', 'bx' => 'Box',
+            // Package
+            'pkg' => 'Package', 'pack' => 'Package', 'package' => 'Package',
+            'packages' => 'Package', 'packs' => 'Package',
+        ];
+
+        $normalized = $map[strtolower(trim($unit))] ?? null;
+
+        return $normalized ?? $unit;
     }
     
     /**

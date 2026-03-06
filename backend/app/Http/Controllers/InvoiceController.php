@@ -495,9 +495,10 @@ class InvoiceController extends Controller
 
         } catch (\Exception $e) {
             DB::rollBack();
+            \Log::error('Invoice finalization failed', ['invoice_id' => $id, 'error' => $e->getMessage()]);
 
             return response()->json([
-                'error' => 'Failed to finalize invoice: '.$e->getMessage(),
+                'error' => 'Failed to finalize invoice. Please try again.',
             ], 500);
         }
     }
@@ -760,8 +761,9 @@ class InvoiceController extends Controller
             return $pdf->download($filename);
 
         } catch (\Exception $e) {
+            \Log::error('PDF generation failed', ['invoice_id' => $id, 'error' => $e->getMessage()]);
             return response()->json([
-                'error' => 'Failed to generate PDF: '.$e->getMessage(),
+                'error' => 'Failed to generate PDF. Please try again.',
             ], 500);
         }
     }
@@ -794,8 +796,9 @@ class InvoiceController extends Controller
             return $pdf->stream($pdfService->getFilename($invoice));
 
         } catch (\Exception $e) {
+            \Log::error('PDF preview failed', ['invoice_id' => $id, 'error' => $e->getMessage()]);
             return response()->json([
-                'error' => 'Failed to generate PDF: '.$e->getMessage(),
+                'error' => 'Failed to generate PDF. Please try again.',
             ], 500);
         }
     }

@@ -69,15 +69,8 @@ class ApiService {
   }
 
   async logout() {
-    try {
-      console.log('Attempting logout with token:', getAuthToken())
-      const response = await apiClient.post('/logout')
-      console.log('Logout response:', response.data)
-      return response.data
-    } catch (error) {
-      console.error('Logout API error:', error)
-      throw error
-    }
+    const response = await apiClient.post('/logout')
+    return response.data
   }
 
   async getUser() {
@@ -87,11 +80,6 @@ class ApiService {
 
   async getDashboardStats() {
     const response = await apiClient.get('/dashboard-stats')
-    return response.data
-  }
-
-  async testConnection() {
-    const response = await apiClient.get('/test')
     return response.data
   }
 
@@ -172,12 +160,6 @@ class ApiService {
     return response.data
   }
 
-  // DEV ONLY: Switch tier without payment
-  async switchTierDev(plan) {
-    const response = await apiClient.post('/plans/switch-dev', { plan })
-    return response.data
-  }
-
   // Subscription endpoints
   async getSubscriptionStatus() {
     const response = await apiClient.get('/subscription/status')
@@ -201,17 +183,6 @@ class ApiService {
 
   async cancelSubscription() {
     const response = await apiClient.post('/subscription/cancel')
-    return response.data
-  }
-
-  // DEV ONLY: Simulate subscription states
-  async simulatePayment(plan, months = 1) {
-    const response = await apiClient.post('/subscription/simulate-payment', { plan, months })
-    return response.data
-  }
-
-  async simulateSubscriptionStatus(status, days_remaining = null) {
-    const response = await apiClient.post('/subscription/simulate-status', { status, days_remaining })
     return response.data
   }
 

@@ -412,49 +412,12 @@ onMounted(async () => {
   }
   
   try {
-    let orgName = 'My Organization'
-    let orgId = user?.org_id
-    if (typeof orgId === 'string') orgId = parseInt(orgId, 10)
+    await organizationStore.loadSettings()
+    const org = organizationStore.organization || organizationStore.settings
+    const orgName = org?.name || org?.organization_name || 'My Organization'
+    const businessType = org?.business_type || 'mixed'
     
-    switch (orgId) {
-      case 7: orgName = 'Easecore1'; break
-      case 5: orgName = 'Easecore'; break
-      case 1: orgName = 'Test Organization'; break
-      case 2: orgName = 'Demo Organization'; break
-      case 3: orgName = 'Test Org'; break
-      case 4: orgName = 'Frontend Org'; break
-      case 8: orgName = 'ABC Corp.'; break
-      default:
-        try {
-          const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api'
-          const orgResponse = await fetch(`${API_BASE_URL}/org/settings`, {
-            headers: {
-              'Authorization': `Bearer ${localStorage.getItem('auth_token')}`,
-              'Accept': 'application/json'
-            }
-          })
-          if (orgResponse.ok) {
-            const orgData = await orgResponse.json()
-            orgName = orgData.name || orgData.organization_name || 'Unknown Organization'
-          }
-        } catch (apiErr) { console.log('API call failed:', apiErr) }
-    }
-    
-    orgForm.value = { name: orgName, business_type: 'mixed' }
-    originalOrg.value = { ...orgForm.value }
-    if (orgName !== 'My Organization') return
-    
-    try {
-      await organizationStore.loadSettings()
-      const org = organizationStore.organization || organizationStore.settings
-      if (org && (org.name || org.organization_name)) {
-        orgForm.value = { name: org.name || org.organization_name || '', business_type: org.business_type || 'mixed' }
-        originalOrg.value = { ...orgForm.value }
-        return
-      }
-    } catch (storeErr) { console.log('Organization store failed:', storeErr) }
-    
-    orgForm.value = { name: 'My Organization', business_type: 'mixed' }
+    orgForm.value = { name: orgName, business_type: businessType }
     originalOrg.value = { ...orgForm.value }
   } catch (err) {
     console.error('Failed to load organization data:', err)

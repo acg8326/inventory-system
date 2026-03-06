@@ -25,8 +25,7 @@ gosevia/
 ├── frontend/          Vue 3 SPA (Vite + Bootstrap 5)
 ├── docs/              Documentation (billing, alerts, QA, etc.)
 ├── frontend-forms/    Static HTML mockups (reference)
-├── logo/              Brand assets
-└── start-dev.bat      Windows dev launcher
+└── logo/              Brand assets
 ```
 
 ---
@@ -175,7 +174,7 @@ All protected routes require `Authorization: Bearer <token>` via Sanctum.
 | **Reports** | `/sales-summary`, `/revenue-summary`, `/inventory-status`, `/top-products`, `/top-clients`, `/top-sales`, `/customers-insights`, `/low-stock-alert` |
 | **Settings** | Get/update + `/features`, `/inventory-mode`, `/reset`, `/validate` |
 | **Plans** | List, current, comparison, check-feature, reports, upgrade |
-| **Subscription** | `/status`, `/checkout`, `/cancel`, simulate (dev) |
+| **Subscription** | `/status`, `/checkout`, `/cancel`, `/start-trial`, `/verify-payment`, `/webhook` |
 | **Notifications** | List, `/unread-count`, `/{id}/read`, `/read-all` |
 | **Import** | `/preview`, `/detect-mapping`, `/fields/{type}`, `/mapped/{type}`, `/clients`, `/inventory`, `/invoices`, templates |
 | **Users** | CRUD + `/roles`, `/{id}/resend-invite` |
@@ -192,8 +191,21 @@ All protected routes require `Authorization: Bearer <token>` via Sanctum.
 | `alerts:low-stock` | Send low stock alert emails to orgs with feature enabled |
 | `alerts:overdue-invoices` | Detect overdue invoices, update status, notify admins |
 | `plan:sync-features` | Sync org feature flags with plan config |
+| `trial:send-funnel-emails` | Send 8-step trial email funnel (welcome through post-expiry) |
 
 All commands support `--dry-run` and `--org=ID` for safe testing.
+
+---
+
+## Security
+
+| Measure | Detail |
+|---------|--------|
+| **Rate Limiting** | Auth routes: 5 req/min per IP. Sensitive routes (check-email, check-org): 3 req/min per IP |
+| **Token Expiration** | Sanctum tokens expire after 24 hours |
+| **Error Handling** | Internal errors return generic messages; details logged server-side only |
+| **File Uploads** | SVG blocked from logo uploads to prevent XSS |
+| **No Debug Endpoints** | All test/debug routes and files removed |
 
 ---
 
@@ -212,6 +224,7 @@ Production crontab:
 | 3 | `alerts:low-stock` | Daily at **9:00 AM** | Email low stock digest to orgs with alerts enabled |
 | 4 | `alerts:overdue-invoices` | Daily at **9:30 AM** | Mark `final` invoices past due date as `overdue` + notify admins |
 | 5 | `alerts:due-date --days=1` | Daily at **2:00 PM** | Email reminder for invoices due tomorrow |
+| 6 | `trial:send-funnel-emails` | Daily at **9:00 AM** | 8-step drip email funnel for trial users |
 
 ---
 
@@ -242,7 +255,6 @@ Production crontab:
 | [docs/QA_TEST_CASES.md](docs/QA_TEST_CASES.md) | Comprehensive QA test scenarios |
 | [docs/CODE_AUDIT.md](docs/CODE_AUDIT.md) | Code audit findings |
 | [docs/DARK_MODE_FIXES.md](docs/DARK_MODE_FIXES.md) | Dark mode UI fixes |
-| [MACBOOK_SETUP.md](MACBOOK_SETUP.md) | macOS local dev setup |
 
 ---
 
@@ -260,7 +272,7 @@ Production crontab:
 
 ---
 
-## Database Schema (17 tables)
+## Database Schema (18 tables)
 
 | Table | Purpose |
 |-------|---------|
@@ -280,4 +292,5 @@ Production crontab:
 | `notifications` | In-app notifications |
 | `personal_access_tokens` | Sanctum tokens |
 | `password_resets` | Password reset tokens |
+| `trial_funnel_emails` | Trial email funnel tracking |
 | `failed_jobs` | Queue failed jobs |

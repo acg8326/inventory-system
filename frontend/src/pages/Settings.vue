@@ -729,7 +729,7 @@
                       <option value="product">Product-Based</option>
                       <option value="mixed">Mixed (Service + Product)</option>
                     </select>
-                    <p class="help-text">This determines how inventory deductions are handled</p>
+                    <p class="help-text">Controls inventory labels, unit options, CSV templates, and how deductions are handled</p>
                   </div>
                   
                   <div class="form-group">
@@ -1958,8 +1958,6 @@ async function loadSettingsData() {
     loading.value = true
     error.value = null
     
-    console.log('Loading settings data...')
-    
     // Load settings, user profile, and plan data in parallel
     const [settingsResponse, userResponse] = await Promise.all([
       ApiService.getSettings(),
@@ -1969,7 +1967,6 @@ async function loadSettingsData() {
     // Update settings - handle both wrapped and unwrapped response
     const settingsData = settingsResponse?.data || settingsResponse
     if (settingsData) {
-      console.log('Loaded settings from API:', settingsData)
       settings.value = {
         ...settings.value,
         ...settingsData
@@ -2004,7 +2001,7 @@ async function loadSettingsData() {
         }
       }
     } catch (orgError) {
-      console.log('Organization data not available:', orgError.message)
+      // Organization data not available
     }
     
     // Load plan data
@@ -2015,12 +2012,6 @@ async function loadSettingsData() {
     
     // Load users (for team management)
     await loadUsers()
-    
-    console.log('Settings data loaded successfully:', {
-      settings: settings.value,
-      userProfile: userProfile.value,
-      organizationInfo: organizationInfo.value
-    })
     
   } catch (err) {
     console.error('Settings loading error:', err)
@@ -2057,7 +2048,6 @@ async function updateSettings() {
     }
     
     const response = await ApiService.updateSettings(dbSettings)
-    console.log('Settings updated:', response)
     
     // Merge locally into the organization store (don't call orgStore.updateSettings 
     // which would make a duplicate API call)
@@ -2508,7 +2498,6 @@ async function loadPlanData() {
     planComparisonData.value = getPlanComparison()
     
   } catch (err) {
-    console.log('Plan data load error (using defaults):', err.message)
     // Use default plan data from local config
     planComparisonData.value = getPlanComparison()
   }

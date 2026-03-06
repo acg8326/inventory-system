@@ -2,17 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\TrialFunnelMail;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    // Login and get Sanctum token
     public function login(Request $request)
     {
         $request->validate([
@@ -28,7 +29,6 @@ class AuthController extends Controller
             ]);
         }
 
-        // Create Sanctum token
         $token = $user->createToken('auth-token')->plainTextToken;
 
         return response()->json([
@@ -44,7 +44,6 @@ class AuthController extends Controller
         ]);
     }
 
-    // Register new user with organization
     public function register(Request $request)
     {
         $request->validate([
@@ -55,23 +54,20 @@ class AuthController extends Controller
             'plan' => 'nullable|string|in:trial,basic,growth',
         ]);
 
-        // Trial gets full Growth access; default to basic if not specified
         $selectedPlan = match ($request->plan) {
             'trial' => 'growth',
             null => 'basic',
             default => $request->plan,
         };
 
-        // Use database transaction to ensure data consistency
         DB::beginTransaction();
 
         try {
-            // Determine subscription status based on plan selection
             $isTrial = $request->plan === 'trial' || $request->plan === null;
             $trialEndsAt = $isTrial ? now()->addDays(14) : null;
-            $subscriptionStatus = $isTrial ? 'trial' : 'pending'; // pending = awaiting payment
+            $subscriptionStatus = $isTrial ? 'trial' : 'pending';
 
-            // Step 1: Create the organization
+            // Create organization
             $orgId = DB::table('orgs')->insertGetId([
                 'name' => $request->org_name,
                 'plan' => $selectedPlan,
@@ -82,7 +78,7 @@ class AuthController extends Controller
                 'updated_at' => now(),
             ]);
 
-            // Step 2: Create the user with org_id
+            // Create user
             $user = User::create([
                 'name' => $request->name,
                 'email' => $request->email,
@@ -91,7 +87,7 @@ class AuthController extends Controller
                 'role' => 'admin', // First user is always admin
             ]);
 
-            // Step 3: Create default organization settings with plan-specific features
+            // Create default org settings
             $isGrowth = $selectedPlan === 'growth';
             DB::table('org_settings')->insert([
                 'org_id' => $orgId,
@@ -100,7 +96,6 @@ class AuthController extends Controller
                 'customer_reports_enabled' => true,
                 'invoice_customization_enabled' => $isGrowth,
                 'default_pricing_mode' => 'flex',
-                // Plan-gated features (synced with config/plans.php)
                 'editable_invoice_templates' => $isGrowth,
                 'active_invoice_template' => 'default',
                 'bulk_import_enabled' => $isGrowth,
@@ -113,11 +108,36 @@ class AuthController extends Controller
                 'updated_at' => now(),
             ]);
 
-            // Step 4: Create Sanctum token
             $token = $user->createToken('auth-token')->plainTextToken;
 
-            // Commit the transaction
             DB::commit();
+
+            if ($isTrial) {
+                try {
+                    $orgData = [
+                        'id' => $orgId,
+                        'name' => $request->org_name,
+                        'admin_name' => $user->name,
+                        'admin_email' => $user->email,
+                        'plan' => $selectedPlan,
+                        'subscription_status' => $subscriptionStatus,
+                        'trial_ends_at' => $trialEndsAt?->toDateString(),
+                    ];
+
+                    Mail::to($user->email)->send(new TrialFunnelMail($orgData, 'welcome'));
+
+                    DB::table('trial_funnel_emails')->insert([
+                        'org_id' => $orgId,
+                        'email_key' => 'welcome',
+                        'sent_at' => now(),
+                    ]);
+                } catch (\Exception $e) {
+                    \Log::warning('Failed to send trial welcome email', [
+                        'org_id' => $orgId,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
 
             return response()->json([
                 'access_token' => $token,
@@ -144,18 +164,16 @@ class AuthController extends Controller
             ], 201);
 
         } catch (\Exception $e) {
-            // Rollback the transaction if anything fails
             DB::rollback();
+            \Log::error('Registration failed', ['error' => $e->getMessage()]);
 
             return response()->json([
                 'error' => 'Registration failed',
-                'message' => 'Could not create user and organization',
-                'details' => $e->getMessage(),
+                'message' => 'Could not create your account. Please try again.',
             ], 500);
         }
     }
 
-    // Logout (revoke token)
     public function logout(Request $request)
     {
         $request->user()->currentAccessToken()->delete();
@@ -166,7 +184,6 @@ class AuthController extends Controller
         ]);
     }
 
-    // Get authenticated user
     public function user(Request $request)
     {
         return response()->json([
@@ -180,14 +197,12 @@ class AuthController extends Controller
         ]);
     }
 
-    // Forgot password - sends reset email
     public function forgotPassword(Request $request)
     {
         $request->validate([
             'email' => 'required|email',
         ]);
 
-        // Check if user exists
         $user = User::where('email', $request->email)->first();
 
         if (! $user) {
@@ -197,13 +212,10 @@ class AuthController extends Controller
             ], 404);
         }
 
-        // Delete any existing password reset tokens for this email
         DB::table('password_resets')->where('email', $request->email)->delete();
 
-        // Generate a new token
         $token = Str::random(64);
 
-        // Store the token in password_resets table with explicit expiration
         $expiresAt = Carbon::now()->addMinutes(60);
         DB::table('password_resets')->insert([
             'email' => $request->email,
@@ -212,11 +224,9 @@ class AuthController extends Controller
             'expires_at' => $expiresAt,
         ]);
 
-        // Build the reset URL (frontend URL)
         $frontendUrl = config('app.frontend_url', 'http://localhost:5173');
         $resetUrl = $frontendUrl.'/reset-password?token='.$token.'&email='.urlencode($request->email);
 
-        // Dispatch event — listener sends the email (decoupled from HTTP response)
         \App\Events\PasswordResetRequested::dispatch(
             $request->email,
             $resetUrl,
@@ -230,7 +240,6 @@ class AuthController extends Controller
         ]);
     }
 
-    // Validate reset token — used by frontend on page load to check before showing form
     public function validateResetToken(Request $request)
     {
         $request->validate([
@@ -256,7 +265,6 @@ class AuthController extends Controller
             ], 400);
         }
 
-        // Check expiration using expires_at if available, otherwise fall back to created_at
         $expired = false;
         if (! empty($passwordReset->expires_at)) {
             $expired = Carbon::parse($passwordReset->expires_at)->isPast();
@@ -279,7 +287,6 @@ class AuthController extends Controller
         ]);
     }
 
-    // Reset password - validates token and updates password
     public function resetPassword(Request $request)
     {
         $request->validate([
@@ -288,7 +295,6 @@ class AuthController extends Controller
             'token' => 'required|string',
         ]);
 
-        // Find the password reset record
         $passwordReset = DB::table('password_resets')
             ->where('email', $request->email)
             ->first();
@@ -300,7 +306,6 @@ class AuthController extends Controller
             ], 400);
         }
 
-        // Check if token matches
         if (! Hash::check($request->token, $passwordReset->token)) {
             return response()->json([
                 'success' => false,
@@ -308,7 +313,6 @@ class AuthController extends Controller
             ], 400);
         }
 
-        // Check if token is expired using expires_at if available, otherwise fall back to created_at
         $expired = false;
         if (! empty($passwordReset->expires_at)) {
             $expired = Carbon::parse($passwordReset->expires_at)->isPast();
@@ -325,7 +329,6 @@ class AuthController extends Controller
             ], 400);
         }
 
-        // Find the user
         $user = User::where('email', $request->email)->first();
 
         if (! $user) {
@@ -335,15 +338,12 @@ class AuthController extends Controller
             ], 404);
         }
 
-        // Update the password
         $user->update([
             'password' => $request->password,
         ]);
 
-        // Delete the used token
         DB::table('password_resets')->where('email', $request->email)->delete();
 
-        // Revoke all existing tokens for security
         $user->tokens()->delete();
 
         \Log::info('Password reset successful', ['email' => $request->email]);
@@ -354,7 +354,6 @@ class AuthController extends Controller
         ]);
     }
 
-    // Update user profile (name only - email changes require admin/support)
     public function updateProfile(Request $request)
     {
         $request->validate([
@@ -378,7 +377,6 @@ class AuthController extends Controller
         ]);
     }
 
-    // Change password
     public function changePassword(Request $request)
     {
         $request->validate([
@@ -405,7 +403,6 @@ class AuthController extends Controller
         ]);
     }
 
-    // Dashboard stats
     public function dashboardStats(Request $request)
     {
         $orgId = $request->attributes->get('org_id');
@@ -609,7 +606,6 @@ class AuthController extends Controller
         ]);
     }
 
-    // Check organization name availability
     public function checkEmail(Request $request)
     {
         $request->validate([

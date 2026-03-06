@@ -52,9 +52,10 @@ class ImportController extends Controller
             ]);
             
         } catch (Exception $e) {
+            \Log::error('Inventory import failed', ['error' => $e->getMessage()]);
             return response()->json([
                 'success' => false,
-                'message' => 'Import failed: ' . $e->getMessage()
+                'message' => 'Import failed. Please check your CSV format and try again.'
             ], 500);
         }
     }
@@ -95,21 +96,18 @@ class ImportController extends Controller
             ]);
             
         } catch (Exception $e) {
+            \Log::error('Client import failed', ['error' => $e->getMessage()]);
             return response()->json([
                 'success' => false,
-                'message' => 'Import failed: ' . $e->getMessage()
+                'message' => 'Import failed. Please check your CSV format and try again.'
             ], 500);
         }
     }
     
-    /**
-     * Get CSV template for inventory
-     * 
-     * GET /api/import/template/inventory
-     */
-    public function getInventoryTemplate()
+    public function getInventoryTemplate(Request $request)
     {
-        $template = $this->importService->getInventoryTemplate();
+        $businessType = $request->query('business_type', 'mixed');
+        $template = $this->importService->getInventoryTemplate($businessType);
         
         return response($template, 200)
             ->header('Content-Type', 'text/csv')
@@ -166,9 +164,10 @@ class ImportController extends Controller
             ]);
             
         } catch (Exception $e) {
+            \Log::error('Invoice import failed', ['error' => $e->getMessage()]);
             return response()->json([
                 'success' => false,
-                'message' => 'Import failed: ' . $e->getMessage()
+                'message' => 'Import failed. Please check your CSV format and try again.'
             ], 500);
         }
     }
@@ -231,9 +230,10 @@ class ImportController extends Controller
             ]);
             
         } catch (Exception $e) {
+            \Log::error('CSV preview failed', ['error' => $e->getMessage()]);
             return response()->json([
                 'success' => false,
-                'message' => 'Preview failed: ' . $e->getMessage()
+                'message' => 'Preview failed. Please check your CSV format and try again.'
             ], 500);
         }
     }
@@ -567,9 +567,10 @@ class ImportController extends Controller
             ]);
 
         } catch (Exception $e) {
+            \Log::error('Mapped import failed', ['type' => $type, 'error' => $e->getMessage()]);
             return response()->json([
                 'success' => false,
-                'message' => 'Import failed: ' . $e->getMessage()
+                'message' => 'Import failed. Please check your CSV format and try again.'
             ], 500);
         }
     }
@@ -639,9 +640,10 @@ class ImportController extends Controller
             ]);
 
         } catch (Exception $e) {
+            \Log::error('CSV mapping detection failed', ['error' => $e->getMessage()]);
             return response()->json([
                 'success' => false,
-                'message' => 'Detection failed: ' . $e->getMessage()
+                'message' => 'Detection failed. Please check your CSV format and try again.'
             ], 500);
         }
     }

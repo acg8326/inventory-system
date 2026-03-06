@@ -77,7 +77,7 @@
         <table class="lines-table">
           <thead>
             <tr>
-              <th class="col-product">Product</th>
+              <th class="col-product">{{ itemLabel }}</th>
               <th class="col-num">Catalog&nbsp;₱</th>
               <th class="col-num">Price&nbsp;₱</th>
               <th class="col-sm">Qty</th>
@@ -122,7 +122,7 @@
       <div class="lines-mobile">
         <div v-for="(line, i) in form.lines" :key="'m'+i" class="line-card-mobile">
           <div class="mobile-row">
-            <label>Product</label>
+            <label>{{ itemLabel }}</label>
             <select v-model="line.product_id" class="input" @change="onProductChange(i)">
               <option value="">Choose…</option>
               <option v-for="p in sortedProducts" :key="p.id" :value="p.id" :disabled="isOutOfStock(p)">
@@ -328,6 +328,8 @@ import { useAuthStore } from '../stores/auth.js'
 const router = useRouter()
 const orgStore = useOrganizationStore()
 const authStore = useAuthStore()
+const businessType = computed(() => orgStore.businessType || 'mixed')
+const itemLabel = computed(() => businessType.value === 'service' ? 'Service' : businessType.value === 'product' ? 'Product' : 'Item')
 
 // ── Organisation info for print preview ──
 const orgName = computed(() => orgStore.organization?.name || orgStore.settings?.org_name || 'Your Company')

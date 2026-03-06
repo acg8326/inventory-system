@@ -39,7 +39,6 @@ class AppServiceProvider extends ServiceProvider
             \App\Listeners\SendPasswordResetEmail::class,
         );
 
-        // Rate limiting (migrated from RouteServiceProvider)
         RateLimiter::for('api', function (Request $request) {
             $limit = $request->user() ? 120 : 60;
             return Limit::perMinute($limit)->by($request->user()?->id ?: $request->ip());

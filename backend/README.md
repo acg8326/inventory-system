@@ -50,7 +50,7 @@ API runs at **http://localhost:8000**
 
 ---
 
-## Controllers (18)
+## Controllers (17)
 
 | Controller | Prefix | Purpose |
 |------------|--------|---------|
@@ -64,13 +64,12 @@ API runs at **http://localhost:8000**
 | `NotificationController` | `/api/notifications` | List, unread count, mark read, mark all read |
 | `OrgController` | `/api/orgs` | Org CRUD + update current org |
 | `OrgSettingController` | `/api/orgs/{id}/settings` | Get/create/update org settings |
-| `PlanController` | `/api/plans` | List plans, current plan, comparison, check feature, upgrade, reports, switch (dev) |
+| `PlanController` | `/api/plans` | List plans, current plan, comparison, check feature |
 | `ReportsController` | `/api/reports` | Sales summary, revenue, inventory status, top products, top clients, top sales, customer insights, low stock |
-| `SettingsController` | `/api/settings` | Get/update settings, features, inventory mode, reset, validate |
-| `SubscriptionController` | `/api/subscription` | Status, checkout, cancel, simulate (dev only) |
+| `SettingsController` | `/api/settings` | Get/update settings, features, inventory mode |
+| `SubscriptionController` | `/api/subscription` | Status, checkout, cancel, start trial, verify payment, webhook |
 | `UsageController` | `/api/usage` | CRUD for usage records + client summary, statistics, validation |
 | `UserController` | `/api/users` | User CRUD (admin only) + roles list, resend invite |
-| `TestController` | `/api/test` | Dev test endpoints for middleware, module access, pricing |
 
 ---
 
@@ -105,6 +104,19 @@ Configured in `bootstrap/app.php` (Laravel 12 style — no Kernel.php).
 
 ---
 
+## Security
+
+| Measure | Detail |
+|---------|--------|
+| **Rate Limiting** | Auth routes (`login`, `register`, `forgot-password`, `reset-password`): 5 req/min per IP. Sensitive routes (`check-email`, `check-org-name`): 3 req/min per IP |
+| **Token Expiration** | Sanctum tokens expire after 24 hours (`config/sanctum.php`) |
+| **Error Handling** | All catch blocks return generic error messages; raw exceptions are logged server-side via `Log::error()` |
+| **File Uploads** | SVG blocked from logo uploads to prevent XSS |
+| **No Debug Endpoints** | All test controllers, debug files, and simulation routes have been removed |
+| **Webhook Verification** | Xendit webhook token verified on every callback |
+
+---
+
 ## Events & Listeners
 
 | Event | Listener | When |
@@ -124,7 +136,7 @@ Configured in `bootstrap/app.php` (Laravel 12 style — no Kernel.php).
 
 ---
 
-## Mail Templates (6)
+## Mail Templates (7)
 
 | Mailable | Purpose |
 |----------|---------|
@@ -134,10 +146,11 @@ Configured in `bootstrap/app.php` (Laravel 12 style — no Kernel.php).
 | `PasswordResetMail` | Password reset link email |
 | `PaymentConfirmationMail` | Payment receipt after successful Xendit payment |
 | `TrialExpiringMail` | Trial expiry reminder (3 days & 1 day before) |
+| `TrialFunnelMail` | 8-step drip email funnel for trial users (welcome through post-expiry) |
 
 ---
 
-## Artisan Commands (5)
+## Artisan Commands (7)
 
 | Command | Signature | Description |
 |---------|-----------|-------------|
@@ -146,6 +159,8 @@ Configured in `bootstrap/app.php` (Laravel 12 style — no Kernel.php).
 | Send Low Stock Alerts | `alerts:low-stock` | Email low stock digest to orgs with email alerts enabled |
 | Send Due Date Reminders | `alerts:due-date` | Email due date reminders to clients (upcoming + overdue) |
 | Sync Plan Features | `plan:sync-features` | Sync org_settings feature flags with plan config |
+| Send Trial Funnel Emails | `trial:send-funnel-emails` | 8-step drip email funnel for trial users |
+| Test Trial Funnel Emails | `trial:test-funnel-emails` | Preview/send test funnel emails to a specific address |
 
 All commands support `--dry-run` and `--org=ID` options for testing.
 
@@ -153,7 +168,7 @@ All commands support `--dry-run` and `--org=ID` options for testing.
 
 ## Scheduled Tasks (Cron Jobs)
 
-Defined in `bootstrap/app.php` using `withSchedule()`. Production crontab:
+Defined in `routes/console.php` (timezone: `Asia/Manila`). Production crontab:
 
 ```bash
 * * * * * cd /path-to-project/backend && php artisan schedule:run >> /dev/null 2>&1
@@ -166,6 +181,7 @@ Defined in `bootstrap/app.php` using `withSchedule()`. Production crontab:
 | 3 | `alerts:low-stock` | Daily at **9:00 AM** | `storage/logs/low-stock-alerts.log` |
 | 4 | `alerts:overdue-invoices` | Daily at **9:30 AM** | `storage/logs/overdue-invoices.log` |
 | 5 | `alerts:due-date --days=1` | Daily at **2:00 PM** | `storage/logs/due-date-reminders.log` |
+| 6 | `trial:send-funnel-emails` | Daily at **9:00 AM** | `storage/logs/trial-funnel.log` |
 
 ### Manual Testing Commands
 
@@ -205,7 +221,7 @@ php artisan plan:sync-features --org=1
 
 ---
 
-## API Route Groups (133 routes)
+## API Route Groups (124 routes)
 
 All routes are in `routes/api.php`. Protected routes use Sanctum + middleware stack:
 
@@ -226,8 +242,8 @@ auth:sanctum → check.subscription → load.org.settings → module.guards
 | **Usage** | CRUD + `/client-summary`, `/statistics`, `/validate` |
 | **Reports** | `/sales-summary`, `/revenue-summary`, `/inventory-status`, `/top-products`, `/top-clients`, `/top-sales`, `/customers-insights`, `/low-stock-alert` |
 | **Settings** | Get/update + `/features`, `/inventory-mode`, `/reset`, `/validate` |
-| **Plans** | List, current, comparison, check-feature, reports, upgrade, switch-dev |
-| **Subscription** | `/status`, `/checkout`, `/cancel`, simulate (dev) |
+| **Plans** | List, current, comparison, check-feature |
+| **Subscription** | `/status`, `/checkout`, `/cancel`, `/start-trial`, `/verify-payment`, `/webhook` |
 | **Notifications** | List, `/unread-count`, `/{id}/read`, `/read-all` |
 | **Import** | `/preview`, `/detect-mapping`, `/fields/{type}`, `/mapped/{type}`, templates |
 | **Users** | CRUD + `/roles`, `/{id}/resend-invite` |
@@ -235,9 +251,9 @@ auth:sanctum → check.subscription → load.org.settings → module.guards
 
 ---
 
-## Database Schema (17 tables)
+## Database Schema (18 tables)
 
-`users`, `orgs`, `org_settings`, `clients`, `inventory`, `inventory_movements`, `invoices`, `invoice_lines`, `invoice_audit`, `invoice_email_log`, `invoice_templates`, `payments`, `service_usage_log`, `notifications`, `personal_access_tokens`, `password_resets`, `migrations`, `failed_jobs`
+`users`, `orgs`, `org_settings`, `clients`, `inventory`, `inventory_movements`, `invoices`, `invoice_lines`, `invoice_audit`, `invoice_email_log`, `invoice_templates`, `payments`, `service_usage_log`, `notifications`, `trial_funnel_emails`, `personal_access_tokens`, `password_resets`, `failed_jobs`
 
 ---
 
