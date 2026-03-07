@@ -8,6 +8,7 @@
         <nav class="legal-nav">
           <router-link to="/terms" class="legal-link">Terms of Service</router-link>
           <router-link to="/privacy" class="legal-link active">Privacy Policy</router-link>
+          <router-link to="/return-refund" class="legal-link">Return &amp; Refund</router-link>
           <router-link v-if="authStore.isAuthenticated" to="/" class="legal-link legal-cta">Dashboard</router-link>
           <router-link v-else to="/register" class="legal-link legal-cta">Sign Up Free</router-link>
         </nav>
@@ -17,7 +18,7 @@
     <main class="legal-content">
       <div class="legal-container">
         <h1>Privacy Policy</h1>
-        <p class="last-updated">Last updated: February 2026</p>
+        <p class="last-updated">Last updated: March 2026</p>
         <p class="intro">This Privacy Policy explains how GoSevia collects, uses, and protects your personal information.</p>
 
         <section>
@@ -117,6 +118,7 @@
         <div class="legal-footer-links">
           <router-link to="/terms">Terms of Service</router-link>
           <router-link to="/privacy">Privacy Policy</router-link>
+          <router-link to="/return-refund">Return &amp; Refund</router-link>
         </div>
       </div>
     </footer>

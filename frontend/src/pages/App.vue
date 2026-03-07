@@ -180,7 +180,7 @@ const { isDark, initTheme, toggleTheme } = useTheme()
 // Auth pages: no navbar, locked viewport (login, register, etc.)
 const AUTH_ROUTES = ['/login', '/register', '/forgot-password', '/reset-password']
 // Legal pages: no navbar, but scrollable
-const LEGAL_ROUTES = ['/terms', '/privacy']
+const LEGAL_ROUTES = ['/terms', '/privacy', '/return-refund']
 
 const isAuthPage = computed(() => 
   AUTH_ROUTES.some(path => route.path.startsWith(path))

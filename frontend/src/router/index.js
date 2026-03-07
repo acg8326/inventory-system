@@ -114,6 +114,11 @@ const routes = [
     name: 'PrivacyPolicy',
     component: () => import('../pages/PrivacyPolicy.vue')
   },
+  {
+    path: '/return-refund',
+    name: 'ReturnRefundPolicy',
+    component: () => import('../pages/ReturnRefundPolicy.vue')
+  },
 
   // Catch all route
   {

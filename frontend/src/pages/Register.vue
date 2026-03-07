@@ -471,6 +471,17 @@
         </div>
 
       </div>
+
+      <!-- Legal Footer -->
+      <footer class="register-footer">
+        <div class="register-footer-inner">
+          <router-link to="/terms">Terms of Service</router-link>
+          <span class="footer-dot">·</span>
+          <router-link to="/privacy">Privacy Policy</router-link>
+          <span class="footer-dot">·</span>
+          <router-link to="/return-refund">Return &amp; Refund</router-link>
+        </div>
+      </footer>
     </div>
 
   </div>
@@ -842,11 +853,13 @@ onMounted(() => document.getElementById('name')?.focus())
 
 /* ─── RIGHT PANEL ─── */
 .right-panel {
+  position: relative;
   background: #fafafa;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 32px 48px;
+  padding-bottom: 52px;
   height: 100vh;
   overflow: hidden;
 }
@@ -1207,6 +1220,34 @@ onMounted(() => document.getElementById('name')?.focus())
 
 .confirm-actions { display: flex; gap: 10px; padding: 20px 24px; }
 
+/* ─── Register Footer ─── */
+.register-footer {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 14px 24px;
+  text-align: center;
+  z-index: 20;
+}
+.register-footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 11.5px;
+}
+.register-footer-inner a {
+  color: #9ca3af;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.register-footer-inner a:hover { color: #e8674a; }
+.footer-dot {
+  color: #d1d5db;
+  font-size: 10px;
+}
+
 /* ─── RESPONSIVE ─── */
 @media (min-width: 1400px) {
   .hero-title { font-size: 38px; }
@@ -1249,5 +1290,7 @@ onMounted(() => document.getElementById('name')?.focus())
   .right-panel { padding: 24px 16px; }
   .form-header h2 { font-size: 24px; }
   .input-wrap input { font-size: 16px; }
+  .register-footer-inner { flex-direction: column; gap: 6px; text-align: center; }
+  .footer-dot { display: none; }
 }
 </style>
