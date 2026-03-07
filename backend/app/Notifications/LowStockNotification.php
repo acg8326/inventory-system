@@ -47,7 +47,7 @@ class LowStockNotification extends Notification
      */
     public function toArray($notifiable): array
     {
-        $threshold = $this->inventory->reorder_level;
+        $threshold = $this->getEffectiveThreshold($notifiable);
 
         return [
             'type' => 'low_stock',
@@ -68,7 +68,8 @@ class LowStockNotification extends Notification
      */
     public function toMail($notifiable): MailMessage
     {
-        $threshold = $this->inventory->reorder_level;
+        $threshold = $this->getEffectiveThreshold($notifiable);
+        $orgName = $notifiable->org->name ?? 'Your Organization';
 
         $subject = $this->currentQuantity <= 0
             ? "⚠️ Out of Stock: {$this->inventory->name}"
@@ -76,11 +77,27 @@ class LowStockNotification extends Notification
 
         return (new MailMessage)
             ->subject($subject)
-            ->greeting("Low Stock Alert")
-            ->line("**{$this->inventory->name}** (SKU: {$this->inventory->sku})")
-            ->line("Current quantity: **{$this->currentQuantity}**")
-            ->line("Reorder threshold: **{$threshold}**")
-            ->action('View Inventory', url('/inventory'))
-            ->line('Please restock this item as soon as possible.');
+            ->view('emails.low-stock-alert', [
+                'orgName' => $orgName,
+                'itemCount' => 1,
+                'criticalCount' => $this->currentQuantity <= 0 ? 1 : 0,
+                'items' => [[
+                    'name' => $this->inventory->name,
+                    'sku' => $this->inventory->sku,
+                    'qty_on_hand' => $this->currentQuantity,
+                    'reorder_point' => $threshold,
+                ]],
+            ]);
+    }
+
+    /**
+     * Get the effective reorder threshold — item's own or global fallback.
+     */
+    private function getEffectiveThreshold($notifiable): int
+    {
+        $globalThreshold = \App\Models\OrgSetting::where('org_id', $notifiable->org_id)
+            ->value('default_low_stock_threshold') ?? 0;
+
+        return $this->inventory->getEffectiveReorderLevel($globalThreshold);
     }
 }

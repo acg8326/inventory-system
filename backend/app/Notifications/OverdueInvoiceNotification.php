@@ -71,8 +71,9 @@ class OverdueInvoiceNotification extends Notification
     {
         $invoiceNumber = $this->invoice->invoice_number ?? 'N/A';
         $clientName = $this->invoice->client_name ?? 'Unknown Client';
-        $grandTotal = $this->invoice->grand_total ?? 0;
+        $grandTotal = number_format($this->invoice->grand_total ?? 0, 2);
         $dueDate = $this->invoice->due_date ?? 'N/A';
+        $org = $notifiable->org;
 
         $subject = $this->daysOverdue >= 30
             ? "🚨 Critically Overdue: Invoice #{$invoiceNumber} ({$this->daysOverdue} days)"
@@ -80,12 +81,18 @@ class OverdueInvoiceNotification extends Notification
 
         return (new MailMessage)
             ->subject($subject)
-            ->greeting("Overdue Invoice Alert")
-            ->line("**Invoice #{$invoiceNumber}** for **{$clientName}**")
-            ->line("Amount: **₱" . number_format($grandTotal, 2) . "**")
-            ->line("Due Date: **{$dueDate}**")
-            ->line("Days Overdue: **{$this->daysOverdue}**")
-            ->action('View Invoices', url('/invoices'))
-            ->line('Please follow up with the client to collect payment.');
+            ->view('emails.due-date-reminder', [
+                'isOverdue' => true,
+                'daysRemaining' => $this->daysOverdue,
+                'clientName' => $clientName,
+                'invoiceNumber' => $invoiceNumber,
+                'currency' => '₱',
+                'grandTotal' => $grandTotal,
+                'dueDate' => $dueDate,
+                'orgName' => $org->name ?? 'GoSevia',
+                'paymentUrl' => config('app.frontend_url', 'http://localhost:5173') . '/invoices',
+                'orgEmail' => $org->email ?? null,
+                'orgPhone' => $org->phone ?? null,
+            ]);
     }
 }

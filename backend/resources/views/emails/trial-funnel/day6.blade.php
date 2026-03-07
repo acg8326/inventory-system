@@ -5,25 +5,25 @@
 @section('heading', 'See how your business is performing')
 
 @section('body')
-<p>Hi {{ $userName }},</p>
+<p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.7;">Hi {{ $userName }},</p>
 
-<p>Your dashboard gives you a quick overview of what's happening in your business.</p>
+<p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.7;">Your dashboard gives you a quick overview of what's happening in your business.</p>
 
-<p>Inside GoSevia you can easily see:</p>
+<p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.7;">Inside GoSevia you can easily see:</p>
 
-<ul>
-    <li>Revenue summaries</li>
-    <li>Inventory status</li>
-    <li>Top products</li>
-    <li>Top clients</li>
-    <li>Low stock alerts</li>
+<ul style="margin:0 0 16px;padding-left:20px;">
+    <li style="margin-bottom:8px;font-size:15px;color:#374151;">Revenue summaries</li>
+    <li style="margin-bottom:8px;font-size:15px;color:#374151;">Inventory status</li>
+    <li style="margin-bottom:8px;font-size:15px;color:#374151;">Top products</li>
+    <li style="margin-bottom:8px;font-size:15px;color:#374151;">Top clients</li>
+    <li style="margin-bottom:8px;font-size:15px;color:#374151;">Low stock alerts</li>
 </ul>
 
-<p>Instead of checking multiple files, everything is in one place.</p>
+<p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.7;">Instead of checking multiple files, everything is in one place.</p>
 
-<p>Take a look at your dashboard today.</p>
+<p style="margin:0 0 16px;font-size:15px;color:#374151;line-height:1.7;">Take a look at your dashboard today.</p>
 
-<div class="btn-wrap">
-    <a href="{{ $frontendUrl }}/" class="btn">Open dashboard</a>
+<div style="text-align:center;margin:24px 0;">
+    <a href="{{ $frontendUrl }}/" style="display:inline-block;background:#e8674a;color:#ffffff;padding:14px 32px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px;">Open dashboard →</a>
 </div>
 @endsection

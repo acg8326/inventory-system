@@ -1,131 +1,147 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" xmlns:v="urn:schemas-microsoft-com:vml">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light">
     <title>Trial Expiring Soon</title>
-    <style>
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
-            line-height: 1.6;
-            color: #333;
-            max-width: 600px;
-            margin: 0 auto;
-            padding: 20px;
-            background-color: #f5f5f5;
-        }
-        .container {
-            background: white;
-            border-radius: 8px;
-            padding: 30px;
-            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-        }
-        .header {
-            text-align: center;
-            border-bottom: 2px solid #f0f0f0;
-            padding-bottom: 20px;
-            margin-bottom: 20px;
-        }
-        .header h1 { color: #1f2937; font-size: 22px; margin: 0; }
-        .alert-icon { font-size: 48px; margin-bottom: 12px; }
-        .content { padding: 10px 0; }
-        .countdown-box {
-            background: #fef3c7;
-            border: 1px solid #fcd34d;
-            border-radius: 8px;
-            padding: 20px;
-            text-align: center;
-            margin: 20px 0;
-        }
-        .countdown-number {
-            font-size: 48px;
-            font-weight: 700;
-            color: #92400e;
-            display: block;
-            line-height: 1;
-        }
-        .countdown-label { font-size: 14px; color: #92400e; }
-        .plans-grid {
-            display: flex;
-            gap: 16px;
-            margin: 24px 0;
-        }
-        .plan-box {
-            flex: 1;
-            border: 1px solid #e5e7eb;
-            border-radius: 8px;
-            padding: 16px;
-            text-align: center;
-        }
-        .plan-box.highlight { border-color: #3b82f6; background: #eff6ff; }
-        .plan-name { font-weight: 600; font-size: 16px; margin-bottom: 4px; }
-        .plan-price { font-size: 22px; font-weight: 700; color: #111827; }
-        .plan-price span { font-size: 13px; font-weight: 400; color: #6b7280; }
-        .btn {
-            display: inline-block;
-            background: #3b82f6;
-            color: white;
-            padding: 14px 32px;
-            border-radius: 6px;
-            text-decoration: none;
-            font-weight: 600;
-            font-size: 16px;
-        }
-        .footer {
-            text-align: center;
-            margin-top: 30px;
-            padding-top: 20px;
-            border-top: 1px solid #f0f0f0;
-            color: #9ca3af;
-            font-size: 12px;
-        }
-    </style>
+    <!--[if mso]>
+    <style>table,td,th{font-family:Arial,Helvetica,sans-serif !important}</style>
+    <![endif]-->
 </head>
-<body>
-    <div class="container">
-        <div class="header">
-            <div class="alert-icon">⏰</div>
-            <h1>Your Trial is Ending Soon</h1>
-        </div>
+<body style="margin:0;padding:0;background-color:#f0f2f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Oxygen,Ubuntu,sans-serif;-webkit-font-smoothing:antialiased;">
 
-        <div class="content">
-            <p>Hi {{ $org['admin_name'] ?? 'there' }},</p>
-            <p>Your GoSevia free trial for <strong>{{ $org['name'] ?? 'your organization' }}</strong> is ending soon.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f0f2f5;">
+        <tr>
+            <td align="center" style="padding:32px 16px;">
 
-            <div class="countdown-box">
-                <span class="countdown-number">{{ $daysRemaining }}</span>
-                <span class="countdown-label">{{ $daysRemaining === 1 ? 'day' : 'days' }} remaining</span>
-            </div>
+                <table role="presentation" width="560" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,0.08);">
 
-            <p>Subscribe now to keep access to all your data — invoices, inventory, clients, and reports.</p>
+                    <!-- Brand Header -->
+                    <tr>
+                        <td style="background:#1a1a2e;padding:24px 40px;text-align:center;">
+                            <span style="font-size:22px;font-weight:700;color:#ffffff;letter-spacing:-0.5px;">GoSevia</span>
+                            <span style="color:#e8674a;font-size:16px;margin-left:2px;">▶</span>
+                        </td>
+                    </tr>
 
-            <div class="plans-grid">
-                <div class="plan-box">
-                    <div class="plan-name">Basic</div>
-                    <div class="plan-price">₱2,499<span>/mo</span></div>
-                </div>
-                <div class="plan-box highlight">
-                    <div class="plan-name">Growth</div>
-                    <div class="plan-price">₱3,999<span>/mo</span></div>
-                </div>
-            </div>
+                    <!-- Icon + Heading -->
+                    <tr>
+                        <td style="padding:40px 40px 0;text-align:center;">
+                            <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto;">
+                                <tr>
+                                    <td style="background:#fef3c7;border-radius:50%;width:64px;height:64px;text-align:center;vertical-align:middle;">
+                                        <span style="font-size:30px;line-height:64px;">⏰</span>
+                                    </td>
+                                </tr>
+                            </table>
+                            <h1 style="font-size:22px;font-weight:700;color:#1a1a2e;margin:16px 0 0;">Your Trial is Ending Soon</h1>
+                        </td>
+                    </tr>
 
-            <p style="text-align: center;">
-                <a href="{{ config('app.frontend_url', 'http://localhost:5173') }}/settings" class="btn">
-                    Subscribe Now
-                </a>
-            </p>
+                    <!-- Body -->
+                    <tr>
+                        <td style="padding:24px 40px 0;font-size:15px;line-height:1.6;color:#374151;">
+                            Hi {{ $org['admin_name'] ?? 'there' }},
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding:8px 40px 0;font-size:15px;line-height:1.6;color:#374151;">
+                            Your GoSevia free trial for <strong style="color:#1a1a2e;">{{ $org['name'] ?? 'your organization' }}</strong> is ending soon.
+                        </td>
+                    </tr>
 
-            <p style="font-size: 13px; color: #6b7280;">
-                If you don't subscribe before your trial ends, your account will be restricted. 
-                Your data will not be deleted — you can subscribe at any time to regain full access.
-            </p>
-        </div>
+                    <!-- Countdown -->
+                    <tr>
+                        <td style="padding:24px 40px 0;">
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                                <tr>
+                                    <td style="background:#fef3c7;border:1px solid #fcd34d;border-radius:10px;padding:24px;text-align:center;">
+                                        <div style="font-size:48px;font-weight:700;color:#92400e;line-height:1;">{{ $daysRemaining }}</div>
+                                        <div style="font-size:14px;color:#92400e;margin-top:4px;">{{ $daysRemaining === 1 ? 'day' : 'days' }} remaining</div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
 
-        <div class="footer">
-            <p>{{ $org['name'] ?? 'GoSevia' }} — Powered by GoSevia</p>
-            <p>If you have any questions, contact us at support@gosevia.com</p>
-        </div>
-    </div>
+                    <tr>
+                        <td style="padding:20px 40px 0;font-size:15px;line-height:1.6;color:#374151;">
+                            Subscribe now to keep access to all your data — invoices, inventory, clients, and reports.
+                        </td>
+                    </tr>
+
+                    <!-- Plans -->
+                    <tr>
+                        <td style="padding:24px 40px 0;">
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                                <tr>
+                                    <td width="48%" style="border:1px solid #e5e7eb;border-radius:8px;padding:16px;text-align:center;vertical-align:top;">
+                                        <div style="font-weight:600;font-size:16px;color:#1a1a2e;margin-bottom:4px;">Basic</div>
+                                        <div style="font-size:22px;font-weight:700;color:#1a1a2e;">₱2,499<span style="font-size:13px;font-weight:400;color:#6b7280;">/mo</span></div>
+                                    </td>
+                                    <td width="4%"></td>
+                                    <td width="48%" style="border:2px solid #e8674a;border-radius:8px;padding:16px;text-align:center;background:#fff7f5;vertical-align:top;">
+                                        <div style="font-weight:600;font-size:16px;color:#1a1a2e;margin-bottom:4px;">Growth</div>
+                                        <div style="font-size:22px;font-weight:700;color:#e8674a;">₱3,999<span style="font-size:13px;font-weight:400;color:#6b7280;">/mo</span></div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+
+                    <!-- CTA -->
+                    <tr>
+                        <td style="padding:28px 40px 0;text-align:center;">
+                            <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto;">
+                                <tr>
+                                    <td style="background:#e8674a;border-radius:8px;">
+                                        <a href="{{ config('app.frontend_url', 'http://localhost:5173') }}/settings" style="display:inline-block;padding:14px 36px;font-size:15px;font-weight:600;color:#ffffff;text-decoration:none;">
+                                            Subscribe Now →
+                                        </a>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+
+                    <!-- Fine print -->
+                    <tr>
+                        <td style="padding:20px 40px 0;font-size:13px;color:#9ca3af;line-height:1.6;">
+                            If you don't subscribe before your trial ends, your account will be restricted.
+                            Your data will not be deleted — you can subscribe at any time to regain full access.
+                        </td>
+                    </tr>
+
+                    <!-- Footer -->
+                    <tr>
+                        <td style="padding:32px 40px 28px;">
+                            <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+                                <tr>
+                                    <td style="border-top:1px solid #f0f0f0;padding-top:20px;text-align:center;">
+                                        <span style="font-size:14px;font-weight:700;color:#1a1a2e;">GoSevia</span>
+                                        <span style="color:#e8674a;font-size:11px;">▶</span>
+                                        <br>
+                                        <span style="font-size:12px;color:#9ca3af;line-height:1.8;">
+                                            Questions? <a href="mailto:support@gosevia.com" style="color:#e8674a;text-decoration:none;">support@gosevia.com</a>
+                                        </span>
+                                        <br>
+                                        <span style="font-size:11px;color:#d1d5db;">
+                                            <a href="{{ config('app.frontend_url', 'http://localhost:5173') }}/terms" style="color:#9ca3af;text-decoration:none;">Terms</a>
+                                            &nbsp;·&nbsp;
+                                            <a href="{{ config('app.frontend_url', 'http://localhost:5173') }}/privacy" style="color:#9ca3af;text-decoration:none;">Privacy</a>
+                                        </span>
+                                    </td>
+                                </tr>
+                            </table>
+                        </td>
+                    </tr>
+
+                </table>
+
+            </td>
+        </tr>
+    </table>
+
 </body>
 </html>
