@@ -27,9 +27,15 @@ class OrgController extends Controller
             ], 404);
         }
         
+        // Build a proper logo URL from logo_path
+        $orgData = (array) $org;
+        if (!empty($org->logo_path)) {
+            $orgData['logo_url'] = url('storage/' . $org->logo_path);
+        }
+        
         return response()->json([
             'success' => true,
-            'data' => $org
+            'data' => $orgData
         ]);
     }
 
@@ -61,9 +67,14 @@ class OrgController extends Controller
             ], 404);
         }
         
+        $orgData = (array) $org;
+        if (!empty($org->logo_path)) {
+            $orgData['logo_url'] = url('storage/' . $org->logo_path);
+        }
+        
         return response()->json([
             'success' => true,
-            'data' => $org
+            'data' => $orgData
         ]);
     }
 
@@ -84,7 +95,7 @@ class OrgController extends Controller
             'email' => 'nullable|email|max:255',
             'tin' => 'nullable|string|max:50',
             'website' => 'nullable|url|max:255',
-            'logo' => 'nullable|image|mimes:png,jpg,jpeg,gif|max:2048',
+            'logo' => 'nullable|file|mimes:png,jpg,jpeg,gif,svg|max:2048',
         ]);
         
         $updateData = [
@@ -110,7 +121,7 @@ class OrgController extends Controller
             // Store new logo
             $path = $logo->store('logos/' . $orgId, 'public');
             $updateData['logo_path'] = $path;
-            $updateData['logo_url'] = Storage::disk('public')->url($path);
+            $updateData['logo_url'] = null; // We generate URLs dynamically now
         } elseif ($request->input('remove_logo') === 'true') {
             // Remove existing logo
             $currentOrg = DB::table('orgs')->where('id', $orgId)->first();
@@ -136,7 +147,7 @@ class OrgController extends Controller
                 'email' => $updatedOrg->email,
                 'tin' => $updatedOrg->tin,
                 'website' => $updatedOrg->website,
-                'logo_url' => $updatedOrg->logo_url ?? null,
+                'logo_url' => $updatedOrg->logo_path ? url('storage/' . $updatedOrg->logo_path) : null,
             ]
         ]);
     }

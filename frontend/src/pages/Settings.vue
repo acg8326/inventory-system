@@ -5,8 +5,7 @@
         <!-- Settings Navigation Sidebar -->
         <div class="settings-sidebar">
           <div class="brand-section">
-            <div class="brand-logo"></div>
-            <span class="brand-name">GoSevia</span>
+            <img src="@/assets/logo-removebg-white.png" alt="GoSevia" class="settings-brand-logo" />
           </div>
           
           <!-- Organization Section -->
@@ -1031,6 +1030,7 @@
                       <div class="um-name">
                         {{ user.name }}
                         <span v-if="user.email === userProfile.email" class="um-you-tag">You</span>
+                        <span v-if="user.status === 'pending'" class="um-pending-tag">Pending</span>
                       </div>
                       <div class="um-email">{{ user.email }}</div>
                     </div>
@@ -1042,6 +1042,16 @@
                     
                     <!-- Role selector for other users -->
                     <template v-else>
+                      <button
+                        v-if="user.status === 'pending'"
+                        class="um-btn-resend"
+                        @click="resendInvitation(user)"
+                        title="Resend invitation email"
+                        :disabled="resendingInvite === user.id"
+                      >
+                        <i class="bi bi-envelope-arrow-up"></i>
+                        {{ resendingInvite === user.id ? 'Sending...' : 'Resend' }}
+                      </button>
                       <select 
                         :value="user.role"
                         @change="promptRoleChange(user, $event.target.value); $event.target.value = user.role"
@@ -1588,7 +1598,7 @@
     </div>
 
     <!-- Add User Modal -->
-    <div v-if="showUserModal" class="modal-overlay" @click.self="closeUserModal">
+    <div v-if="showUserModal" class="modal-overlay">
       <div class="modal-container user-modal">
         <div class="modal-header">
           <h2>{{ editingUser ? 'Edit User' : 'Add New User' }}</h2>
@@ -1602,31 +1612,17 @@
             {{ error }}
           </div>
           
-          <!-- Success message with temporary password -->
-          <div v-if="temporaryPassword" class="temp-password-alert">
-            <div class="alert-icon">✅</div>
-            <div class="alert-content">
-              <h4>User Created Successfully!</h4>
-              <p>Share these credentials securely with the new user:</p>
-              <div class="credentials-box">
-                <div class="credential-item">
-                  <label>Email:</label>
-                  <span>{{ userForm.email }}</span>
-                </div>
-                <div class="credential-item">
-                  <label>Temporary Password:</label>
-                  <code class="password-display">{{ temporaryPassword }}</code>
-                  <button class="btn-copy" @click="copyPassword" title="Copy password">
-                    📋
-                  </button>
-                </div>
-              </div>
-              <p class="password-notice">⚠️ The user should change this password after first login.</p>
+          <!-- Success Message (after user creation) -->
+          <div v-if="invitationSent" class="tp-success-box">
+            <div class="tp-success-header">
+              <svg class="tp-check-icon" width="20" height="20" viewBox="0 0 20 20" fill="none"><circle cx="10" cy="10" r="9" fill="#16a34a"/><path d="M6.5 10.5l2.5 2.5 5-5" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span>User created & invitation email sent!</span>
             </div>
+            <p class="tp-success-desc">An invitation email has been sent to <strong>{{ userForm.email }}</strong>. The user will receive a link to set up their password.</p>
           </div>
           
           <!-- User Form -->
-          <div v-else>
+          <div v-if="!invitationSent">
             <div class="form-group">
               <label for="user-name">Full Name *</label>
               <input 
@@ -1645,7 +1641,7 @@
                 type="email" 
                 id="user-email"
                 v-model="userForm.email"
-                placeholder="user@company.com"
+                placeholder="juandelacruz@gmail.com"
                 class="form-control"
                 required
                 :disabled="editingUser"
@@ -1680,30 +1676,25 @@
             </div>
             
             <div v-if="!editingUser" class="form-group">
-              <label for="user-password">Password (Optional)</label>
-              <input 
-                type="password" 
-                id="user-password"
-                v-model="userForm.password"
-                placeholder="Leave blank to auto-generate"
-                class="form-control"
-              />
-              <small class="form-hint">If left blank, a secure password will be generated automatically.</small>
+              <div class="invite-note">
+                <i class="bi bi-envelope-check"></i>
+                <span>An invitation email will be sent to this address. The user will set their own password.</span>
+              </div>
             </div>
           </div>
         </div>
         
         <div class="modal-footer">
           <button class="btn btn-secondary" @click="closeUserModal">
-            {{ temporaryPassword ? 'Close' : 'Cancel' }}
+            {{ invitationSent ? 'Close' : 'Cancel' }}
           </button>
           <button 
-            v-if="!temporaryPassword"
+            v-if="!invitationSent"
             class="btn btn-primary" 
             @click="saveUser"
             :disabled="savingUser || !userForm.name || !userForm.email"
           >
-            {{ savingUser ? 'Saving...' : (editingUser ? 'Update User' : 'Add User') }}
+            {{ savingUser ? 'Sending Invite...' : (editingUser ? 'Update User' : 'Send Invitation') }}
           </button>
         </div>
       </div>
@@ -1791,7 +1782,8 @@ const userForm = ref({
   password: ''
 })
 const editingUser = ref(null)
-const temporaryPassword = ref(null)
+const invitationSent = ref(false)
+const resendingInvite = ref(null)
 
 // Role permissions state
 const rolePermissions = ref({
@@ -2571,14 +2563,14 @@ function showAddUserModal() {
     password: ''
   }
   editingUser.value = null
-  temporaryPassword.value = null
+  invitationSent.value = false
   showUserModal.value = true
 }
 
 function closeUserModal() {
   showUserModal.value = false
   editingUser.value = null
-  temporaryPassword.value = null
+  invitationSent.value = false
   error.value = null
   userForm.value = {
     name: '',
@@ -2599,11 +2591,6 @@ async function saveUser() {
       role: userForm.value.role
     }
     
-    // Only include password if provided
-    if (userForm.value.password) {
-      userData.password = userForm.value.password
-    }
-    
     if (editingUser.value) {
       // Update existing user
       const response = await ApiService.updateUser(editingUser.value.id, userData)
@@ -2611,15 +2598,10 @@ async function saveUser() {
       closeUserModal()
       await loadUsers()
     } else {
-      // Create new user
+      // Create new user — invitation email is sent automatically
       const response = await ApiService.createUser(userData)
-      
-      if (response.temporary_password) {
-        temporaryPassword.value = response.temporary_password
-      } else {
-        showSuccessMessage('User created successfully!')
-        closeUserModal()
-      }
+      invitationSent.value = true
+      showSuccessMessage('User created & invitation email sent to ' + userForm.value.email)
       await loadUsers()
     }
   } catch (err) {
@@ -2650,6 +2632,20 @@ async function updateUserRole(user, newRole) {
   }
 }
 
+async function resendInvitation(user) {
+  try {
+    resendingInvite.value = user.id
+    await ApiService.resendUserInvite(user.id)
+    showSuccessMessage(`Invitation email resent to ${user.email}`)
+  } catch (err) {
+    console.error('Failed to resend invitation:', err)
+    const msg = err.response?.data?.message || err.response?.data?.error || 'Failed to resend invitation'
+    showErrorMessage(msg)
+  } finally {
+    resendingInvite.value = null
+  }
+}
+
 function promptRoleChange(user, newRole) {
   if (newRole === user.role) return
   roleChangeTarget.value = { user, newRole }
@@ -2673,13 +2669,6 @@ async function confirmDeleteUser(user) {
   } catch (err) {
     console.error('Failed to delete user:', err)
     error.value = err.response?.data?.message || 'Failed to remove user'
-  }
-}
-
-function copyPassword() {
-  if (temporaryPassword.value) {
-    navigator.clipboard.writeText(temporaryPassword.value)
-    showSuccessMessage('Password copied to clipboard!')
   }
 }
 
@@ -2801,19 +2790,10 @@ onMounted(() => {
   font-size: 18px;
 }
 
-.brand-logo {
-  width: 28px;
-  height: 28px;
-  background: rgba(232, 103, 74, 0.2);
-  border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.brand-logo::before {
-  content: '🏢';
-  font-size: 14px;
+.settings-brand-logo {
+  height: 50px;
+  width: auto;
+  object-fit: contain;
 }
 
 /* Navigation Sections */
@@ -3948,6 +3928,153 @@ input:checked + .toggle-slider:before {
   background: #fef4f2;
   padding: 2px 8px;
   border-radius: 10px;
+}
+.um-pending-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #d97706;
+  background: #fef3c7;
+  padding: 2px 8px;
+  border-radius: 10px;
+}
+.um-btn-resend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
+  border: 1.5px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1e3a8a;
+  cursor: pointer;
+  transition: all 0.15s;
+  white-space: nowrap;
+}
+.um-btn-resend:hover:not(:disabled) {
+  border-color: #1e3a8a;
+  background: #eff6ff;
+}
+.um-btn-resend:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.invite-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-left: 3px solid #1e3a8a;
+  border-radius: 8px;
+  padding: 12px 14px;
+  font-size: 13px;
+  color: #1e40af;
+  line-height: 1.5;
+}
+.invite-note i {
+  font-size: 16px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* ── Temp Password Success Box ── */
+.tp-success-box {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+  padding: 20px;
+}
+.tp-success-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: #15803d;
+  font-size: 15px;
+  margin-bottom: 8px;
+}
+.tp-check-icon {
+  flex-shrink: 0;
+}
+.tp-success-desc {
+  font-size: 13px;
+  color: #4b5563;
+  margin: 0 0 16px 0;
+  line-height: 1.5;
+}
+.tp-creds {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.tp-cred-item {
+  padding: 12px 14px;
+}
+.tp-cred-item + .tp-cred-item {
+  border-top: 1px solid #f3f4f6;
+}
+.tp-cred-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #6b7280;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 4px;
+}
+.tp-cred-value {
+  font-size: 14px;
+  color: #111827;
+  word-break: break-word;
+  line-height: 1.4;
+}
+.tp-cred-mono {
+  font-family: 'SF Mono', 'Monaco', 'Inconsolata', 'Fira Mono', 'Courier New', monospace;
+  font-weight: 600;
+  letter-spacing: 0.8px;
+  background: #f9fafb;
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 4px;
+  margin-top: 2px;
+}
+.tp-copy-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px 14px;
+  background: #1e3a8a;
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.tp-copy-btn:hover {
+  background: #1e40af;
+}
+.tp-copy-btn i {
+  font-size: 14px;
+}
+
+@media (max-width: 480px) {
+  .tp-success-box {
+    padding: 14px;
+  }
+  .user-modal {
+    max-width: calc(100% - 20px) !important;
+    margin: 10px;
+  }
 }
 .um-email {
   font-size: 13px;

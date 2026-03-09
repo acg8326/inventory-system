@@ -108,6 +108,16 @@ class ApiService {
     return response.data
   }
 
+  async validateInviteToken(data) {
+    const response = await apiClient.post('/validate-invite-token', data)
+    return response.data
+  }
+
+  async setupPassword(data) {
+    const response = await apiClient.post('/setup-password', data)
+    return response.data
+  }
+
   async updateProfile(data) {
     const response = await apiClient.put('/profile', data)
     return response.data

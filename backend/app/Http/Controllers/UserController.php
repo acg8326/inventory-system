@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\StaffInvitationMail;
 use App\Models\User;
 use App\Models\Org;
 use App\Services\PlanService;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -40,7 +42,7 @@ class UserController extends Controller
         $orgId = $request->attributes->get('org_id');
         
         $users = User::where('org_id', $orgId)
-            ->select('id', 'name', 'email', 'role', 'created_at', 'updated_at')
+            ->select('id', 'name', 'email', 'role', 'status', 'invitation_sent_at', 'invitation_accepted_at', 'created_at', 'updated_at')
             ->orderBy('created_at', 'asc')
             ->get()
             ->map(function ($user) {
@@ -50,6 +52,9 @@ class UserController extends Controller
                     'email' => $user->email,
                     'role' => $user->role,
                     'role_label' => $this->getRoleLabel($user->role),
+                    'status' => $user->status ?? 'active',
+                    'invitation_sent_at' => $user->invitation_sent_at,
+                    'invitation_accepted_at' => $user->invitation_accepted_at,
                     'created_at' => $user->created_at,
                     'updated_at' => $user->updated_at,
                 ];
@@ -103,41 +108,55 @@ class UserController extends Controller
                     return $query->where('org_id', $orgId);
                 }),
             ],
-            'password' => 'nullable|string|min:8',
             'role' => 'required|in:admin,staff',
         ]);
 
-        // Generate password if not provided
-        $password = $validated['password'] ?? Str::random(12);
-        $passwordGenerated = empty($validated['password']);
+        // Generate invitation token
+        $invitationToken = Str::random(64);
 
         $user = User::create([
             'org_id' => $orgId,
             'name' => $validated['name'],
             'email' => $validated['email'],
-            'password' => $password,
+            'password' => Hash::make(Str::random(32)),
             'role' => $validated['role'],
+            'invitation_token' => $invitationToken,
+            'invitation_sent_at' => now(),
+            'invited_by' => $request->user()->id,
+            'status' => 'pending',
         ]);
 
-        $response = [
-            'message' => 'User created successfully',
+        // Send invitation email
+        $frontendUrl = config('app.frontend_url', 'http://localhost:5173');
+        $activationLink = $frontendUrl . '/setup-password?token=' . $invitationToken . '&email=' . urlencode($user->email);
+
+        try {
+            Mail::to($user->email)->send(new StaffInvitationMail(
+                $user->name,
+                $org->name,
+                $activationLink
+            ));
+        } catch (\Exception $e) {
+            Log::error('Failed to send staff invitation email', [
+                'user_id' => $user->id,
+                'email' => $user->email,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        return response()->json([
+            'message' => 'User created and invitation email sent',
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
                 'role' => $user->role,
                 'role_label' => $this->getRoleLabel($user->role),
+                'status' => $user->status,
+                'invitation_sent_at' => $user->invitation_sent_at,
                 'created_at' => $user->created_at,
             ],
-        ];
-
-        // Include temporary password if it was generated
-        if ($passwordGenerated) {
-            $response['temporary_password'] = $password;
-            $response['password_notice'] = 'A temporary password was generated. Please share it securely with the user.';
-        }
-
-        return response()->json($response, 201);
+        ], 201);
     }
 
     /**
@@ -350,18 +369,49 @@ class UserController extends Controller
             ], 404);
         }
 
-        // Generate a new temporary password
-        $tempPassword = Str::random(12);
-        $user->password = $tempPassword;
-        $user->save();
+        // Only allow resend for pending users
+        if ($user->status === 'active' && $user->invitation_accepted_at) {
+            return response()->json([
+                'error' => 'User already activated',
+                'message' => 'This user has already activated their account.',
+            ], 400);
+        }
 
-        // In a real implementation, you'd send an email here
-        // Mail::to($user->email)->send(new UserInviteMail($user, $tempPassword, $org));
+        // Generate a new invitation token
+        $invitationToken = Str::random(64);
+        $user->update([
+            'invitation_token' => $invitationToken,
+            'invitation_sent_at' => now(),
+            'status' => 'pending',
+        ]);
+
+        // Send invitation email
+        $org = Org::find($orgId);
+        $frontendUrl = config('app.frontend_url', 'http://localhost:5173');
+        $activationLink = $frontendUrl . '/setup-password?token=' . $invitationToken . '&email=' . urlencode($user->email);
+
+        try {
+            Mail::to($user->email)->send(new StaffInvitationMail(
+                $user->name,
+                $org->name,
+                $activationLink
+            ));
+        } catch (\Exception $e) {
+            Log::error('Failed to resend staff invitation email', [
+                'user_id' => $user->id,
+                'email' => $user->email,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'error' => 'Failed to send email',
+                'message' => 'The invitation was updated but the email could not be sent. Please try again.',
+            ], 500);
+        }
 
         return response()->json([
-            'message' => 'New credentials generated',
-            'temporary_password' => $tempPassword,
-            'notice' => 'Please share this password securely with the user. They should change it upon first login.',
+            'message' => 'Invitation email resent successfully',
+            'invitation_sent_at' => $user->invitation_sent_at,
         ]);
     }
 

@@ -31,6 +31,8 @@ Route::post('/register', [AuthController::class, 'register']);
 Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
 Route::post('/validate-reset-token', [AuthController::class, 'validateResetToken']);
 Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+Route::post('/validate-invite-token', [AuthController::class, 'validateInviteToken']);
+Route::post('/setup-password', [AuthController::class, 'setupPassword']);
 Route::post('/check-org-name', [AuthController::class, 'checkOrgName']);
 Route::post('/check-email', [AuthController::class, 'checkEmail']);
 
@@ -95,6 +97,7 @@ Route::middleware(['auth:sanctum', 'load.org.settings', 'check.subscription'])->
     Route::apiResource('inventory', InventoryController::class);
     Route::get('/inventory/stats/low-stock', [InventoryController::class, 'lowStock']);
     Route::prefix('inventory')->group(function () {
+        Route::get('/recent-movements', [InventoryController::class, 'recentMovements']);
         Route::get('/audit', [InventoryController::class, 'audit']);
         Route::get('/{id}/audit', [InventoryController::class, 'audit']);
         Route::post('/{id}/reconcile', [InventoryController::class, 'reconcile']);
@@ -127,9 +130,10 @@ Route::middleware(['auth:sanctum', 'load.org.settings', 'check.subscription'])->
         Route::get('/invoices/{invoice}/lines', [InvoiceLineController::class, 'index']);
     });
 
-    // Additional invoice actions (PDF, email, finalize)
+    // Additional invoice actions (PDF, email, finalize, due date)
     Route::prefix('invoices')->middleware(['module.guards', 'pricing.guards', 'plan.gate'])->group(function () {
         Route::post('/{id}/finalize', [InvoiceController::class, 'finalize']);
+        Route::put('/{id}/due-date', [InvoiceController::class, 'updateDueDate']);
         Route::get('/{id}/pdf', [InvoiceController::class, 'downloadPdf']);
         Route::get('/{id}/pdf/preview', [InvoiceController::class, 'previewPdf']);
         Route::post('/{id}/email', [InvoiceController::class, 'sendEmail']);

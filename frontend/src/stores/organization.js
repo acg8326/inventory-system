@@ -270,8 +270,8 @@ export const useOrganizationStore = defineStore('organization', () => {
     
     try {
       const response = await ApiService.getOrganizations()
-      // Assuming the API returns current organization data
-      organization.value = response.data?.[0] || response
+      // API returns { success: true, data: orgObject }
+      organization.value = response.data || response
       return { success: true, data: organization.value }
     } catch (err) {
       error.value = err.response?.data?.message || err.message || 'Failed to fetch organization'
@@ -286,10 +286,9 @@ export const useOrganizationStore = defineStore('organization', () => {
     error.value = null
     
     try {
-      // Assuming we have the organization ID
-      const orgId = organization.value?.id || 1
-      const response = await ApiService.updateOrganization(orgId, orgData)
-      organization.value = { ...organization.value, ...orgData }
+      const response = await ApiService.updateOrganization(orgData)
+      // Refresh org data from server after update
+      await fetchOrganization()
       return { success: true, data: response }
     } catch (err) {
       error.value = err.response?.data?.message || err.message || 'Failed to update organization'

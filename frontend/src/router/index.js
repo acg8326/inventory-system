@@ -40,6 +40,12 @@ const routes = [
     component: () => import('../pages/ResetPassword.vue'),
     meta: { requiresGuest: true }
   },
+  {
+    path: '/setup-password',
+    name: 'SetupPassword',
+    component: () => import('../pages/SetupPassword.vue'),
+    meta: { requiresGuest: true }
+  },
   
   // Protected routes
   { 

@@ -3,7 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Mail\TrialFunnelMail;
+use App\Mail\StaffInvitationMail;
+use App\Mail\AccountActivatedMail;
+use App\Mail\StaffJoinedNotificationMail;
 use App\Models\User;
+use App\Models\Org;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -26,6 +30,13 @@ class AuthController extends Controller
         if (! $user || ! Hash::check($request->password, $user->password)) {
             throw ValidationException::withMessages([
                 'email' => ['The provided credentials are incorrect.'],
+            ]);
+        }
+
+        // Prevent login for pending users who haven't set their password yet
+        if ($user->status === 'pending') {
+            throw ValidationException::withMessages([
+                'email' => ['Your account is not yet activated. Please check your email for the invitation link to set up your password.'],
             ]);
         }
 
@@ -354,6 +365,130 @@ class AuthController extends Controller
         ]);
     }
 
+    /**
+     * Validate an invitation token for the setup-password page.
+     */
+    public function validateInviteToken(Request $request)
+    {
+        $request->validate([
+            'email' => 'required|email',
+            'token' => 'required|string',
+        ]);
+
+        $user = User::where('email', $request->email)
+            ->where('invitation_token', $request->token)
+            ->first();
+
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid or expired invitation link. Please ask your administrator to resend the invitation.',
+            ], 400);
+        }
+
+        if ($user->status === 'active' && $user->invitation_accepted_at) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This invitation has already been accepted. You can log in with your credentials.',
+            ], 400);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Invitation token is valid.',
+            'user_name' => $user->name,
+        ]);
+    }
+
+    /**
+     * Setup password for an invited user (activate their account).
+     */
+    public function setupPassword(Request $request)
+    {
+        $request->validate([
+            'email' => 'required|email',
+            'token' => 'required|string',
+            'password' => 'required|string|min:8|confirmed',
+        ]);
+
+        $user = User::where('email', $request->email)
+            ->where('invitation_token', $request->token)
+            ->first();
+
+        if (!$user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Invalid or expired invitation link. Please ask your administrator to resend the invitation.',
+            ], 400);
+        }
+
+        if ($user->status === 'active' && $user->invitation_accepted_at) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This account has already been activated. You can log in with your credentials.',
+            ], 400);
+        }
+
+        // Activate the account
+        $user->update([
+            'password' => $request->password,
+            'invitation_token' => null,
+            'invitation_accepted_at' => now(),
+            'status' => 'active',
+        ]);
+
+        $frontendUrl = config('app.frontend_url', 'http://localhost:5173');
+        $loginLink = $frontendUrl . '/login';
+        $org = Org::find($user->org_id);
+        $companyName = $org->name ?? 'GoSevia';
+
+        // Email 1: Send "Account Activated" email to the staff member
+        try {
+            Mail::to($user->email)->send(new AccountActivatedMail(
+                $user->name,
+                $companyName,
+                $loginLink
+            ));
+        } catch (\Exception $e) {
+            \Log::error('Failed to send account activated email', [
+                'user_id' => $user->id,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        // Email 2: Notify the admin who invited this user
+        if ($user->invited_by) {
+            $admin = User::find($user->invited_by);
+            if ($admin) {
+                try {
+                    $settingsLink = $frontendUrl . '/settings';
+                    Mail::to($admin->email)->send(new StaffJoinedNotificationMail(
+                        $admin->name,
+                        $user->name,
+                        $settingsLink
+                    ));
+                } catch (\Exception $e) {
+                    \Log::error('Failed to send staff joined notification to admin', [
+                        'admin_id' => $admin->id,
+                        'staff_id' => $user->id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+        }
+
+        \Log::info('Staff account activated', [
+            'user_id' => $user->id,
+            'email' => $user->email,
+            'invited_by' => $user->invited_by,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Your account has been activated successfully. You can now log in.',
+        ]);
+    }
+
     public function updateProfile(Request $request)
     {
         $request->validate([
@@ -420,10 +555,10 @@ class AuthController extends Controller
             ->whereColumn('qty_on_hand', '<=', 'reorder_level')
             ->count();
 
-        // Calculate overdue invoices (finalized invoices past due date)
+        // Calculate overdue invoices (unpaid invoices past due date)
         $overdueInvoices = DB::table('invoices')
             ->where('org_id', $orgId)
-            ->where('status', 'final')
+            ->where('status', 'unpaid')
             ->whereNotNull('due_date')
             ->where('due_date', '<', now()->toDateString())
             ->count();
@@ -440,7 +575,7 @@ class AuthController extends Controller
 
         $monthlyRevenue = DB::table('invoices')
             ->where('org_id', $orgId)
-            ->where('status', 'final')
+            ->where('status', 'unpaid')
             ->whereBetween('created_at', [$monthStart, $monthEnd])
             ->sum('grand_total');
 
@@ -468,15 +603,35 @@ class AuthController extends Controller
         $today = now()->toDateString();
 
         // ── Inventory: single query → counts + attention list ────
+        // Read org-wide low stock threshold for fallback
+        $defaultThreshold = (int) (DB::table('org_settings')
+            ->where('org_id', $orgId)
+            ->value('default_low_stock_threshold') ?? 0);
+
         // Fetches ALL OOS + low-stock rows (typically < 50 for any SMB).
         // We derive both counts and the top-10 list from this one result set.
         $allAttentionItems = DB::table('inventory')
             ->where('org_id', $orgId)
-            ->where(function ($q) {
+            ->where(function ($q) use ($defaultThreshold) {
                 $q->where('qty_on_hand', '<=', 0)
-                    ->orWhere(function ($q2) {
+                    ->orWhere(function ($q2) use ($defaultThreshold) {
                         $q2->where('qty_on_hand', '>', 0)
-                            ->whereColumn('qty_on_hand', '<=', 'reorder_level');
+                            ->where(function ($q3) use ($defaultThreshold) {
+                                // Use item's own reorder_level if set, otherwise fall back to global threshold
+                                $q3->where(function ($q4) {
+                                    $q4->where('reorder_level', '>', 0)
+                                        ->whereColumn('qty_on_hand', '<=', 'reorder_level');
+                                });
+                                if ($defaultThreshold > 0) {
+                                    $q3->orWhere(function ($q4) use ($defaultThreshold) {
+                                        $q4->where(function ($q5) {
+                                            $q5->where('reorder_level', '<=', 0)
+                                                ->orWhereNull('reorder_level');
+                                        })
+                                        ->where('qty_on_hand', '<=', $defaultThreshold);
+                                    });
+                                }
+                            });
                     });
             })
             ->orderBy('qty_on_hand', 'asc')
@@ -496,7 +651,7 @@ class AuthController extends Controller
         // ── Invoice stats ────────────────────────────────────────
         $overdueInvoices = DB::table('invoices')
             ->where('org_id', $orgId)
-            ->where('status', 'final')
+            ->whereIn('status', ['unpaid', 'overdue'])
             ->whereNotNull('due_date')
             ->where('due_date', '<', $today)
             ->count();
@@ -536,7 +691,7 @@ class AuthController extends Controller
                 $query->from('invoices')
                     ->leftJoin('clients', 'invoices.client_id', '=', 'clients.id')
                     ->where('invoices.org_id', $orgId)
-                    ->where('invoices.status', 'final')
+                    ->whereIn('invoices.status', ['unpaid', 'overdue'])
                     ->whereNotNull('invoices.due_date')
                     ->where('invoices.due_date', '<', $today)
                     ->select(
@@ -552,7 +707,7 @@ class AuthController extends Controller
                         DB::table('invoices')
                             ->leftJoin('clients', 'invoices.client_id', '=', 'clients.id')
                             ->where('invoices.org_id', $orgId)
-                            ->where('invoices.status', 'final')
+                            ->where('invoices.status', 'unpaid')
                             ->where(function ($q) use ($today) {
                                 $q->whereNull('invoices.due_date')
                                     ->orWhere('invoices.due_date', '>=', $today);
@@ -561,7 +716,7 @@ class AuthController extends Controller
                                 'invoices.id', 'invoices.client_id', 'clients.name as client_name',
                                 'invoices.status', 'invoices.grand_total',
                                 'invoices.invoice_date', 'invoices.due_date', 'invoices.created_at',
-                                DB::raw("'final' as effective_status"),
+                                DB::raw("'unpaid' as effective_status"),
                                 DB::raw('1 as sort_key'),
                                 DB::raw('COALESCE(invoices.due_date, invoices.created_at) as sort_date')
                             )

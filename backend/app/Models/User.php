@@ -23,6 +23,11 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'invitation_token',
+        'invitation_sent_at',
+        'invitation_accepted_at',
+        'invited_by',
+        'status',
     ];
 
     /**
@@ -44,6 +49,8 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'invitation_sent_at' => 'datetime',
+            'invitation_accepted_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
@@ -52,6 +59,12 @@ class User extends Authenticatable
     public function org()
     {
         return $this->belongsTo(Org::class);
+    }
+
+    // Relationship: User was invited by another user
+    public function inviter()
+    {
+        return $this->belongsTo(User::class, 'invited_by');
     }
     
     // Check if user is admin
@@ -64,5 +77,17 @@ class User extends Authenticatable
     public function isStaff()
     {
         return $this->role === 'staff';
+    }
+
+    // Check if invitation is pending
+    public function isPending()
+    {
+        return $this->status === 'pending';
+    }
+
+    // Check if account is activated
+    public function isActive()
+    {
+        return $this->status === 'active';
     }
 }
