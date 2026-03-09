@@ -1,17 +1,17 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <meta charset="utf-8">
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <title>Invoice {{ $invoice->invoice_number ?? '#' . $invoice->id }}</title>
     @php
         // Template styling with fallbacks
-        $primaryColor = $template['primary_color'] ?? '#1a365d';
-        $secondaryColor = $template['secondary_color'] ?? '#2d3748';
-        $accentColor = $template['accent_color'] ?? '#3182ce';
+        $primaryColor = $template['primary_color'] ?? '#000000';
+        $secondaryColor = $template['secondary_color'] ?? '#000000';
+        $accentColor = $template['accent_color'] ?? '#000000';
         $fontFamily = $template['font_family'] ?? 'DejaVu Sans, Arial, sans-serif';
         $headerBg = $template['header_bg'] ?? '#ffffff';
         $tableStyle = $template['table_style'] ?? 'bordered';
-        $showLogo = $template['show_logo'] ?? true;
+        $showLogo = $template['show_logo'] ?? false;
     @endphp
     <style>
         * {

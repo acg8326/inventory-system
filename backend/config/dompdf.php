@@ -18,7 +18,7 @@ return array(
     /*
      * Dejavu Sans font is missing glyphs for converted entities, turn it off if you need to show € and £.
      */
-    'convert_entities' => true,
+    'convert_entities' => false,
 
     'options' => array(
         /**
@@ -91,6 +91,7 @@ return array(
          * @var array
          */
         'allowed_protocols' => [
+            "data://" => ["rules" => []],
             "file://" => ["rules" => []],
             "http://" => ["rules" => []],
             "https://" => ["rules" => []]
@@ -264,7 +265,7 @@ return array(
          *
          * @var bool
          */
-        "enable_remote" => false,
+        "enable_remote" => true,
 
         /**
          * A ratio applied to the fonts height to be more like browsers' line height

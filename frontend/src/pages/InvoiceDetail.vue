@@ -99,7 +99,7 @@
             Invoice Items
           </h2>
           <button
-            v-if="invoice.status === 'draft'"
+            v-if="invoice.status !== 'paid'"
             class="btn-secondary btn-sm"
             @click="toggleEditMode"
           >
@@ -109,7 +109,7 @@
         </div>
 
         <!-- Edit Mode -->
-        <div v-if="isEditMode && invoice.status === 'draft'" class="edit-mode">
+        <div v-if="isEditMode && invoice.status !== 'paid'" class="edit-mode">
           <div class="edit-grid-header">
             <span>{{ itemLabel }}</span>
             <span>Catalog Price</span>
@@ -221,7 +221,7 @@
 
       <!-- Footer Actions -->
       <div class="footer-actions">
-        <button v-if="invoice.status === 'draft'" class="btn-secondary" @click="toggleEditMode">
+        <button v-if="invoice.status !== 'paid'" class="btn-secondary" @click="toggleEditMode">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
           Edit Invoice
         </button>
@@ -333,12 +333,39 @@
         </div>
       </div>
     </div>
+
+    <!-- Leave Confirmation Modal -->
+    <Teleport to="body">
+      <Transition name="fade">
+        <div v-if="showLeaveModal" class="leave-overlay" @click.self="cancelLeave">
+          <div class="leave-modal">
+            <div class="leave-icon">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="1.5">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+            </div>
+            <div class="leave-title">You have unsaved changes</div>
+            <div class="leave-message">Your edits to this invoice haven't been saved yet. If you leave now, all changes will be lost.</div>
+            <div class="leave-question">What would you like to do?</div>
+            <div class="leave-actions">
+              <button class="leave-btn-cancel" @click="cancelLeave">Cancel</button>
+              <button class="leave-btn-discard" @click="confirmLeave">Leave Page</button>
+              <button class="leave-btn-draft" @click="saveAndLeave" :disabled="savingBeforeLeave">
+                {{ savingBeforeLeave ? 'Saving...' : 'Save Changes' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
+import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
 import ApiService from '../services/api.js'
 import { useOrganizationStore } from '../stores/organization.js'
 
@@ -699,6 +726,73 @@ function formatPrice(price) {
 // Auto-clear messages
 watch(() => successMessage.value, v => { if (v) setTimeout(() => successMessage.value = '', 5000) })
 watch(() => errorMessage.value, v => { if (v) setTimeout(() => errorMessage.value = '', 7000) })
+
+// ── Leave‑page guard (edit mode only) ──
+const showLeaveModal = ref(false)
+const savingBeforeLeave = ref(false)
+let pendingRoute = null
+let navigationAllowed = false
+
+onBeforeRouteLeave((to, _from, next) => {
+  if (isEditMode.value && !navigationAllowed) {
+    pendingRoute = to.fullPath
+    showLeaveModal.value = true
+    next(false)
+  } else {
+    next()
+  }
+})
+
+function onBeforeUnloadHandler(e) {
+  if (isEditMode.value) { e.preventDefault(); e.returnValue = '' }
+}
+onMounted(() => window.addEventListener('beforeunload', onBeforeUnloadHandler))
+onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnloadHandler))
+
+function cancelLeave() {
+  showLeaveModal.value = false
+  pendingRoute = null
+}
+
+function confirmLeave() {
+  showLeaveModal.value = false
+  navigationAllowed = true
+  router.push(pendingRoute || '/invoices')
+}
+
+async function saveAndLeave() {
+  savingBeforeLeave.value = true
+  try {
+    const updateData = {
+      lines: editForm.value.lines.map(l => ({
+        product_id: l.product_id,
+        qty: l.qty,
+        catalog_price: l.catalog_price,
+        final_price: l.final_price,
+        line_discount_type: l.line_discount_type,
+        line_discount_value: l.line_discount_value || 0,
+        tax_rate: l.tax_rate || 0
+      }))
+    }
+    const response = await ApiService.updateInvoice(invoiceId.value, updateData)
+    if (response?.id) {
+      showLeaveModal.value = false
+      successMessage.value = 'Invoice saved successfully!'
+      invoice.value = response
+      if (response.lines && Array.isArray(response.lines)) invoiceLines.value = response.lines
+      isEditMode.value = false
+      navigationAllowed = true
+      setTimeout(() => {
+        router.push(pendingRoute || '/invoices')
+      }, 1200)
+    }
+  } catch (err) {
+    errorMessage.value = err.response?.data?.message || 'Failed to save changes'
+    showLeaveModal.value = false
+  } finally {
+    savingBeforeLeave.value = false
+  }
+}
 </script>
 
 <style>
@@ -1319,6 +1413,98 @@ textarea.form-input { resize: vertical; min-height: 80px; }
   margin-top: 8px;
 }
 
+/* Leave Confirmation Modal */
+.leave-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  padding: 16px;
+}
+.leave-modal {
+  background: #fff;
+  border-radius: 16px;
+  padding: 32px;
+  max-width: 440px;
+  width: 100%;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  text-align: center;
+}
+.leave-icon { margin-bottom: 16px; }
+.leave-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #1e293b;
+  margin-bottom: 8px;
+}
+.leave-message {
+  font-size: 0.92rem;
+  color: #64748b;
+  line-height: 1.5;
+  margin-bottom: 6px;
+}
+.leave-question {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #1e293b;
+  margin-bottom: 24px;
+}
+.leave-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.leave-btn-cancel {
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  color: #64748b;
+  transition: all 0.15s;
+}
+.leave-btn-cancel:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+}
+.leave-btn-discard {
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: #ef4444;
+  color: #fff;
+  transition: all 0.15s;
+}
+.leave-btn-discard:hover { background: #dc2626; }
+.leave-btn-draft {
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: #10b981;
+  color: #fff;
+  transition: all 0.15s;
+}
+.leave-btn-draft:hover { background: #059669; }
+.leave-btn-draft:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Transitions */
+.fade-enter-active, .fade-leave-active { transition: opacity 0.2s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
+
 /* ── Responsive ── */
 @media (max-width: 900px) {
   .invoice-detail-page { padding: 20px 16px; }
@@ -1337,5 +1523,7 @@ textarea.form-input { resize: vertical; min-height: 80px; }
   .totals-row { justify-content: stretch; }
   .totals-card { min-width: auto; width: 100%; }
   .form-row-half { grid-template-columns: 1fr; }
+  .leave-modal { padding: 24px; }
+  .leave-actions { flex-direction: column; }
 }
 </style>

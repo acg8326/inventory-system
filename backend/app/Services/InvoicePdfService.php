@@ -18,13 +18,13 @@ class InvoicePdfService
      */
     protected array $defaultTemplates = [
         'classic' => [
-            'primary_color' => '#1a365d',
-            'secondary_color' => '#2d3748',
-            'accent_color' => '#3182ce',
+            'primary_color' => '#000000',
+            'secondary_color' => '#000000',
+            'accent_color' => '#000000',
             'font_family' => 'DejaVu Sans, Arial, sans-serif',
             'header_bg' => '#ffffff',
             'table_style' => 'bordered',
-            'show_logo' => true,
+            'show_logo' => false,
         ],
         'modern' => [
             'primary_color' => '#6366f1',
@@ -127,10 +127,6 @@ class InvoicePdfService
         // Generate PDF using view with optimized options
         $pdf = Pdf::loadView('pdf.invoice', $data);
         $pdf->setPaper('A4', 'portrait');
-        
-        // Disable remote resources to prevent timeout on external URLs
-        $pdf->setOption('isRemoteEnabled', false);
-        $pdf->setOption('isHtml5ParserEnabled', true);
         
         return $pdf;
     }

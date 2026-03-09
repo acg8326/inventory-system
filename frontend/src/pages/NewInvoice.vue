@@ -7,7 +7,7 @@
         <div class="page-eyebrow">Invoices</div>
         <h1 class="page-title">Create New Invoice</h1>
       </div>
-      <button class="btn-back" @click="$router.push('/invoices')">
+      <button class="btn-back" @click="router.push('/invoices')">
         <i class="bi bi-arrow-left"></i>
         Back to Invoices
       </button>
@@ -219,12 +219,12 @@
               </div>
             </div>
             <div class="preview-scroll">
-              <div ref="printArea" class="invoice-paper">
+              <div ref="printArea" class="invoice-paper" :class="'table-' + previewTableStyle" :style="previewPaperStyle">
                 <!-- Header -->
-                <div class="inv-header">
+                <div class="inv-header" :style="{ borderBottomColor: previewPrimaryColor }">
                   <div class="inv-header-left">
-                    <img v-if="orgLogo" :src="orgLogo" alt="Logo" class="inv-logo" />
-                    <div class="inv-company">{{ orgName }}</div>
+                    <img v-if="previewShowLogo && orgLogo" :src="orgLogo" alt="Logo" class="inv-logo" />
+                    <div class="inv-company" :style="{ color: previewPrimaryColor }">{{ orgName }}</div>
                     <div class="inv-company-info">
                       <span v-if="orgAddress">{{ orgAddress }}<br></span>
                       <span v-if="orgPhone">{{ orgPhone }}<br></span>
@@ -232,7 +232,7 @@
                     </div>
                   </div>
                   <div class="inv-header-right">
-                    <div class="inv-title">INVOICE</div>
+                    <div class="inv-title" :style="{ color: previewPrimaryColor }">INVOICE</div>
                     <div class="inv-draft-label">DRAFT PREVIEW</div>
                   </div>
                 </div>
@@ -266,12 +266,12 @@
                 <table class="inv-table">
                   <thead>
                     <tr>
-                      <th class="text-left" style="width:40%">Item</th>
-                      <th style="width:12%">Qty</th>
-                      <th style="width:15%">Unit Price</th>
-                      <th style="width:12%">Discount</th>
-                      <th style="width:10%">Tax</th>
-                      <th class="text-right" style="width:15%">Amount</th>
+                      <th class="text-left" :style="{ background: previewPrimaryColor + '15', color: previewPrimaryColor, borderBottomColor: previewPrimaryColor }" style="width:40%">Item</th>
+                      <th :style="{ background: previewPrimaryColor + '15', color: previewPrimaryColor, borderBottomColor: previewPrimaryColor }" style="width:12%">Qty</th>
+                      <th :style="{ background: previewPrimaryColor + '15', color: previewPrimaryColor, borderBottomColor: previewPrimaryColor }" style="width:15%">Unit Price</th>
+                      <th :style="{ background: previewPrimaryColor + '15', color: previewPrimaryColor, borderBottomColor: previewPrimaryColor }" style="width:12%">Discount</th>
+                      <th :style="{ background: previewPrimaryColor + '15', color: previewPrimaryColor, borderBottomColor: previewPrimaryColor }" style="width:10%">Tax</th>
+                      <th class="text-right" :style="{ background: previewPrimaryColor + '15', color: previewPrimaryColor, borderBottomColor: previewPrimaryColor }" style="width:15%">Amount</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -293,7 +293,7 @@
                     <div class="inv-t-row"><span>Subtotal</span><span>₱{{ fmt(totals.subtotal) }}</span></div>
                     <div class="inv-t-row" v-if="totals.discount_total > 0"><span>Discount</span><span>−₱{{ fmt(totals.discount_total) }}</span></div>
                     <div class="inv-t-row" v-if="totals.tax_total > 0"><span>Tax</span><span>₱{{ fmt(totals.tax_total) }}</span></div>
-                    <div class="inv-t-row grand"><span>Total Due</span><span>₱{{ fmt(totals.grand_total) }}</span></div>
+                    <div class="inv-t-row grand" :style="{ color: previewPrimaryColor, borderTopColor: previewPrimaryColor }"><span>Total Due</span><span>₱{{ fmt(totals.grand_total) }}</span></div>
                   </div>
                 </div>
 
@@ -306,7 +306,7 @@
                 <!-- Footer -->
                 <div class="inv-footer">
                   <p>Thank you for your business!</p>
-                  <p>Powered by <strong>GoSevia</strong></p>
+                  <p>Powered by <strong :style="{ color: previewPrimaryColor }">GoSevia</strong></p>
                 </div>
               </div>
             </div>
@@ -331,12 +331,38 @@
       </Transition>
     </Teleport>
 
+    <!-- ── Leave Page Confirmation Modal ── -->
+    <Teleport to="body">
+      <Transition name="modal-fade">
+        <div v-if="showLeaveModal" class="leave-overlay">
+          <div class="leave-modal">
+            <div class="leave-icon">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="1.5"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </div>
+            <h3 class="leave-title">You're leaving an incomplete invoice.</h3>
+            <p class="leave-message">
+              You have unsaved changes on this invoice.<br>
+              If you leave this page now, you can save it as a draft and continue later.
+            </p>
+            <p class="leave-question">Would you like to save this invoice as a draft before leaving?</p>
+            <div class="leave-actions">
+              <button class="btn leave-btn-cancel" @click="cancelLeave">Cancel</button>
+              <button class="btn leave-btn-discard" @click="confirmLeave">Leave Page</button>
+              <button class="btn leave-btn-draft" @click="saveAndLeave" :disabled="!canSaveDraft || savingDraftBeforeLeave">
+                {{ savingDraftBeforeLeave ? 'Saving...' : 'Save as Draft' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </Transition>
+    </Teleport>
+
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import { useRouter, onBeforeRouteLeave } from 'vue-router'
 import ApiService from '../services/api.js'
 import { useOrganizationStore } from '../stores/organization.js'
 import { useAuthStore } from '../stores/auth.js'
@@ -366,6 +392,25 @@ const showPreview = ref(false)
 const printArea = ref(null)
 
 const defaultTax = computed(() => orgStore.settings?.default_tax_rate ?? 12)
+
+// ── Invoice Template Config ──
+const templateConfig = ref({
+  primary_color: '#1a365d',
+  secondary_color: '#2d3748',
+  accent_color: '#3182ce',
+  font_family: 'Inter, sans-serif',
+  table_style: 'bordered',
+  show_logo: true,
+})
+
+const previewPaperStyle = computed(() => ({
+  fontFamily: templateConfig.value.font_family || 'Inter, sans-serif',
+}))
+
+const previewPrimaryColor = computed(() => templateConfig.value.primary_color || '#1a365d')
+const previewSecondaryColor = computed(() => templateConfig.value.secondary_color || '#2d3748')
+const previewTableStyle = computed(() => templateConfig.value.table_style || 'bordered')
+const previewShowLogo = computed(() => templateConfig.value.show_logo !== false)
 
 // ── Form ──
 const form = ref({
@@ -575,6 +620,7 @@ async function saveDraft() {
   try {
     const res = await ApiService.createInvoice(buildPayload())
     if (res?.id) {
+      navigationAllowed.value = true
       successMessage.value = 'Invoice saved as draft!'
       setTimeout(() => router.push('/invoices'), 1500)
     }
@@ -596,6 +642,7 @@ async function doFinalize() {
     const res = await ApiService.createInvoice(buildPayload())
     if (res?.id) {
       await ApiService.finalizeInvoice(res.id)
+      navigationAllowed.value = true
       successMessage.value = 'Invoice finalized successfully!'
       setTimeout(() => router.push('/invoices'), 1500)
     }
@@ -623,18 +670,23 @@ function openPreview() {
 function printPreview() {
   const el = printArea.value
   if (!el) return
+  const pc = templateConfig.value.primary_color || '#1a365d'
+  const ff = templateConfig.value.font_family || 'DejaVu Sans, Arial, sans-serif'
+  const ts = templateConfig.value.table_style || 'bordered'
+  const tdBorder = ts === 'bordered' ? 'border-bottom: 1px solid #ddd;' : ts === 'minimal' ? 'border-bottom: 1px solid #f0f0f0;' : ''
+  const stripedRule = ts === 'striped' ? `.inv-table tbody tr:nth-child(even) { background: #f9fafb; }` : ''
   const win = window.open('', '_blank', 'width=800,height=1100')
   win.document.write(`<!DOCTYPE html><html><head><title>Invoice Preview</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 12px; line-height: 1.5; color: #333; background: #fff; padding: 40px; max-width: 800px; margin: 0 auto; }
-  .inv-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px; border-bottom: 3px solid #1a365d; padding-bottom: 20px; }
+  body { font-family: ${ff}; font-size: 12px; line-height: 1.5; color: #333; background: #fff; padding: 40px; max-width: 800px; margin: 0 auto; }
+  .inv-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px; border-bottom: 3px solid ${pc}; padding-bottom: 20px; }
   .inv-header-left { flex: 1; }
   .inv-header-right { text-align: right; }
   .inv-logo { max-height: 60px; max-width: 150px; margin-bottom: 10px; }
-  .inv-company { font-size: 24px; font-weight: bold; color: #1a365d; margin-bottom: 5px; }
+  .inv-company { font-size: 24px; font-weight: bold; color: ${pc}; margin-bottom: 5px; }
   .inv-company-info { color: #666; font-size: 11px; line-height: 1.6; }
-  .inv-title { font-size: 32px; font-weight: bold; color: #1a365d; margin-bottom: 5px; }
+  .inv-title { font-size: 32px; font-weight: bold; color: ${pc}; margin-bottom: 5px; }
   .inv-draft-label { font-size: 12px; color: #6c757d; text-transform: uppercase; letter-spacing: 1px; }
   .inv-info-section { display: flex; gap: 20px; margin-bottom: 30px; }
   .inv-info-box { flex: 1; }
@@ -642,21 +694,22 @@ function printPreview() {
   .inv-info-value { font-size: 12px; color: #333; }
   .inv-info-value strong { font-size: 14px; display: block; margin-bottom: 3px; }
   .inv-table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
-  .inv-table th { background: rgba(26,54,93,0.08); padding: 12px 15px; text-align: left; font-size: 11px; text-transform: uppercase; color: #1a365d; letter-spacing: 0.5px; border-bottom: 2px solid #1a365d; }
+  .inv-table th { background: ${pc}15; padding: 12px 15px; text-align: left; font-size: 11px; text-transform: uppercase; color: ${pc}; letter-spacing: 0.5px; border-bottom: 2px solid ${pc}; }
   .inv-table th:last-child, .inv-table td:last-child { text-align: right; }
-  .inv-table td { padding: 12px 15px; border-bottom: 1px solid #ddd; vertical-align: top; font-size: 12px; }
+  .inv-table td { padding: 12px 15px; ${tdBorder} vertical-align: top; font-size: 12px; }
+  ${stripedRule}
   .text-left { text-align: left !important; }
   .text-right { text-align: right !important; }
   .inv-totals-section { display: flex; margin-bottom: 40px; }
   .inv-totals-spacer { flex: 1; }
   .inv-totals-box { width: 280px; }
   .inv-t-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 12px; }
-  .inv-t-row.grand { font-size: 16px; font-weight: bold; color: #1a365d; border-top: 2px solid #1a365d; padding-top: 12px; margin-top: 4px; }
+  .inv-t-row.grand { font-size: 16px; font-weight: bold; color: ${pc}; border-top: 2px solid ${pc}; padding-top: 12px; margin-top: 4px; }
   .inv-notes { background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 30px; }
   .inv-notes-title { font-size: 11px; text-transform: uppercase; color: #2d3748; letter-spacing: 1px; margin-bottom: 8px; font-weight: bold; }
   .inv-notes-content { color: #666; font-size: 11px; white-space: pre-wrap; }
   .inv-footer { text-align: center; padding-top: 20px; border-top: 1px solid #eee; color: #999; font-size: 10px; }
-  .inv-footer strong { color: #1a365d; }
+  .inv-footer strong { color: ${pc}; }
   @media print { body { padding: 20px; } }
 </style></head><body>${el.innerHTML}</body></html>`)
   win.document.close()
@@ -681,11 +734,99 @@ onMounted(async () => {
   } catch (err) {
     errorMessage.value = 'Failed to load data. Please refresh the page.'
   }
+
+  // Load active invoice template config
+  try {
+    const tplRes = await ApiService.getInvoiceTemplates()
+    if (tplRes?.templates) {
+      const active = tplRes.active_template || 'classic'
+      const tpl = tplRes.templates.find(t => t.id === active)
+      if (tpl?.config) {
+        templateConfig.value = { ...templateConfig.value, ...tpl.config }
+      }
+    }
+  } catch (e) {
+    // Silently use defaults if template fetch fails
+  }
 })
 
 // Auto-clear messages
 watch(successMessage, v => { if (v) setTimeout(() => { successMessage.value = '' }, 5000) })
 watch(errorMessage, v => { if (v) setTimeout(() => { errorMessage.value = '' }, 7000) })
+
+// ── Navigation guard — unsaved changes ──
+const showLeaveModal = ref(false)
+const savingDraftBeforeLeave = ref(false)
+const navigationAllowed = ref(false)
+let pendingRoute = null
+
+const hasUnsavedChanges = computed(() => {
+  const f = form.value
+  // Has the user started filling out the invoice?
+  if (f.client_id) return true
+  if (f.notes) return true
+  if (f.lines.some(l => l.product_id)) return true
+  return false
+})
+
+const canSaveDraft = computed(() => {
+  const f = form.value
+  return f.client_id && f.lines.length > 0 && f.lines.some(l => l.product_id && l.qty > 0 && l.final_price >= 0)
+})
+
+// Vue Router guard — intercept in-app navigation
+onBeforeRouteLeave((to, from, next) => {
+  if (navigationAllowed.value || !hasUnsavedChanges.value) {
+    next()
+    return
+  }
+  pendingRoute = to.fullPath
+  showLeaveModal.value = true
+  next(false)
+})
+
+// Browser guard — intercept tab close / external navigation
+function beforeUnloadHandler(e) {
+  if (hasUnsavedChanges.value) {
+    e.preventDefault()
+    e.returnValue = ''
+  }
+}
+
+onMounted(() => window.addEventListener('beforeunload', beforeUnloadHandler))
+onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnloadHandler))
+
+function cancelLeave() {
+  showLeaveModal.value = false
+  pendingRoute = null
+}
+
+function confirmLeave() {
+  showLeaveModal.value = false
+  navigationAllowed.value = true
+  router.push(pendingRoute || '/invoices')
+}
+
+async function saveAndLeave() {
+  if (!canSaveDraft.value) return
+  savingDraftBeforeLeave.value = true
+  try {
+    const res = await ApiService.createInvoice(buildPayload())
+    if (res?.id) {
+      showLeaveModal.value = false
+      successMessage.value = 'Invoice saved as draft!'
+      navigationAllowed.value = true
+      setTimeout(() => {
+        router.push(pendingRoute || '/invoices')
+      }, 1200)
+    }
+  } catch (err) {
+    errorMessage.value = err.response?.data?.message || 'Failed to save draft'
+    showLeaveModal.value = false
+  } finally {
+    savingDraftBeforeLeave.value = false
+  }
+}
 </script>
 
 <style>
@@ -1010,7 +1151,6 @@ textarea.input { resize: vertical; min-height: 80px; font-family: inherit; }
 /* ── Invoice Paper (inside preview — matches backend PDF template) ── */
 .invoice-paper {
   padding: 48px;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'DejaVu Sans', Arial, sans-serif;
   font-size: 12px;
   line-height: 1.5;
   color: #333;
@@ -1020,7 +1160,7 @@ textarea.input { resize: vertical; min-height: 80px; font-family: inherit; }
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: 40px;
-  border-bottom: 3px solid #1a365d;
+  border-bottom: 3px solid currentColor;
   padding-bottom: 20px;
 }
 .inv-header-left { flex: 1; }
@@ -1050,24 +1190,30 @@ textarea.input { resize: vertical; min-height: 80px; font-family: inherit; }
 
 .inv-table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
 .inv-table th {
-  background: rgba(26, 54, 93, 0.08);
   padding: 12px 15px;
   text-align: left;
   font-size: 11px;
   text-transform: uppercase;
-  color: #1a365d;
   letter-spacing: 0.5px;
-  border-bottom: 2px solid #1a365d;
+  border-bottom: 2px solid currentColor;
 }
 .inv-table th:last-child,
 .inv-table td:last-child { text-align: right; }
 .inv-table th.text-left { text-align: left; }
 .inv-table td {
   padding: 12px 15px;
-  border-bottom: 1px solid #ddd;
   vertical-align: top;
   font-size: 12px;
 }
+/* Table style: bordered */
+.table-bordered .inv-table td { border-bottom: 1px solid #ddd; }
+.table-bordered .inv-table tr:last-child td { border-bottom: none; }
+/* Table style: minimal */
+.table-minimal .inv-table td { border-bottom: 1px solid #f0f0f0; }
+.table-minimal .inv-table tr:last-child td { border-bottom: none; }
+/* Table style: striped */
+.table-striped .inv-table tbody tr:nth-child(even) { background: #f9fafb; }
+.table-striped .inv-table tr:last-child td { border-bottom: none; }
 .inv-table td.text-left { text-align: left; }
 .inv-table td.text-right { text-align: right; font-weight: 600; }
 
@@ -1075,13 +1221,13 @@ textarea.input { resize: vertical; min-height: 80px; font-family: inherit; }
 .inv-totals-spacer { flex: 1; }
 .inv-totals-box { width: 280px; }
 .inv-t-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 12px; }
-.inv-t-row.grand { font-size: 16px; font-weight: bold; color: #1a365d; border-top: 2px solid #1a365d; padding-top: 12px; margin-top: 4px; }
+.inv-t-row.grand { font-size: 16px; font-weight: bold; border-top: 2px solid currentColor; padding-top: 12px; margin-top: 4px; }
 
 .inv-notes { background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 30px; }
 .inv-notes-title { font-size: 11px; text-transform: uppercase; color: #2d3748; letter-spacing: 1px; margin-bottom: 8px; font-weight: bold; }
 .inv-notes-content { color: #666; font-size: 11px; white-space: pre-wrap; }
 .inv-footer { margin-top: 40px; text-align: center; padding-top: 20px; border-top: 1px solid #eee; color: #999; font-size: 10px; }
-.inv-footer strong { color: #1a365d; }
+.inv-footer strong { color: inherit; }
 
 /* ── Modal Transition ── */
 .modal-fade-enter-active { transition: all .25s ease; }
@@ -1093,6 +1239,108 @@ textarea.input { resize: vertical; min-height: 80px; font-family: inherit; }
 /* ══════════════════════════════════════════
    RESPONSIVE
    ══════════════════════════════════════════ */
+/* Leave Confirmation Modal */
+.leave-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  padding: 16px;
+}
+.leave-modal {
+  background: var(--color-bg, #fff);
+  border-radius: 16px;
+  padding: 32px;
+  max-width: 440px;
+  width: 100%;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+  text-align: center;
+}
+.leave-icon {
+  margin-bottom: 16px;
+}
+.leave-title {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--color-heading, #1e293b);
+  margin-bottom: 8px;
+}
+.leave-message {
+  font-size: 0.92rem;
+  color: var(--color-text-secondary, #64748b);
+  line-height: 1.5;
+  margin-bottom: 6px;
+}
+.leave-question {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--color-heading, #1e293b);
+  margin-bottom: 24px;
+}
+.leave-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.leave-btn-cancel {
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--color-border, #e2e8f0);
+  background: var(--color-bg, #fff);
+  color: var(--color-text-secondary, #64748b);
+  transition: all 0.15s;
+}
+.leave-btn-cancel:hover {
+  background: var(--color-bg-hover, #f8fafc);
+  border-color: var(--color-text-secondary, #94a3b8);
+}
+.leave-btn-discard {
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: #ef4444;
+  color: #fff;
+  transition: all 0.15s;
+}
+.leave-btn-discard:hover {
+  background: #dc2626;
+}
+.leave-btn-draft {
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  background: var(--color-primary, #2563eb);
+  color: #fff;
+  transition: all 0.15s;
+}
+.leave-btn-draft:hover {
+  background: var(--color-primary-hover, #1d4ed8);
+}
+.leave-btn-draft:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Transitions */
+.fade-enter-active, .fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+.fade-enter-from, .fade-leave-to {
+  opacity: 0;
+}
+
 @media (max-width: 1024px) {
   .details-grid { grid-template-columns: repeat(2, 1fr); }
 }
@@ -1116,5 +1364,7 @@ textarea.input { resize: vertical; min-height: 80px; font-family: inherit; }
   .inv-info-section { flex-wrap: wrap; }
   .inv-info-box { flex: 1 1 45%; min-width: 120px; }
   .inv-totals-box { width: 100%; }
+  .leave-modal { padding: 24px; }
+  .leave-actions { flex-direction: column; }
 }
 </style>

@@ -219,7 +219,6 @@
                 <th>Client</th>
                 <th>Status</th>
                 <th v-if="!isStaff">Amount</th>
-                <th>Created</th>
                 <th>Invoice Date</th>
                 <th>Due Date</th>
                 <th class="actions-th">Actions</th>
@@ -240,7 +239,6 @@
                   </span>
                 </td>
                 <td v-if="!isStaff" class="amount-cell">₱{{ formatCurrency(invoice.grand_total) }}</td>
-                <td class="meta-cell">{{ formatDate(invoice.created_at) }}</td>
                 <td class="meta-cell">{{ formatDate(invoice.invoice_date || invoice.created_at) }}</td>
                 <td class="meta-cell" @click.stop>
                   <template v-if="editingDueDateId === invoice.id">
@@ -271,8 +269,8 @@
                         <circle cx="7" cy="7" r="2" stroke="currentColor" stroke-width="1.2"/>
                       </svg>
                     </button>
-                    <!-- Edit (draft only) -->
-                    <button v-if="invoice.status === 'draft'" class="row-btn" @click="editInvoice(invoice)" title="Edit">
+                    <!-- Edit (not on paid) -->
+                    <button v-if="invoice.status !== 'paid'" class="row-btn" @click="editInvoice(invoice)" title="Edit">
                       <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
                         <path d="M10.5 1.5l2 2-8.5 8.5H2v-2l8.5-8.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
                       </svg>

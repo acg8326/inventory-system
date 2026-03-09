@@ -1302,7 +1302,7 @@
               </div>
               
               <!-- Template Editor Modal -->
-              <div v-if="showTemplateEditor" class="modal-overlay" @click.self="closeTemplateEditor">
+              <div v-if="showTemplateEditor" class="modal-overlay">
                 <div class="modal-container template-editor-modal">
                   <div class="modal-header">
                     <h2>Customize {{ editingTemplate?.name }} Template</h2>
@@ -1312,7 +1312,7 @@
                   <div class="modal-body template-editor-body">
                     <!-- Editor Controls -->
                     <div class="editor-controls">
-                      <div class="control-section">
+                      <div v-if="editingTemplate?.id !== 'classic'" class="control-section">
                         <h4>Colors</h4>
                         <div class="color-input">
                           <label>Primary Color</label>
@@ -1328,13 +1328,7 @@
                             <span>{{ templateConfig.secondary_color }}</span>
                           </div>
                         </div>
-                        <div class="color-input">
-                          <label>Accent Color</label>
-                          <div class="color-picker">
-                            <input type="color" v-model="templateConfig.accent_color" />
-                            <span>{{ templateConfig.accent_color }}</span>
-                          </div>
-                        </div>
+
                       </div>
                       
                       <div class="control-section">
@@ -1369,7 +1363,7 @@
                         </div>
                       </div>
                       
-                      <div class="control-section">
+                      <div v-if="editingTemplate?.id !== 'classic'" class="control-section">
                         <h4>Logo</h4>
                         <label class="toggle-option">
                           <input type="checkbox" v-model="templateConfig.show_logo" />
@@ -1383,27 +1377,76 @@
                     <div class="editor-preview">
                       <h4>Preview</h4>
                       <div class="preview-frame" :style="{ fontFamily: templateConfig.font_family }">
-                        <div class="preview-header" :style="{ borderColor: templateConfig.primary_color }">
-                          <div class="preview-company" :style="{ color: templateConfig.primary_color }">Your Company</div>
-                          <div class="preview-title" :style="{ color: templateConfig.primary_color }">INVOICE</div>
-                        </div>
-                        <div class="preview-body">
-                          <table class="preview-table" :class="'style-' + templateConfig.table_style">
-                            <thead :style="{ background: templateConfig.primary_color + '15', color: templateConfig.primary_color }">
-                              <tr>
-                                <th>Item</th>
-                                <th>Qty</th>
-                                <th>Price</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              <tr><td>Sample Product</td><td>2</td><td>₱500.00</td></tr>
-                              <tr><td>Another Item</td><td>1</td><td>₱250.00</td></tr>
-                            </tbody>
-                          </table>
-                          <div class="preview-total" :style="{ color: templateConfig.primary_color }">
-                            Total: ₱1,250.00
+                        <!-- Header -->
+                        <div class="pv-header" :style="{ borderBottomColor: templateConfig.primary_color }">
+                          <div class="pv-header-left">
+                            <img v-if="templateConfig.show_logo && organizationInfo.logo_url" :src="organizationInfo.logo_url" class="pv-logo" alt="Logo" />
+                            <div class="pv-company" :style="{ color: templateConfig.primary_color }">{{ organizationInfo.name || 'Your Company' }}</div>
+                            <div class="pv-company-info">
+                              <span v-if="organizationInfo.address">{{ organizationInfo.address }}<br></span>
+                              <span v-if="organizationInfo.phone">{{ organizationInfo.phone }}<br></span>
+                              <span v-if="organizationInfo.email">{{ organizationInfo.email }}</span>
+                            </div>
                           </div>
+                          <div class="pv-header-right">
+                            <div class="pv-title" :style="{ color: templateConfig.primary_color }">INVOICE</div>
+                            <div class="pv-subtitle">#INV-000001</div>
+                          </div>
+                        </div>
+
+                        <!-- Info Section -->
+                        <div class="pv-info-section">
+                          <div class="pv-info-box">
+                            <div class="pv-info-label" :style="{ color: templateConfig.secondary_color }">Bill To</div>
+                            <div class="pv-info-value"><strong>Sample Client</strong><br>sample@email.com<br>+63 912 345 6789</div>
+                          </div>
+                          <div class="pv-info-box">
+                            <div class="pv-info-label" :style="{ color: templateConfig.secondary_color }">Invoice Date</div>
+                            <div class="pv-info-value"><strong>Mar 9, 2026</strong></div>
+                          </div>
+                          <div class="pv-info-box">
+                            <div class="pv-info-label" :style="{ color: templateConfig.secondary_color }">Due Date</div>
+                            <div class="pv-info-value"><strong>Apr 8, 2026</strong></div>
+                          </div>
+                          <div class="pv-info-box">
+                            <div class="pv-info-label" :style="{ color: templateConfig.secondary_color }">Terms</div>
+                            <div class="pv-info-value"><strong>Net 30 Days</strong></div>
+                          </div>
+                        </div>
+
+                        <!-- Items Table -->
+                        <table class="pv-table" :class="'style-' + templateConfig.table_style">
+                          <thead>
+                            <tr :style="{ background: templateConfig.primary_color + '15', color: templateConfig.primary_color, borderBottomColor: templateConfig.primary_color }">
+                              <th class="text-left">Item</th>
+                              <th>Qty</th>
+                              <th>Unit Price</th>
+                              <th>Tax</th>
+                              <th class="text-right">Amount</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            <tr><td class="text-left">Sample Product</td><td>2</td><td>₱500.00</td><td>12%</td><td class="text-right">₱1,120.00</td></tr>
+                            <tr><td class="text-left">Another Item</td><td>1</td><td>₱250.00</td><td>12%</td><td class="text-right">₱280.00</td></tr>
+                          </tbody>
+                        </table>
+
+                        <!-- Totals -->
+                        <div class="pv-totals">
+                          <div class="pv-totals-spacer"></div>
+                          <div class="pv-totals-box">
+                            <div class="pv-t-row"><span>Subtotal</span><span>₱1,250.00</span></div>
+                            <div class="pv-t-row"><span>Tax</span><span>₱150.00</span></div>
+                            <div class="pv-t-row pv-t-grand" :style="{ color: templateConfig.primary_color, borderTopColor: templateConfig.primary_color }">
+                              <span>Total Due</span><span>₱1,400.00</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <!-- Footer -->
+                        <div class="pv-footer">
+                          <p>Thank you for your business!</p>
+                          <p>Powered by <strong :style="{ color: templateConfig.primary_color }">GoSevia</strong></p>
                         </div>
                       </div>
                     </div>
@@ -2224,13 +2267,14 @@ function selectTemplate(template) {
 
 function openTemplateEditor(template) {
   editingTemplate.value = template
+  const isClassic = template.id === 'classic'
   templateConfig.value = {
-    primary_color: template.config?.primary_color || '#1a365d',
-    secondary_color: template.config?.secondary_color || '#2d3748',
-    accent_color: template.config?.accent_color || '#3182ce',
+    primary_color: template.config?.primary_color || (isClassic ? '#000000' : '#1a365d'),
+    secondary_color: template.config?.secondary_color || (isClassic ? '#000000' : '#2d3748'),
+    accent_color: template.config?.accent_color || (isClassic ? '#000000' : '#3182ce'),
     font_family: template.config?.font_family || 'Inter, sans-serif',
     table_style: template.config?.table_style || 'bordered',
-    show_logo: template.config?.show_logo !== false
+    show_logo: isClassic ? (template.config?.show_logo || false) : (template.config?.show_logo !== false)
   }
   showTemplateEditor.value = true
 }
@@ -2273,12 +2317,12 @@ function resetTemplateConfig() {
   
   const defaults = {
     classic: {
-      primary_color: '#1a365d',
-      secondary_color: '#2d3748',
-      accent_color: '#3182ce',
+      primary_color: '#000000',
+      secondary_color: '#000000',
+      accent_color: '#000000',
       font_family: 'Inter, sans-serif',
       table_style: 'bordered',
-      show_logo: true
+      show_logo: false
     },
     modern: {
       primary_color: '#6366f1',
@@ -4824,61 +4868,96 @@ textarea.form-control {
   background: white;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-  padding: 20px;
-  min-height: 300px;
+  padding: 28px 24px;
+  font-size: 10px;
+  line-height: 1.5;
+  color: #333;
 }
 
-.preview-header {
+/* ── Preview Invoice Header ── */
+.pv-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  padding-bottom: 16px;
+  align-items: flex-start;
+  margin-bottom: 20px;
+  border-bottom: 3px solid #1a365d;
+  padding-bottom: 12px;
+}
+.pv-header-left { flex: 1; }
+.pv-header-right { text-align: right; }
+.pv-logo { max-height: 36px; max-width: 90px; margin-bottom: 6px; display: block; }
+.pv-company { font-size: 16px; font-weight: bold; margin-bottom: 3px; }
+.pv-company-info { color: #666; font-size: 8px; line-height: 1.5; }
+.pv-title { font-size: 20px; font-weight: bold; }
+.pv-subtitle { font-size: 9px; color: #6c757d; }
+
+/* ── Preview Info Section ── */
+.pv-info-section {
+  display: flex;
+  gap: 12px;
   margin-bottom: 16px;
-  border-bottom: 3px solid;
 }
-
-.preview-company {
-  font-size: 18px;
+.pv-info-box { flex: 1; }
+.pv-info-label {
+  font-size: 7px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 2px;
   font-weight: bold;
 }
+.pv-info-value { font-size: 9px; color: #333; }
+.pv-info-value strong { font-size: 10px; display: block; margin-bottom: 1px; }
 
-.preview-title {
-  font-size: 24px;
-  font-weight: bold;
-}
-
-.preview-table {
+/* ── Preview Items Table ── */
+.pv-table {
   width: 100%;
   border-collapse: collapse;
   margin-bottom: 16px;
 }
+.pv-table th {
+  padding: 6px 8px;
+  text-align: center;
+  font-size: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  border-bottom: 2px solid;
+}
+.pv-table th.text-left { text-align: left; }
+.pv-table th.text-right { text-align: right; }
+.pv-table td {
+  padding: 6px 8px;
+  text-align: center;
+  font-size: 9px;
+  vertical-align: top;
+}
+.pv-table td.text-left { text-align: left; }
+.pv-table td.text-right { text-align: right; font-weight: 600; }
+.pv-table.style-bordered td { border-bottom: 1px solid #ddd; }
+.pv-table.style-minimal td { border-bottom: 1px solid #f0f0f0; }
+.pv-table.style-striped tbody tr:nth-child(even) { background: #f9fafb; }
 
-.preview-table th,
-.preview-table td {
-  padding: 8px 10px;
-  text-align: left;
+/* ── Preview Totals ── */
+.pv-totals { display: flex; margin-bottom: 20px; }
+.pv-totals-spacer { flex: 1; }
+.pv-totals-box { width: 180px; }
+.pv-t-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 9px; }
+.pv-t-grand {
   font-size: 12px;
-}
-
-.preview-table.style-bordered td {
-  border-bottom: 1px solid #ddd;
-}
-
-.preview-table.style-minimal td {
-  border-bottom: 1px solid #f0f0f0;
-}
-
-.preview-table.style-striped tbody tr:nth-child(even) {
-  background: #f9fafb;
-}
-
-.preview-total {
-  text-align: right;
-  font-size: 16px;
   font-weight: bold;
-  padding-top: 12px;
-  border-top: 2px solid currentColor;
+  border-top: 2px solid;
+  padding-top: 6px;
+  margin-top: 2px;
 }
+
+/* ── Preview Footer ── */
+.pv-footer {
+  text-align: center;
+  padding-top: 12px;
+  border-top: 1px solid #eee;
+  color: #999;
+  font-size: 8px;
+}
+.pv-footer strong { color: #1a365d; }
 
 @media (max-width: 700px) {
   .template-editor-body {
@@ -4888,6 +4967,9 @@ textarea.form-control {
   .editor-preview {
     order: -1;
   }
+  .pv-info-section { flex-wrap: wrap; }
+  .pv-info-box { flex: 1 1 45%; min-width: 80px; }
+  .pv-totals-box { width: 100%; }
 }
 
 /* User Management Styles */

@@ -620,9 +620,9 @@ class InvoiceController extends Controller
             return response()->json(['error' => 'Invoice not found'], 404);
         }
 
-        // Only draft invoices can be edited
-        if ($invoice->status !== 'draft') {
-            return response()->json(['error' => 'Only draft invoices can be edited'], 422);
+        // Paid invoices cannot be edited
+        if ($invoice->status === 'paid') {
+            return response()->json(['error' => 'Paid invoices cannot be edited'], 422);
         }
 
         // Validate input - support both simple status updates and full line item updates

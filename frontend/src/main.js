@@ -3,6 +3,10 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import router from './router'
 import App from './pages/App.vue'
+import { installSessionCleanup } from './utils/storage.js'
+
+// Migrate legacy sessionStorage tokens to localStorage (cross-tab fix)
+installSessionCleanup()
 
 // Styles
 import 'bootstrap/dist/css/bootstrap.css'
