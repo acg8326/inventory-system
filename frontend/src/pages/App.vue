@@ -178,7 +178,7 @@ const globalError = ref('')
 const { isDark, initTheme, toggleTheme } = useTheme()
 
 // Auth pages: no navbar, locked viewport (login, register, etc.)
-const AUTH_ROUTES = ['/login', '/register', '/forgot-password', '/reset-password']
+const AUTH_ROUTES = ['/login', '/register', '/forgot-password', '/reset-password', '/setup-password']
 // Legal pages: no navbar, but scrollable
 const LEGAL_ROUTES = ['/terms', '/privacy', '/return-refund']
 

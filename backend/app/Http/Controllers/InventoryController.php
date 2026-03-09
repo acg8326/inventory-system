@@ -311,6 +311,33 @@ class InventoryController extends Controller
     }
 
     /**
+     * Get recent inventory movements across all items
+     */
+    public function recentMovements(Request $request)
+    {
+        $user = $request->user();
+        $limit = $request->get('limit', 10);
+
+        $movements = DB::table('inventory_movements')
+            ->join('inventory', 'inventory_movements.inventory_id', '=', 'inventory.id')
+            ->where('inventory_movements.org_id', $user->org_id)
+            ->select(
+                'inventory_movements.*',
+                'inventory.name as item_name',
+                'inventory.sku as item_sku',
+                'inventory.unit as item_unit'
+            )
+            ->orderByDesc('inventory_movements.created_at')
+            ->limit($limit)
+            ->get();
+
+        return response()->json([
+            'success' => true,
+            'movements' => $movements,
+        ]);
+    }
+
+    /**
      * Get inventory movements for an item
      *
      * @param  int  $id

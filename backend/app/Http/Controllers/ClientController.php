@@ -38,12 +38,12 @@ class ClientController extends Controller
         $orgId = $request->attributes->get('org_id');
         
         // Fetch clients for this organization with invoice information
-        // has_invoices is true if the client has any finalized or paid invoices
+        // has_invoices is true if the client has any unpaid or paid invoices
         $clients = DB::table('clients')
             ->leftJoin('invoices', function ($join) use ($orgId) {
                 $join->on('clients.id', '=', 'invoices.client_id')
                     ->where('invoices.org_id', '=', $orgId)
-                    ->whereIn('invoices.status', ['final', 'paid']);
+                    ->whereIn('invoices.status', ['unpaid', 'paid']);
             })
             ->select(
                 'clients.id',
@@ -280,7 +280,7 @@ class ClientController extends Controller
                 COUNT(*) as total_invoices,
                 SUM(grand_total) as total_amount,
                 SUM(CASE WHEN status = "draft" THEN grand_total ELSE 0 END) as draft_total,
-                SUM(CASE WHEN status = "final" THEN grand_total ELSE 0 END) as final_total
+                SUM(CASE WHEN status = "unpaid" THEN grand_total ELSE 0 END) as unpaid_total
             ')
             ->first();
         

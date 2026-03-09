@@ -39,7 +39,7 @@ class Client extends Model
     public function outstandingBalance()
     {
         return $this->invoices()
-            ->whereIn('status', ['final', 'overdue'])
+            ->whereIn('status', ['unpaid', 'overdue'])
             ->sum('grand_total');
     }
     

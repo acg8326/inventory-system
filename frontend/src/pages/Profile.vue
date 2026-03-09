@@ -412,9 +412,9 @@ onMounted(async () => {
   }
   
   try {
-    await organizationStore.loadSettings()
-    const org = organizationStore.organization || organizationStore.settings
-    const orgName = org?.name || org?.organization_name || 'My Organization'
+    await organizationStore.fetchOrganization()
+    const org = organizationStore.organization
+    const orgName = org?.name || 'My Organization'
     const businessType = org?.business_type || 'mixed'
     
     orgForm.value = { name: orgName, business_type: businessType }

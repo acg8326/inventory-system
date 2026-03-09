@@ -8,7 +8,7 @@
         <h1 class="page-title">Client Management</h1>
       </div>
       <div class="header-right">
-        <button class="action-btn" @click="showAddClientModal = true">
+        <button class="action-btn accent" @click="showAddClientModal = true">
           <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
             <path d="M7.5 2v11M2 7.5h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
           </svg>

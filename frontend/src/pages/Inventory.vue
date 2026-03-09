@@ -17,7 +17,7 @@
         </div>
       </div>
       <div class="header-right">
-        <button class="action-btn" @click="showAddItemModal = true">
+        <button class="action-btn accent" @click="showAddItemModal = true">
           <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
             <path d="M7.5 2v11M2 7.5h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
           </svg>
@@ -211,7 +211,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="item in filteredInventory" :key="item.id">
+              <tr v-for="item in filteredInventory" :key="item.id" class="clickable-row" @click="viewItem(item)">
                 <td class="name-cell">
                   <div>{{ item.name }}</div>
                   <div v-if="item.sku" class="meta-sub">SKU: {{ item.sku }}</div>
@@ -228,7 +228,7 @@
                   </span>
                 </td>
                 <td>
-                  <div class="row-actions">
+                  <div class="row-actions" @click.stop>
                     <button class="row-btn" @click="viewItem(item)" title="View Details">
                       <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
                         <path d="M1 7s2.5-4.5 6-4.5S13 7 13 7s-2.5 4.5-6 4.5S1 7 1 7z" stroke="currentColor" stroke-width="1.2"/>
@@ -261,6 +261,29 @@
         </div>
       </div>
     </template>
+
+    <!-- ── Recent Activity ── -->
+    <div v-if="recentMovements.length > 0 && !isLoading" class="recent-activity-card">
+      <div class="activity-header">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        <h3>Recent Activity</h3>
+      </div>
+      <div class="activity-feed">
+        <div v-for="m in recentMovements" :key="m.id" class="activity-row" @click="viewItemById(m.inventory_id)">
+          <div class="activity-icon" :class="m.quantity_changed > 0 ? 'icon-positive' : 'icon-negative'">
+            <svg v-if="m.quantity_changed > 0" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="5 12 12 5 19 12"/></svg>
+            <svg v-else width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+          </div>
+          <div class="activity-info">
+            <strong>{{ m.item_name }}</strong>
+            <div class="activity-meta">{{ m.reason || m.reference_type }} · {{ timeAgo(m.created_at) }}</div>
+          </div>
+          <span class="activity-badge" :class="m.quantity_changed > 0 ? 'positive' : 'negative'">
+            {{ m.quantity_changed > 0 ? '+' : '' }}{{ m.quantity_changed }} {{ m.item_unit || 'units' }}
+          </span>
+        </div>
+      </div>
+    </div>
 
     <!-- ═══════════════════════════════════════ -->
     <!-- ──           MODALS                 ── -->
@@ -775,6 +798,7 @@ const stockForm = ref({
 
 const topProduct = ref(null)
 const itemMovements = ref([])
+const recentMovements = ref([])
 const showDeleteConfirm = ref(false)
 const itemToDelete = ref(null)
 
@@ -857,7 +881,7 @@ const loadInventory = async () => {
     if (response.default_low_stock_threshold !== undefined) {
       defaultLowStockThreshold.value = parseInt(response.default_low_stock_threshold) || 10
     }
-    await loadTopProduct()
+    await Promise.all([loadTopProduct(), loadRecentMovements()])
   } catch (err) {
     console.error('Error loading inventory:', err)
     error.value = err.response?.data?.message || 'Failed to load inventory'
@@ -881,6 +905,16 @@ const loadTopProduct = async () => {
   } catch (err) {
     console.error('Error loading top product:', err)
     topProduct.value = null
+  }
+}
+
+const loadRecentMovements = async () => {
+  try {
+    const response = await ApiService.get('/inventory/recent-movements?limit=8')
+    recentMovements.value = response.movements || []
+  } catch (err) {
+    console.error('Error loading recent movements:', err)
+    recentMovements.value = []
   }
 }
 
@@ -1007,6 +1041,11 @@ const viewItem = async (item) => {
     console.error('Error loading item movements:', err)
     itemMovements.value = []
   }
+}
+
+const viewItemById = (id) => {
+  const item = inventory.value.find(i => i.id === id)
+  if (item) viewItem(item)
 }
 
 const adjustStock = (item) => {
@@ -1167,6 +1206,21 @@ const formatDate = (dateString) => {
     year: 'numeric', month: 'short', day: 'numeric',
     hour: '2-digit', minute: '2-digit'
   })
+}
+
+const timeAgo = (dateString) => {
+  if (!dateString) return ''
+  const now = new Date()
+  const date = new Date(dateString)
+  const seconds = Math.floor((now - date) / 1000)
+  if (seconds < 60) return 'just now'
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes}m ago`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours}h ago`
+  const days = Math.floor(hours / 24)
+  if (days < 7) return `${days}d ago`
+  return formatDate(dateString)
 }
 
 let searchTimeout = null
@@ -1535,6 +1589,8 @@ onMounted(() => {
 }
 .data-table tbody tr:last-child td { border-bottom: none; }
 .data-table tbody tr:hover td { background: #f8fafc; }
+.clickable-row { cursor: pointer; }
+.clickable-row:active td { background: #f1f5f9; }
 .name-cell { font-weight: 600; color: #0f172a; }
 .meta-sub { font-size: 12.5px; color: #9ca3af; margin-top: 2px; font-weight: 400; }
 .meta-cell { color: #6b7280; }
@@ -1859,6 +1915,54 @@ onMounted(() => {
 }
 .activity-badge.positive { background: #dcfce7; color: #166534; }
 .activity-badge.negative { background: #fef3c7; color: #92400e; }
+
+/* ─── Recent Activity Feed ─── */
+.recent-activity-card {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  padding: 20px 24px;
+  margin-top: 20px;
+}
+.activity-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  color: #374151;
+}
+.activity-header h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.activity-feed { display: flex; flex-direction: column; gap: 6px; }
+.activity-feed .activity-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #f8fafc;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.activity-feed .activity-row:hover { background: #f1f5f9; }
+.activity-feed .activity-icon {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+.icon-positive { background: #dcfce7; color: #16a34a; }
+.icon-negative { background: #fef3c7; color: #d97706; }
+.activity-feed .activity-info { flex: 1; min-width: 0; }
+.activity-feed .activity-info strong { display: block; font-size: 13.5px; color: #0f172a; }
+.activity-feed .activity-meta { font-size: 12px; color: #6b7280; margin-top: 2px; }
 
 /* ─── Import Modal ─── */
 .import-step { min-height: 280px; }

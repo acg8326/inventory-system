@@ -280,11 +280,11 @@ async function loadDashboardData() {
 }
 
 function formatInvoiceStatus(status) {
-  return { draft: 'Draft', final: 'Unpaid', paid: 'Paid', overdue: 'Overdue' }[status] || status
+  return { draft: 'Draft', unpaid: 'Unpaid', paid: 'Paid', overdue: 'Overdue' }[status] || status
 }
 
 function getInvoiceStatusClass(status) {
-  return { draft: 'secondary', final: 'warning', paid: 'success', overdue: 'danger' }[status] || 'secondary'
+  return { draft: 'secondary', unpaid: 'warning', paid: 'success', overdue: 'danger' }[status] || 'secondary'
 }
 
 function formatPrice(price) {

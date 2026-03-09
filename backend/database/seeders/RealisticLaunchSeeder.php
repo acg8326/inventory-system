@@ -613,11 +613,11 @@ class RealisticLaunchSeeder extends Seeder
             }
         };
 
-        // Overdue: final status, due date in the past
+        // Overdue: unpaid status, due date in the past
         for ($i = 0; $i < $overdue; $i++) {
             $makeInvoice(
                 $clientIds[array_rand($clientIds)],
-                'final',
+                'unpaid',
                 $this->now->copy()->subDays(rand(35, 90)),
                 $this->now->copy()->subDays(rand(1, 25)),
             );
@@ -646,12 +646,12 @@ class RealisticLaunchSeeder extends Seeder
             );
         }
 
-        // Final (current, not overdue)
+        // Unpaid (current, not overdue)
         for ($i = 0; $i < $final; $i++) {
             $invDate = $this->now->copy()->subDays(rand(1, 10));
             $makeInvoice(
                 $clientIds[array_rand($clientIds)],
-                'final',
+                'unpaid',
                 $invDate,
                 $this->now->copy()->addDays(rand(5, 25)),
             );
