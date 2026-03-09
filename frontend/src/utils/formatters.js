@@ -183,7 +183,7 @@ export function getStatusVariant(status) {
     'paid': 'success',
     'overdue': 'danger',
     'cancelled': 'warning',
-    'final': 'success',
+    'unpaid': 'warning',
     
     // General statuses
     'active': 'success',

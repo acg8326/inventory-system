@@ -38,7 +38,7 @@
                             <h1 style="font-size:22px;font-weight:700;color:#1a1a2e;margin:16px 0 8px;">Invoice Status Update</h1>
                             @php
                                 $statusColors = [
-                                    'final' => ['bg' => '#dbeafe', 'text' => '#1d4ed8'],
+                                    'unpaid' => ['bg' => '#dbeafe', 'text' => '#1d4ed8'],
                                     'sent' => ['bg' => '#e0e7ff', 'text' => '#4338ca'],
                                     'viewed' => ['bg' => '#fef3c7', 'text' => '#d97706'],
                                     'paid' => ['bg' => '#d1fae5', 'text' => '#059669'],

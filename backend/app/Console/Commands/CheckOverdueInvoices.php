@@ -42,7 +42,7 @@ class CheckOverdueInvoices extends Command
                 'clients.name as client_name',
                 'clients.email as client_email'
             )
-            ->where('invoices.status', 'final')
+            ->where('invoices.status', 'unpaid')
             ->whereNotNull('invoices.due_date')
             ->whereDate('invoices.due_date', '<', $today);
 
@@ -68,7 +68,7 @@ class CheckOverdueInvoices extends Command
             if ($dryRun) {
                 $this->line("  [DRY RUN] Invoice #{$invoice->invoice_number} - {$invoice->client_name} - {$daysOverdue} day(s) overdue - ₱" . number_format($invoice->grand_total, 2));
             } else {
-                // Update invoice status from 'final' to 'overdue'
+                // Update invoice status from 'unpaid' to 'overdue'
                 DB::table('invoices')
                     ->where('id', $invoice->id)
                     ->update(['status' => 'overdue', 'updated_at' => now()]);

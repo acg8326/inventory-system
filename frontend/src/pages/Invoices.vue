@@ -8,6 +8,12 @@
         <h1 class="page-title">Invoice Management</h1>
       </div>
       <div class="header-right">
+        <button class="action-btn accent" @click="createNewInvoice" :disabled="invoiceLimitReached" :title="invoiceLimitReached ? 'Monthly invoice limit reached — upgrade to Growth' : ''">
+          <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
+            <path d="M7.5 2v11M2 7.5h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          Create Invoice
+        </button>
         <button v-if="canBulkImport" class="action-btn" @click="showImportModal = true">
           <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
             <path d="M7.5 2v8M4 7l3.5 3.5L11 7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
@@ -23,12 +29,6 @@
           Import CSV
           <span class="plan-badge">Growth</span>
         </div>
-        <button class="action-btn accent" @click="createNewInvoice" :disabled="invoiceLimitReached" :title="invoiceLimitReached ? 'Monthly invoice limit reached — upgrade to Growth' : ''">
-          <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
-            <path d="M7.5 2v11M2 7.5h11" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
-          </svg>
-          Create Invoice
-        </button>
       </div>
     </div>
 
@@ -70,7 +70,7 @@
           <div class="kpi-label">Paid Revenue</div>
         </div>
 
-        <div v-if="!isStaff" class="kpi-card" @click="activeTab = 'final'" style="cursor:pointer">
+        <div v-if="!isStaff" class="kpi-card" @click="activeTab = 'unpaid'" style="cursor:pointer">
           <div class="kpi-top">
             <div class="kpi-icon-wrap" style="background: rgba(245,158,11,0.1)">
               <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
@@ -137,8 +137,8 @@
             <button class="chip" :class="{ active: activeTab === 'draft' }" @click="activeTab = 'draft'">
               Draft <span v-if="draftCount > 0" class="chip-count">{{ draftCount }}</span>
             </button>
-            <button class="chip" :class="{ active: activeTab === 'final' }" @click="activeTab = 'final'">
-              Finalized <span v-if="finalCount > 0" class="chip-count warn">{{ finalCount }}</span>
+            <button class="chip" :class="{ active: activeTab === 'unpaid' }" @click="activeTab = 'unpaid'">
+              Unpaid <span v-if="finalCount > 0" class="chip-count warn">{{ finalCount }}</span>
             </button>
             <button class="chip" :class="{ active: activeTab === 'paid' }" @click="activeTab = 'paid'">
               Paid <span v-if="paidCount > 0" class="chip-count">{{ paidCount }}</span>
@@ -219,13 +219,14 @@
                 <th>Client</th>
                 <th>Status</th>
                 <th v-if="!isStaff">Amount</th>
+                <th>Created</th>
                 <th>Invoice Date</th>
                 <th>Due Date</th>
                 <th class="actions-th">Actions</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="invoice in filteredInvoices" :key="invoice.id">
+              <tr v-for="invoice in paginatedInvoices" :key="invoice.id" class="clickable-row" @click="viewInvoice(invoice)">
                 <td class="name-cell">
                   <div>INV-{{ String(invoice.id).padStart(4, '0') }}</div>
                 </td>
@@ -239,10 +240,30 @@
                   </span>
                 </td>
                 <td v-if="!isStaff" class="amount-cell">₱{{ formatCurrency(invoice.grand_total) }}</td>
+                <td class="meta-cell">{{ formatDate(invoice.created_at) }}</td>
                 <td class="meta-cell">{{ formatDate(invoice.invoice_date || invoice.created_at) }}</td>
-                <td class="meta-cell">{{ formatDate(invoice.due_date) || '—' }}</td>
+                <td class="meta-cell" @click.stop>
+                  <template v-if="editingDueDateId === invoice.id">
+                    <div class="due-date-edit">
+                      <input type="date" v-model="editDueDateValue" class="due-date-input" @keyup.enter="saveDueDate(invoice)" @keyup.escape="editingDueDateId = null" />
+                      <button class="due-date-save" @click="saveDueDate(invoice)" title="Save">✓</button>
+                      <button class="due-date-cancel" @click="editingDueDateId = null" title="Cancel">✕</button>
+                    </div>
+                  </template>
+                  <template v-else>
+                    <span>{{ formatDate(invoice.due_date) || '—' }}</span>
+                    <button
+                      v-if="invoice.status === 'unpaid' || (invoice.effective_status || invoice.status) === 'overdue'"
+                      class="due-date-edit-btn"
+                      @click="startEditDueDate(invoice)"
+                      title="Edit due date"
+                    >
+                      <svg width="12" height="12" viewBox="0 0 14 14" fill="none"><path d="M10.5 1.5l2 2-8.5 8.5H2v-2l8.5-8.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+                    </button>
+                  </template>
+                </td>
                 <td>
-                  <div class="row-actions">
+                  <div class="row-actions" @click.stop>
                     <!-- View -->
                     <button class="row-btn" @click="viewInvoice(invoice)" title="View Details">
                       <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
@@ -264,7 +285,7 @@
                       </svg>
                     </button>
                     <!-- Mark Paid (final / overdue) -->
-                    <button v-if="invoice.status === 'final' || (invoice.effective_status || invoice.status) === 'overdue'" class="row-btn paid" @click="confirmMarkPaid(invoice)" title="Mark as Paid">
+                    <button v-if="invoice.status === 'unpaid' || (invoice.effective_status || invoice.status) === 'overdue'" class="row-btn paid" @click="confirmMarkPaid(invoice)" title="Mark as Paid">
                       <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
                         <circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="1.2"/>
                         <path d="M7 4v1M7 9v1M5.5 6.5c0-.8.7-1.5 1.5-1.5s1.5.5 1.5 1.2c0 .8-.6 1.1-1.5 1.3-1 .2-1.5.6-1.5 1.3 0 .7.7 1.2 1.5 1.2s1.5-.7 1.5-1.5" stroke="currentColor" stroke-width="1" stroke-linecap="round"/>
@@ -299,12 +320,12 @@
           </table>
         </div>
 
-        <!-- Table Footer -->
+        <!-- Table Footer with Pagination -->
         <div v-if="filteredInvoices.length > 0" class="table-footer">
           <div class="footer-stats">
             <div class="footer-stat">
               <span class="footer-stat-label">Showing</span>
-              <span class="footer-stat-value">{{ filteredInvoices.length }} invoices</span>
+              <span class="footer-stat-value">{{ paginationStart }}–{{ paginationEnd }} of {{ filteredInvoices.length }}</span>
             </div>
             <div class="footer-divider"></div>
             <div v-if="!isStaff" class="footer-stat">
@@ -312,8 +333,31 @@
               <span class="footer-stat-value">₱{{ formatCurrency(totalAmount) }}</span>
             </div>
           </div>
+          <div v-if="totalPages > 1" class="pagination">
+            <button class="page-btn" :disabled="currentPage === 1" @click="currentPage = 1" title="First page">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8.5 10.5L5 7l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><line x1="3.5" y1="3.5" x2="3.5" y2="10.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            </button>
+            <button class="page-btn" :disabled="currentPage === 1" @click="currentPage--" title="Previous page">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M8.5 10.5L5 7l3.5-3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <template v-for="page in totalPages" :key="page">
+              <button
+                v-if="page === 1 || page === totalPages || (page >= currentPage - 1 && page <= currentPage + 1)"
+                class="page-btn" :class="{ active: page === currentPage }"
+                @click="currentPage = page"
+              >{{ page }}</button>
+              <span v-else-if="page === currentPage - 2 || page === currentPage + 2" class="page-ellipsis">…</span>
+            </template>
+            <button class="page-btn" :disabled="currentPage === totalPages" @click="currentPage++" title="Next page">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M5.5 3.5L9 7l-3.5 3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
+            <button class="page-btn" :disabled="currentPage === totalPages" @click="currentPage = totalPages" title="Last page">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M5.5 3.5L9 7l-3.5 3.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><line x1="10.5" y1="3.5" x2="10.5" y2="10.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            </button>
+          </div>
         </div>
       </div>
+
     </template>
 
     <!-- ═══════════════════════════════════════ -->
@@ -677,6 +721,10 @@ const invoiceToDelete = ref(null)
 const invoiceToMarkPaid = ref(null)
 const selectedInvoiceForEmail = ref(null)
 
+// Due date editing (for final/overdue invoices)
+const editingDueDateId = ref(null)
+const editDueDateValue = ref('')
+
 // Import state
 const importStep = ref('upload')
 const importFile = ref(null)
@@ -693,11 +741,18 @@ const isSendingEmail = ref(false)
 // Filters
 const filters = ref({ startDate: '', clientId: '' })
 
+// Pagination
+const currentPage = ref(1)
+const pageSize = ref(20)
+
 // ── Computed ──
 const filteredInvoices = computed(() => {
   let filtered = invoices.value.filter(invoice => {
     const effectiveStatus = invoice.effective_status || invoice.status
-    const statusMatch = activeTab.value === 'all' || effectiveStatus === activeTab.value
+    // Unpaid tab shows both 'unpaid' and 'overdue' (overdue = unpaid + past due)
+    const statusMatch = activeTab.value === 'all'
+      || effectiveStatus === activeTab.value
+      || (activeTab.value === 'unpaid' && effectiveStatus === 'overdue')
     const invoiceDate = invoice.invoice_date || invoice.created_at
     const dateMatch = !filters.value.startDate || new Date(invoiceDate) >= new Date(filters.value.startDate)
     const clientMatch = !filters.value.clientId || invoice.client_id === parseInt(filters.value.clientId)
@@ -717,8 +772,8 @@ const filteredInvoices = computed(() => {
     return statusMatch && dateMatch && clientMatch && searchMatch
   })
   return filtered.sort((a, b) => {
-    const dateA = new Date(a.invoice_date || a.created_at)
-    const dateB = new Date(b.invoice_date || b.created_at)
+    const dateA = new Date(a.created_at)
+    const dateB = new Date(b.created_at)
     return dateB - dateA
   })
 })
@@ -735,20 +790,33 @@ const paidRevenue = computed(() => {
 
 const outstandingAmount = computed(() => {
   return invoices.value
-    .filter(inv => ['draft', 'final', 'overdue'].includes(inv.effective_status || inv.status))
+    .filter(inv => ['draft', 'unpaid', 'overdue'].includes(inv.effective_status || inv.status))
     .reduce((sum, inv) => sum + parseFloat(inv.grand_total || 0), 0)
 })
 
 const draftCount = computed(() => invoices.value.filter(inv => (inv.effective_status || inv.status) === 'draft').length)
-const finalCount = computed(() => invoices.value.filter(inv => (inv.effective_status || inv.status) === 'final').length)
+const finalCount = computed(() => invoices.value.filter(inv => ['unpaid', 'overdue'].includes(inv.effective_status || inv.status)).length)
 const paidCount = computed(() => invoices.value.filter(inv => (inv.effective_status || inv.status) === 'paid').length)
 const overdueCount = computed(() => invoices.value.filter(inv => (inv.effective_status || inv.status) === 'overdue').length)
+
+const totalPages = computed(() => Math.ceil(filteredInvoices.value.length / pageSize.value))
+const paginatedInvoices = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  return filteredInvoices.value.slice(start, start + pageSize.value)
+})
+const paginationStart = computed(() => (currentPage.value - 1) * pageSize.value + 1)
+const paginationEnd = computed(() => Math.min(currentPage.value * pageSize.value, filteredInvoices.value.length))
+
+// Reset to page 1 when filters change
+watch([activeTab, searchQuery, () => filters.value.startDate, () => filters.value.clientId], () => {
+  currentPage.value = 1
+})
 
 // ── Lifecycle ──
 onMounted(async () => {
   // Apply filter from query param (e.g. from Dashboard links)
   const status = route.query.status
-  if (['draft', 'final', 'paid', 'overdue'].includes(status)) {
+  if (['draft', 'unpaid', 'paid', 'overdue'].includes(status)) {
     activeTab.value = status
   }
   await Promise.all([loadInvoices(), loadClients(), loadProducts()])
@@ -804,6 +872,41 @@ const createNewInvoice = () => { router.push('/invoices/new') }
 const viewInvoice = (invoice) => { router.push(`/invoices/${invoice.id}`) }
 const editInvoice = (invoice) => { router.push(`/invoices/${invoice.id}`) }
 
+// Due date editing for final/overdue invoices
+const startEditDueDate = (invoice) => {
+  editingDueDateId.value = invoice.id
+  editDueDateValue.value = invoice.due_date ? invoice.due_date.split('T')[0] : ''
+}
+
+const saveDueDate = async (invoice) => {
+  if (!editDueDateValue.value) return
+  try {
+    isProcessing.value = true
+    const response = await ApiService.put(`/invoices/${invoice.id}/due-date`, {
+      due_date: editDueDateValue.value
+    })
+    if (response) {
+      const index = invoices.value.findIndex(inv => inv.id === invoice.id)
+      if (index !== -1) {
+        invoices.value[index] = {
+          ...invoices.value[index],
+          due_date: response.due_date,
+          effective_status: response.effective_status
+        }
+      }
+      successMessage.value = 'Due date updated!'
+      setTimeout(() => { successMessage.value = '' }, 3000)
+    }
+  } catch (err) {
+    console.error('Error updating due date:', err)
+    errorMessage.value = err.response?.data?.error || err.message || 'Failed to update due date'
+    setTimeout(() => { errorMessage.value = '' }, 5000)
+  } finally {
+    isProcessing.value = false
+    editingDueDateId.value = null
+  }
+}
+
 const finalizeInvoice = (invoice) => {
   invoiceToFinalize.value = invoice
   showFinalizeModal.value = true
@@ -826,11 +929,11 @@ const executeMarkPaid = async () => {
     const response = await ApiService.post(`/invoices/${invoice.id}/mark-paid`, {
       payment_date: new Date().toISOString().split('T')[0]
     })
-    if (response.data) {
+    if (response) {
       successMessage.value = 'Invoice marked as paid!'
       const index = invoices.value.findIndex(inv => inv.id === invoice.id)
       if (index !== -1) {
-        invoices.value[index] = { ...invoices.value[index], status: 'paid', effective_status: 'paid', paid_at: response.data.paid_at }
+        invoices.value[index] = { ...invoices.value[index], status: 'paid', effective_status: 'paid', paid_at: response.paid_at }
       }
       setTimeout(() => { successMessage.value = '' }, 3000)
     }
@@ -853,7 +956,8 @@ const confirmFinalize = async () => {
       successMessage.value = 'Invoice finalized successfully!'
       const index = invoices.value.findIndex(inv => inv.id === invoiceToFinalize.value.id)
       if (index !== -1) {
-        invoices.value[index] = { ...invoices.value[index], status: 'final', finalized_at: new Date().toISOString() }
+        const newStatus = response.status || 'unpaid'
+        invoices.value[index] = { ...invoices.value[index], status: newStatus, effective_status: newStatus, finalized_at: response.finalized_at || new Date().toISOString() }
       }
       closeFinalizeModal()
       setTimeout(() => { successMessage.value = '' }, 3000)
@@ -1047,12 +1151,12 @@ const getClientName = (clientId) => {
 }
 
 const getStatusClass = (status) => {
-  const m = { draft: 'neutral', final: 'warning', paid: 'success', overdue: 'danger' }
+  const m = { draft: 'neutral', unpaid: 'warning', paid: 'success', overdue: 'danger' }
   return m[status] || 'neutral'
 }
 
 const formatStatus = (status) => {
-  const m = { draft: 'Draft', final: 'Finalized', paid: 'Paid', overdue: 'Overdue' }
+  const m = { draft: 'Draft', unpaid: 'Unpaid', paid: 'Paid', overdue: 'Overdue' }
   return m[status] || status
 }
 
@@ -1069,6 +1173,7 @@ const formatCurrency = (value) => {
   const num = parseFloat(value) || 0
   return num.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
+
 </script>
 
 <style scoped>
@@ -1407,6 +1512,8 @@ const formatCurrency = (value) => {
 }
 .data-table tbody tr:last-child td { border-bottom: none; }
 .data-table tbody tr:hover td { background: #f8fafc; }
+.clickable-row { cursor: pointer; }
+.clickable-row:active td { background: #f1f5f9; }
 .name-cell { font-weight: 600; color: #0f172a; }
 .meta-cell { color: #6b7280; }
 .amount-cell { font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
@@ -1426,6 +1533,72 @@ const formatCurrency = (value) => {
 .badge-warning { background: #fef3c7; color: #92400e; }
 .badge-danger { background: #fee2e2; color: #991b1b; }
 .badge-neutral { background: #f1f5f9; color: #64748b; }
+
+/* ─── Due Date Inline Edit ─── */
+.due-date-edit {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.due-date-input {
+  padding: 3px 6px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  width: 130px;
+  color: #1e293b;
+  background: #fff;
+}
+.due-date-input:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+.due-date-save, .due-date-cancel {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  transition: all 0.15s;
+}
+.due-date-save {
+  background: #10b981;
+  color: #fff;
+}
+.due-date-save:hover { background: #059669; }
+.due-date-cancel {
+  background: #f3f4f6;
+  color: #6b7280;
+}
+.due-date-cancel:hover { background: #e5e7eb; color: #ef4444; }
+.due-date-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 4px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: #9ca3af;
+  cursor: pointer;
+  opacity: 0;
+  transition: all 0.15s;
+  vertical-align: middle;
+}
+tr:hover .due-date-edit-btn { opacity: 1; }
+.due-date-edit-btn:hover {
+  color: #2563eb;
+  background: rgba(37, 99, 235, 0.08);
+  border-color: rgba(37, 99, 235, 0.15);
+}
 
 /* ─── Row Actions ─── */
 .row-actions {
@@ -1472,6 +1645,7 @@ const formatCurrency = (value) => {
 .table-footer {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   padding: 14px 18px;
   border-top: 1px solid #f1f5f9;
 }
@@ -1499,6 +1673,49 @@ const formatCurrency = (value) => {
   width: 1px;
   height: 18px;
   background: #e9edf4;
+}
+
+/* ─── Pagination ─── */
+.pagination {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.page-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  background: #fff;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.page-btn:hover:not(:disabled):not(.active) {
+  background: #f3f4f6;
+  border-color: #d1d5db;
+}
+.page-btn.active {
+  background: #1e293b;
+  border-color: #1e293b;
+  color: #fff;
+}
+.page-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.page-ellipsis {
+  width: 24px;
+  text-align: center;
+  color: #9ca3af;
+  font-size: 13px;
+  user-select: none;
 }
 
 /* ─── Empty State ─── */
@@ -1912,4 +2129,5 @@ const formatCurrency = (value) => {
   .filter-group { flex-direction: column; }
   .filter-input { min-width: auto; }
 }
+
 </style>

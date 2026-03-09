@@ -98,7 +98,7 @@ class InvoiceStatusMail extends Mailable implements ShouldQueue
     {
         $labels = [
             'draft' => 'Draft',
-            'final' => 'Finalized',
+            'unpaid' => 'Unpaid',
             'sent' => 'Sent',
             'viewed' => 'Viewed',
             'paid' => 'Paid',

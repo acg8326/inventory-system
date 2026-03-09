@@ -63,18 +63,20 @@ class InvoiceController extends Controller
         // Get organization ID from middleware (LoadOrgSettings)
         $orgId = $request->attributes->get('org_id');
 
-        // Fetch recent invoices for this organization only
+        // Fetch all invoices for this organization
         $invoices = DB::table('invoices')
             ->where('org_id', $orgId)
             ->orderByDesc('id')
-            ->limit(25)
             ->get()
             ->map(function ($invoice) {
-                // Calculate effective status (overdue if final, unpaid, and past due date)
-                if ($invoice->status === 'final' &&
+                // Calculate effective status based on actual due date
+                if (in_array($invoice->status, ['unpaid', 'overdue']) &&
                     $invoice->due_date &&
                     now()->startOfDay()->gt($invoice->due_date)) {
                     $invoice->effective_status = 'overdue';
+                } else if ($invoice->status === 'overdue') {
+                    // DB status is 'overdue' but due date was extended — treat as unpaid
+                    $invoice->effective_status = 'unpaid';
                 } else {
                     $invoice->effective_status = $invoice->status;
                 }
@@ -325,7 +327,7 @@ class InvoiceController extends Controller
      * @example Response:
      * {
      *   "id": 124,
-     *   "status": "final",
+     *   "status": "unpaid",
      *   "finalized_at": "2025-10-23T15:45:00Z"
      * }
      */
@@ -457,7 +459,7 @@ class InvoiceController extends Controller
             }
 
             // Determine if the invoice is already overdue at finalization
-            $finalStatus = 'final';
+            $finalStatus = 'unpaid';
             $isOverdue = false;
 
             if ($invoice->due_date && Carbon::parse($invoice->due_date)->lt(Carbon::today())) {
@@ -506,8 +508,8 @@ class InvoiceController extends Controller
     /**
      * Mark an invoice as paid
      *
-     * Changes status from 'final' to 'paid' and records payment date.
-     * Only finalized invoices can be marked as paid.
+     * Changes status from 'unpaid' to 'paid' and records payment date.
+     * Only unpaid invoices can be marked as paid.
      *
      * @param  Request  $request  HTTP request with optional payment_date
      * @param  int  $id  Invoice ID
@@ -527,10 +529,10 @@ class InvoiceController extends Controller
             return response()->json(['error' => 'Invoice not found'], 404);
         }
 
-        // Only finalized invoices can be marked as paid
-        if ($invoice->status !== 'final') {
+        // Only unpaid or overdue invoices can be marked as paid
+        if (! in_array($invoice->status, ['unpaid', 'overdue'])) {
             return response()->json([
-                'error' => 'Only finalized invoices can be marked as paid',
+                'error' => 'Only unpaid or overdue invoices can be marked as paid',
             ], 422);
         }
 
@@ -577,11 +579,14 @@ class InvoiceController extends Controller
             ->where('invoice_id', $id)
             ->get();
 
-        // Calculate effective status (overdue if final, unpaid, and past due date)
-        if ($invoice->status === 'final' &&
+        // Calculate effective status based on actual due date
+        if (in_array($invoice->status, ['unpaid', 'overdue']) &&
             $invoice->due_date &&
             now()->startOfDay()->gt($invoice->due_date)) {
             $invoice->effective_status = 'overdue';
+        } else if ($invoice->status === 'overdue') {
+            // DB status is 'overdue' but due date was extended — treat as unpaid
+            $invoice->effective_status = 'unpaid';
         } else {
             $invoice->effective_status = $invoice->status;
         }
@@ -833,6 +838,63 @@ class InvoiceController extends Controller
         }
 
         return response()->json($result, 400);
+    }
+
+    /**
+     * Update due date for finalized/overdue invoices
+     *
+     * PUT /api/invoices/{id}/due-date
+     *
+     * @param  Request  $request
+     * @param  int  $id  Invoice ID
+     * @return JsonResponse
+     */
+    public function updateDueDate(Request $request, int $id): JsonResponse
+    {
+        $orgId = $request->attributes->get('org_id');
+
+        $invoice = DB::table('invoices')
+            ->where('id', $id)
+            ->where('org_id', $orgId)
+            ->first();
+
+        if (! $invoice) {
+            return response()->json(['error' => 'Invoice not found'], 404);
+        }
+
+        // Only unpaid or overdue invoices can have due date updated
+        if (! in_array($invoice->status, ['unpaid', 'overdue'])) {
+            return response()->json(['error' => 'Due date can only be updated on unpaid or overdue invoices'], 422);
+        }
+
+        $validated = $request->validate([
+            'due_date' => 'required|date',
+        ]);
+
+        $dueDate = $validated['due_date'];
+
+        // Calculate new effective status and update DB status accordingly
+        $effectiveStatus = 'unpaid';
+        $newDbStatus = 'unpaid';
+        if (now()->startOfDay()->gt($dueDate)) {
+            $effectiveStatus = 'overdue';
+            $newDbStatus = 'overdue';
+        }
+
+        DB::table('invoices')
+            ->where('id', $id)
+            ->update([
+                'due_date' => $dueDate,
+                'status' => $newDbStatus,
+                'updated_at' => now(),
+            ]);
+
+        return response()->json([
+            'id' => $id,
+            'due_date' => $dueDate,
+            'effective_status' => $effectiveStatus,
+            'message' => 'Due date updated successfully',
+        ]);
     }
 
     /**

@@ -187,7 +187,7 @@ class InvoiceStockHandler
         }
         
         // Check allowed statuses
-        $allowedStatuses = ['draft', 'final', 'sent'];
+        $allowedStatuses = ['draft', 'unpaid', 'sent'];
         if (!in_array($invoice->status, $allowedStatuses)) {
             return false;
         }

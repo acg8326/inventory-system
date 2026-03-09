@@ -106,7 +106,7 @@ class SendDueDateReminders extends Command
                     'clients.email as client_email'
                 )
                 ->where('invoices.org_id', $org->id)
-                ->where('invoices.status', 'final')
+                ->where('invoices.status', 'unpaid')
                 ->whereNotNull('invoices.due_date')
                 ->whereNotNull('clients.email');
 

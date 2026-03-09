@@ -105,10 +105,10 @@ class InvoicePdfService
         // Format payment terms
         $termsLabel = $this->getTermsLabel($invoice->terms ?? 'net_30');
         
-        // Convert logo to base64 for PDF embedding (avoids remote URL timeout)
+        // Convert logo to base64 for PDF embedding
         $logoBase64 = null;
-        if (isset($org->logo_url) && $org->logo_url) {
-            $logoBase64 = $this->getLogoAsBase64($org->logo_url);
+        if (isset($org->logo_path) && $org->logo_path) {
+            $logoBase64 = $this->getLogoAsBase64FromPath($org->logo_path);
         }
         
         // Prepare data for PDF template
@@ -136,7 +136,31 @@ class InvoicePdfService
     }
     
     /**
-     * Convert logo URL to base64 data URI for PDF embedding
+     * Convert logo path (from public disk) to base64 data URI for PDF embedding
+     * 
+     * @param string $logoPath Relative path on public disk (e.g., "logos/2/file.png")
+     * @return string|null Base64 data URI or null if failed
+     */
+    protected function getLogoAsBase64FromPath(string $logoPath): ?string
+    {
+        try {
+            $localPath = storage_path('app/public/' . $logoPath);
+            
+            if (file_exists($localPath)) {
+                $imageData = \file_get_contents($localPath);
+                $mimeType = \mime_content_type($localPath);
+                return 'data:' . $mimeType . ';base64,' . \base64_encode($imageData);
+            }
+            
+            return null;
+        } catch (\Exception $e) {
+            \Log::warning('Failed to load logo for PDF from path: ' . $e->getMessage(), ['path' => $logoPath]);
+            return null;
+        }
+    }
+
+    /**
+     * Convert logo URL to base64 data URI for PDF embedding (legacy)
      * 
      * @param string $url Logo URL (can be external URL or local path)
      * @return string|null Base64 data URI or null if failed

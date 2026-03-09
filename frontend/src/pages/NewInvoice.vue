@@ -220,46 +220,58 @@
             </div>
             <div class="preview-scroll">
               <div ref="printArea" class="invoice-paper">
-                <!-- Invoice Header -->
+                <!-- Header -->
                 <div class="inv-header">
-                  <div class="inv-brand">
+                  <div class="inv-header-left">
+                    <img v-if="orgLogo" :src="orgLogo" alt="Logo" class="inv-logo" />
                     <div class="inv-company">{{ orgName }}</div>
-                    <div class="inv-meta" v-if="orgAddress">{{ orgAddress }}</div>
-                    <div class="inv-meta" v-if="orgPhone">{{ orgPhone }}</div>
-                    <div class="inv-meta" v-if="orgEmail">{{ orgEmail }}</div>
+                    <div class="inv-company-info">
+                      <span v-if="orgAddress">{{ orgAddress }}<br></span>
+                      <span v-if="orgPhone">{{ orgPhone }}<br></span>
+                      <span v-if="orgEmail">{{ orgEmail }}</span>
+                    </div>
                   </div>
-                  <div class="inv-title-block">
+                  <div class="inv-header-right">
                     <div class="inv-title">INVOICE</div>
-                    <div class="inv-label">Draft Preview</div>
+                    <div class="inv-draft-label">DRAFT PREVIEW</div>
                   </div>
                 </div>
 
-                <!-- Bill To / Dates -->
-                <div class="inv-details-row">
-                  <div class="inv-bill-to">
-                    <div class="inv-section-label">BILL TO</div>
-                    <div class="inv-client-name">{{ selectedClient?.name || '—' }}</div>
-                    <div class="inv-meta" v-if="selectedClient?.email">{{ selectedClient.email }}</div>
-                    <div class="inv-meta" v-if="selectedClient?.phone">{{ selectedClient.phone }}</div>
-                    <div class="inv-meta" v-if="selectedClient?.address">{{ selectedClient.address }}</div>
+                <!-- Info Section -->
+                <div class="inv-info-section">
+                  <div class="inv-info-box">
+                    <div class="inv-info-label">Bill To</div>
+                    <div class="inv-info-value">
+                      <strong>{{ selectedClient?.name || '—' }}</strong>
+                      <span v-if="selectedClient?.email"><br>{{ selectedClient.email }}</span>
+                      <span v-if="selectedClient?.phone"><br>{{ selectedClient.phone }}</span>
+                      <span v-if="selectedClient?.address"><br>{{ selectedClient.address }}</span>
+                    </div>
                   </div>
-                  <div class="inv-dates">
-                    <div><span class="inv-section-label">DATE</span><span>{{ formatDateDisplay(form.invoice_date) }}</span></div>
-                    <div><span class="inv-section-label">DUE</span><span>{{ formatDateDisplay(form.due_date) }}</span></div>
-                    <div><span class="inv-section-label">TERMS</span><span>{{ selectedTermLabel }}</span></div>
+                  <div class="inv-info-box">
+                    <div class="inv-info-label">Invoice Date</div>
+                    <div class="inv-info-value"><strong>{{ formatDateDisplay(form.invoice_date) }}</strong></div>
+                  </div>
+                  <div class="inv-info-box">
+                    <div class="inv-info-label">Due Date</div>
+                    <div class="inv-info-value"><strong>{{ formatDateDisplay(form.due_date) }}</strong></div>
+                  </div>
+                  <div class="inv-info-box">
+                    <div class="inv-info-label">Terms</div>
+                    <div class="inv-info-value"><strong>{{ selectedTermLabel }}</strong></div>
                   </div>
                 </div>
 
-                <!-- Line Items Table -->
+                <!-- Items Table -->
                 <table class="inv-table">
                   <thead>
                     <tr>
-                      <th class="text-left">Item</th>
-                      <th>Qty</th>
-                      <th>Unit Price</th>
-                      <th>Discount</th>
-                      <th>Tax</th>
-                      <th class="text-right">Amount</th>
+                      <th class="text-left" style="width:40%">Item</th>
+                      <th style="width:12%">Qty</th>
+                      <th style="width:15%">Unit Price</th>
+                      <th style="width:12%">Discount</th>
+                      <th style="width:10%">Tax</th>
+                      <th class="text-right" style="width:15%">Amount</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -275,22 +287,26 @@
                 </table>
 
                 <!-- Totals -->
-                <div class="inv-totals">
-                  <div class="inv-t-row"><span>Subtotal</span><span>₱{{ fmt(totals.subtotal) }}</span></div>
-                  <div class="inv-t-row" v-if="totals.discount_total > 0"><span>Discount</span><span>−₱{{ fmt(totals.discount_total) }}</span></div>
-                  <div class="inv-t-row" v-if="totals.tax_total > 0"><span>Tax</span><span>₱{{ fmt(totals.tax_total) }}</span></div>
-                  <div class="inv-t-row grand"><span>Total Due</span><span>₱{{ fmt(totals.grand_total) }}</span></div>
+                <div class="inv-totals-section">
+                  <div class="inv-totals-spacer"></div>
+                  <div class="inv-totals-box">
+                    <div class="inv-t-row"><span>Subtotal</span><span>₱{{ fmt(totals.subtotal) }}</span></div>
+                    <div class="inv-t-row" v-if="totals.discount_total > 0"><span>Discount</span><span>−₱{{ fmt(totals.discount_total) }}</span></div>
+                    <div class="inv-t-row" v-if="totals.tax_total > 0"><span>Tax</span><span>₱{{ fmt(totals.tax_total) }}</span></div>
+                    <div class="inv-t-row grand"><span>Total Due</span><span>₱{{ fmt(totals.grand_total) }}</span></div>
+                  </div>
                 </div>
 
                 <!-- Notes -->
                 <div v-if="form.notes" class="inv-notes">
-                  <div class="inv-section-label">NOTES</div>
-                  <p>{{ form.notes }}</p>
+                  <div class="inv-notes-title">Notes</div>
+                  <div class="inv-notes-content">{{ form.notes }}</div>
                 </div>
 
                 <!-- Footer -->
                 <div class="inv-footer">
                   <p>Thank you for your business!</p>
+                  <p>Powered by <strong>GoSevia</strong></p>
                 </div>
               </div>
             </div>
@@ -333,9 +349,10 @@ const itemLabel = computed(() => businessType.value === 'service' ? 'Service' : 
 
 // ── Organisation info for print preview ──
 const orgName = computed(() => orgStore.organization?.name || orgStore.settings?.org_name || 'Your Company')
-const orgAddress = computed(() => orgStore.settings?.address || '')
-const orgPhone = computed(() => orgStore.settings?.phone || '')
-const orgEmail = computed(() => orgStore.settings?.email || authStore.userEmail || '')
+const orgAddress = computed(() => orgStore.organization?.address || orgStore.settings?.address || '')
+const orgPhone = computed(() => orgStore.organization?.phone || orgStore.settings?.phone || '')
+const orgEmail = computed(() => orgStore.organization?.email || orgStore.settings?.email || authStore.userEmail || '')
+const orgLogo = computed(() => orgStore.organization?.logo_url || null)
 
 // ── State ──
 const clients = ref([])
@@ -610,32 +627,36 @@ function printPreview() {
   win.document.write(`<!DOCTYPE html><html><head><title>Invoice Preview</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; color: #1f2937; padding: 40px; }
-  .inv-header { display: flex; justify-content: space-between; margin-bottom: 32px; }
-  .inv-company { font-size: 22px; font-weight: 700; color: #111827; }
-  .inv-meta { font-size: 12px; color: #6b7280; margin-top: 2px; }
-  .inv-title-block { text-align: right; }
-  .inv-title { font-size: 32px; font-weight: 800; color: #ff6b5f; }
-  .inv-label { font-size: 11px; font-weight: 600; color: #9ca3af; text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; text-align: right; }
-  .inv-details-row { display: flex; justify-content: space-between; margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px solid #e5e7eb; }
-  .inv-section-label { font-size: 10px; font-weight: 700; color: #9ca3af; text-transform: uppercase; letter-spacing: .08em; display: block; margin-bottom: 4px; }
-  .inv-client-name { font-size: 16px; font-weight: 600; }
-  .inv-bill-to .inv-meta { font-size: 12px; color: #6b7280; margin-top: 2px; }
-  .inv-dates > div { display: flex; gap: 12px; align-items: baseline; margin-bottom: 6px; }
-  .inv-dates .inv-section-label { min-width: 50px; margin-bottom: 0; }
-  .inv-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
-  .inv-table th { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #6b7280; padding: 10px 12px; border-bottom: 2px solid #e5e7eb; text-align: center; }
-  .inv-table th.text-left { text-align: left; }
-  .inv-table th.text-right { text-align: right; }
-  .inv-table td { padding: 10px 12px; border-bottom: 1px solid #f3f4f6; font-size: 13px; text-align: center; }
-  .inv-table td.text-left { text-align: left; }
-  .inv-table td.text-right { text-align: right; font-weight: 600; }
-  .inv-totals { display: flex; flex-direction: column; align-items: flex-end; margin-bottom: 28px; }
-  .inv-t-row { display: flex; justify-content: space-between; width: 260px; padding: 6px 0; font-size: 13px; }
-  .inv-t-row.grand { border-top: 2px solid #1f2937; margin-top: 6px; padding-top: 10px; font-size: 18px; font-weight: 700; }
-  .inv-notes { margin-top: 20px; padding-top: 16px; border-top: 1px solid #e5e7eb; }
-  .inv-notes p { font-size: 12px; color: #6b7280; white-space: pre-wrap; }
-  .inv-footer { margin-top: 40px; text-align: center; font-size: 12px; color: #9ca3af; }
+  body { font-family: 'DejaVu Sans', Arial, sans-serif; font-size: 12px; line-height: 1.5; color: #333; background: #fff; padding: 40px; max-width: 800px; margin: 0 auto; }
+  .inv-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 40px; border-bottom: 3px solid #1a365d; padding-bottom: 20px; }
+  .inv-header-left { flex: 1; }
+  .inv-header-right { text-align: right; }
+  .inv-logo { max-height: 60px; max-width: 150px; margin-bottom: 10px; }
+  .inv-company { font-size: 24px; font-weight: bold; color: #1a365d; margin-bottom: 5px; }
+  .inv-company-info { color: #666; font-size: 11px; line-height: 1.6; }
+  .inv-title { font-size: 32px; font-weight: bold; color: #1a365d; margin-bottom: 5px; }
+  .inv-draft-label { font-size: 12px; color: #6c757d; text-transform: uppercase; letter-spacing: 1px; }
+  .inv-info-section { display: flex; gap: 20px; margin-bottom: 30px; }
+  .inv-info-box { flex: 1; }
+  .inv-info-label { font-size: 10px; text-transform: uppercase; color: #2d3748; letter-spacing: 1px; margin-bottom: 5px; font-weight: bold; }
+  .inv-info-value { font-size: 12px; color: #333; }
+  .inv-info-value strong { font-size: 14px; display: block; margin-bottom: 3px; }
+  .inv-table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
+  .inv-table th { background: rgba(26,54,93,0.08); padding: 12px 15px; text-align: left; font-size: 11px; text-transform: uppercase; color: #1a365d; letter-spacing: 0.5px; border-bottom: 2px solid #1a365d; }
+  .inv-table th:last-child, .inv-table td:last-child { text-align: right; }
+  .inv-table td { padding: 12px 15px; border-bottom: 1px solid #ddd; vertical-align: top; font-size: 12px; }
+  .text-left { text-align: left !important; }
+  .text-right { text-align: right !important; }
+  .inv-totals-section { display: flex; margin-bottom: 40px; }
+  .inv-totals-spacer { flex: 1; }
+  .inv-totals-box { width: 280px; }
+  .inv-t-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 12px; }
+  .inv-t-row.grand { font-size: 16px; font-weight: bold; color: #1a365d; border-top: 2px solid #1a365d; padding-top: 12px; margin-top: 4px; }
+  .inv-notes { background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 30px; }
+  .inv-notes-title { font-size: 11px; text-transform: uppercase; color: #2d3748; letter-spacing: 1px; margin-bottom: 8px; font-weight: bold; }
+  .inv-notes-content { color: #666; font-size: 11px; white-space: pre-wrap; }
+  .inv-footer { text-align: center; padding-top: 20px; border-top: 1px solid #eee; color: #999; font-size: 10px; }
+  .inv-footer strong { color: #1a365d; }
   @media print { body { padding: 20px; } }
 </style></head><body>${el.innerHTML}</body></html>`)
   win.document.close()
@@ -644,7 +665,10 @@ function printPreview() {
 
 // ── Lifecycle ──
 onMounted(async () => {
-  await orgStore.loadSettings()
+  await Promise.all([
+    orgStore.loadSettings(),
+    orgStore.fetchOrganization()
+  ])
   form.value.lines[0].tax_rate = defaultTax.value
   calculateDueDate()
   try {
@@ -983,63 +1007,81 @@ textarea.input { resize: vertical; min-height: 80px; font-family: inherit; }
 .preview-actions { display: flex; gap: 8px; align-items: center; }
 .preview-scroll { max-height: calc(100vh - 180px); overflow-y: auto; }
 
-/* ── Invoice Paper (inside preview) ── */
+/* ── Invoice Paper (inside preview — matches backend PDF template) ── */
 .invoice-paper {
   padding: 48px;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  color: #1f2937;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'DejaVu Sans', Arial, sans-serif;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #333;
 }
 .inv-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  margin-bottom: 32px;
-}
-.inv-company { font-size: 22px; font-weight: 700; color: #111827; }
-.inv-meta { font-size: 12px; color: #6b7280; margin-top: 2px; }
-.inv-title-block { text-align: right; }
-.inv-title { font-size: 32px; font-weight: 800; color: #ff6b5f; }
-.inv-label { font-size: 11px; font-weight: 600; color: #9ca3af; text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; }
-
-.inv-details-row {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 28px;
+  margin-bottom: 40px;
+  border-bottom: 3px solid #1a365d;
   padding-bottom: 20px;
-  border-bottom: 1px solid #e5e7eb;
 }
-.inv-section-label {
-  font-size: 10px;
-  font-weight: 700;
-  color: #9ca3af;
-  text-transform: uppercase;
-  letter-spacing: .08em;
-  display: block;
-  margin-bottom: 4px;
-}
-.inv-client-name { font-size: 16px; font-weight: 600; }
-.inv-bill-to .inv-meta { font-size: 12px; color: #6b7280; margin-top: 2px; }
-.inv-dates > div { display: flex; gap: 12px; align-items: baseline; margin-bottom: 6px; }
-.inv-dates .inv-section-label { min-width: 50px; margin-bottom: 0; }
+.inv-header-left { flex: 1; }
+.inv-header-right { text-align: right; }
+.inv-logo { max-height: 60px; max-width: 150px; margin-bottom: 10px; display: block; }
+.inv-company { font-size: 24px; font-weight: bold; color: #1a365d; margin-bottom: 5px; }
+.inv-company-info { color: #666; font-size: 11px; line-height: 1.6; }
+.inv-title { font-size: 32px; font-weight: bold; color: #1a365d; margin-bottom: 5px; }
+.inv-draft-label { font-size: 12px; color: #6c757d; text-transform: uppercase; letter-spacing: 1px; }
 
-.inv-table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
-.inv-table th {
-  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
-  color: #6b7280; padding: 10px 12px; border-bottom: 2px solid #e5e7eb; text-align: center;
+.inv-info-section {
+  display: flex;
+  gap: 20px;
+  margin-bottom: 30px;
 }
+.inv-info-box { flex: 1; }
+.inv-info-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  color: #2d3748;
+  letter-spacing: 1px;
+  margin-bottom: 5px;
+  font-weight: bold;
+}
+.inv-info-value { font-size: 12px; color: #333; }
+.inv-info-value strong { font-size: 14px; display: block; margin-bottom: 3px; }
+
+.inv-table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
+.inv-table th {
+  background: rgba(26, 54, 93, 0.08);
+  padding: 12px 15px;
+  text-align: left;
+  font-size: 11px;
+  text-transform: uppercase;
+  color: #1a365d;
+  letter-spacing: 0.5px;
+  border-bottom: 2px solid #1a365d;
+}
+.inv-table th:last-child,
+.inv-table td:last-child { text-align: right; }
 .inv-table th.text-left { text-align: left; }
-.inv-table th.text-right { text-align: right; }
-.inv-table td { padding: 10px 12px; border-bottom: 1px solid #f3f4f6; font-size: 13px; text-align: center; }
+.inv-table td {
+  padding: 12px 15px;
+  border-bottom: 1px solid #ddd;
+  vertical-align: top;
+  font-size: 12px;
+}
 .inv-table td.text-left { text-align: left; }
 .inv-table td.text-right { text-align: right; font-weight: 600; }
 
-.inv-totals { display: flex; flex-direction: column; align-items: flex-end; margin-bottom: 28px; }
-.inv-t-row { display: flex; justify-content: space-between; width: 260px; padding: 6px 0; font-size: 13px; }
-.inv-t-row.grand { border-top: 2px solid #1f2937; margin-top: 6px; padding-top: 10px; font-size: 18px; font-weight: 700; }
+.inv-totals-section { display: flex; margin-bottom: 40px; }
+.inv-totals-spacer { flex: 1; }
+.inv-totals-box { width: 280px; }
+.inv-t-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 12px; }
+.inv-t-row.grand { font-size: 16px; font-weight: bold; color: #1a365d; border-top: 2px solid #1a365d; padding-top: 12px; margin-top: 4px; }
 
-.inv-notes { margin-top: 20px; padding-top: 16px; border-top: 1px solid #e5e7eb; }
-.inv-notes p { font-size: 12px; color: #6b7280; white-space: pre-wrap; }
-.inv-footer { margin-top: 40px; text-align: center; font-size: 12px; color: #9ca3af; }
+.inv-notes { background: #f8f9fa; padding: 20px; border-radius: 8px; margin-bottom: 30px; }
+.inv-notes-title { font-size: 11px; text-transform: uppercase; color: #2d3748; letter-spacing: 1px; margin-bottom: 8px; font-weight: bold; }
+.inv-notes-content { color: #666; font-size: 11px; white-space: pre-wrap; }
+.inv-footer { margin-top: 40px; text-align: center; padding-top: 20px; border-top: 1px solid #eee; color: #999; font-size: 10px; }
+.inv-footer strong { color: #1a365d; }
 
 /* ── Modal Transition ── */
 .modal-fade-enter-active { transition: all .25s ease; }
@@ -1070,7 +1112,9 @@ textarea.input { resize: vertical; min-height: 80px; font-family: inherit; }
   .preview-overlay { padding: 16px; }
   .invoice-paper { padding: 24px; }
   .inv-header { flex-direction: column; gap: 12px; }
-  .inv-title-block { text-align: left; }
-  .inv-details-row { flex-direction: column; gap: 16px; }
+  .inv-header-right { text-align: left; }
+  .inv-info-section { flex-wrap: wrap; }
+  .inv-info-box { flex: 1 1 45%; min-width: 120px; }
+  .inv-totals-box { width: 100%; }
 }
 </style>

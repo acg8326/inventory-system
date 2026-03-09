@@ -146,7 +146,7 @@
             color: #6c757d;
         }
         
-        .status-final {
+        .status-unpaid {
             background: #cce5ff;
             color: #004085;
         }
@@ -365,7 +365,7 @@
                     @php
                         $statusClass = match(strtolower($invoice->status ?? 'draft')) {
                             'paid' => 'status-paid',
-                            'final' => 'status-final',
+                            'unpaid' => 'status-unpaid',
                             'overdue' => 'status-overdue',
                             default => 'status-draft'
                         };

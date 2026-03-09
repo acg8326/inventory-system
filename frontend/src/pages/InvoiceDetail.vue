@@ -61,7 +61,26 @@
           </div>
           <div class="info-block">
             <span class="info-label">DUE DATE</span>
-            <span class="info-value">{{ formatDate(invoice.due_date) || 'Not set' }}</span>
+            <template v-if="isEditingDueDate">
+              <div class="due-date-edit-inline">
+                <input type="date" v-model="editDueDateValue" class="due-date-input" @keyup.enter="saveDueDate" @keyup.escape="isEditingDueDate = false" />
+                <button class="due-date-save" @click="saveDueDate">✓</button>
+                <button class="due-date-cancel" @click="isEditingDueDate = false">✕</button>
+              </div>
+            </template>
+            <template v-else>
+              <span class="info-value">
+                {{ formatDate(invoice.due_date) || 'Not set' }}
+                <button
+                  v-if="invoice.status === 'unpaid' || effectiveStatus === 'overdue'"
+                  class="due-date-edit-btn"
+                  @click="startEditDueDate"
+                  title="Edit due date"
+                >
+                  <svg width="12" height="12" viewBox="0 0 14 14" fill="none"><path d="M10.5 1.5l2 2-8.5 8.5H2v-2l8.5-8.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+                </button>
+              </span>
+            </template>
           </div>
           <div class="info-block">
             <span class="info-label">STATUS</span>
@@ -210,9 +229,9 @@
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
           Finalize Invoice
         </button>
-        <button class="btn-secondary" @click="printInvoice">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-          Print
+        <button class="btn-secondary" @click="printInvoice" :disabled="printing">
+          <svg v-if="!printing" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          {{ printing ? 'Generating PDF...' : 'Print' }}
         </button>
         <button class="btn-secondary" @click="emailInvoice">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
@@ -347,6 +366,17 @@ const errorMessage = ref('')
 const isEditMode = ref(false)
 const editForm = ref({ lines: [] })
 
+// Due date editing (for final/overdue invoices)
+const isEditingDueDate = ref(false)
+const editDueDateValue = ref('')
+const effectiveStatus = computed(() => {
+  if (!invoice.value) return ''
+  if (invoice.value.status === 'unpaid' && invoice.value.due_date && new Date() > new Date(invoice.value.due_date)) {
+    return 'overdue'
+  }
+  return invoice.value.status
+})
+
 // Modals
 const showFinalizeModal = ref(false)
 const showEmailModal = ref(false)
@@ -368,6 +398,33 @@ onMounted(async () => {
 })
 
 // Methods
+function startEditDueDate() {
+  editDueDateValue.value = invoice.value.due_date ? invoice.value.due_date.split('T')[0] : ''
+  isEditingDueDate.value = true
+}
+
+async function saveDueDate() {
+  if (!editDueDateValue.value) return
+  try {
+    isProcessing.value = true
+    const response = await ApiService.put(`/invoices/${invoice.value.id}/due-date`, {
+      due_date: editDueDateValue.value
+    })
+    if (response) {
+      invoice.value = { ...invoice.value, due_date: response.due_date }
+      successMessage.value = 'Due date updated!'
+      setTimeout(() => { successMessage.value = '' }, 3000)
+    }
+  } catch (err) {
+    console.error('Error updating due date:', err)
+    errorMessage.value = err.response?.data?.error || err.message || 'Failed to update due date'
+    setTimeout(() => { errorMessage.value = '' }, 5000)
+  } finally {
+    isProcessing.value = false
+    isEditingDueDate.value = false
+  }
+}
+
 async function loadInvoice() {
   try {
     isLoading.value = true
@@ -515,7 +572,7 @@ async function confirmFinalize() {
     const response = await ApiService.finalizeInvoice(invoice.value.id)
     if (response) {
       successMessage.value = 'Invoice finalized successfully!'
-      invoice.value.status = 'final'
+      invoice.value.status = 'unpaid'
       invoice.value.finalized_at = new Date().toISOString()
       closeFinalizeModal()
     } else {
@@ -543,8 +600,34 @@ async function deleteInvoice() {
   }
 }
 
-function printInvoice() {
-  successMessage.value = 'Print functionality coming soon!'
+const printing = ref(false)
+
+async function printInvoice() {
+  if (!invoice.value) return
+  printing.value = true
+  try {
+    const response = await ApiService.previewInvoicePdf(invoice.value.id)
+    const blob = new Blob([response.data], { type: 'application/pdf' })
+    const url = URL.createObjectURL(blob)
+    const printWindow = window.open(url, '_blank')
+    if (printWindow) {
+      printWindow.addEventListener('load', () => {
+        printWindow.print()
+      })
+    } else {
+      // Fallback: if popup blocked, download the PDF instead
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `Invoice-${invoice.value.invoice_number || invoice.value.id}.pdf`
+      link.click()
+      URL.revokeObjectURL(url)
+    }
+  } catch (err) {
+    console.error('Print failed:', err)
+    errorMessage.value = err.response?.data?.message || 'Failed to generate PDF for printing'
+  } finally {
+    printing.value = false
+  }
 }
 
 function emailInvoice() {
@@ -589,14 +672,14 @@ function getProductName(id) {
 function getStatusClass(status) {
   return {
     draft: 'status-draft',
-    final: 'status-final',
+    unpaid: 'status-unpaid',
     paid: 'status-paid',
     overdue: 'status-overdue'
   }[status] || 'status-draft'
 }
 
 function formatStatus(status) {
-  return { draft: 'Draft', final: 'Final', paid: 'Paid', overdue: 'Overdue' }[status] || status
+  return { draft: 'Draft', unpaid: 'Unpaid', paid: 'Paid', overdue: 'Overdue' }[status] || status
 }
 
 function formatDate(dateString) {
@@ -678,7 +761,7 @@ watch(() => errorMessage.value, v => { if (v) setTimeout(() => errorMessage.valu
   font-weight: 600;
 }
 .status-draft { background: #f3f4f6; color: #374151; }
-.status-final { background: #fef3c7; color: #92400e; }
+.status-unpaid { background: #fef3c7; color: #92400e; }
 .status-paid { background: #d1fae5; color: #065f46; }
 .status-overdue { background: #fee2e2; color: #991b1b; }
 
@@ -757,6 +840,70 @@ watch(() => errorMessage.value, v => { if (v) setTimeout(() => errorMessage.valu
   font-size: 15px;
   font-weight: 600;
   color: #0f172a;
+}
+
+/* ── Due Date Inline Edit ── */
+.due-date-edit-inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+.due-date-input {
+  padding: 4px 8px;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  color: #1e293b;
+  background: #fff;
+}
+.due-date-input:focus {
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+.due-date-save, .due-date-cancel {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  transition: all 0.15s;
+}
+.due-date-save {
+  background: #10b981;
+  color: #fff;
+}
+.due-date-save:hover { background: #059669; }
+.due-date-cancel {
+  background: #f3f4f6;
+  color: #6b7280;
+}
+.due-date-cancel:hover { background: #e5e7eb; color: #ef4444; }
+.due-date-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: #9ca3af;
+  cursor: pointer;
+  transition: all 0.15s;
+  vertical-align: middle;
+}
+.due-date-edit-btn:hover {
+  color: #2563eb;
+  background: rgba(37, 99, 235, 0.08);
+  border-color: rgba(37, 99, 235, 0.15);
 }
 
 /* ── Items Card ── */

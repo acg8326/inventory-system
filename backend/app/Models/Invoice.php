@@ -153,10 +153,10 @@ class Invoice extends Model
         return $query->where('status', 'draft');
     }
     
-    // Scope: Get final invoices  
-    public function scopeFinal($query)
+    // Scope: Get unpaid invoices  
+    public function scopeUnpaid($query)
     {
-        return $query->where('status', 'final');
+        return $query->where('status', 'unpaid');
     }
     
     // Scope: Get paid invoices
