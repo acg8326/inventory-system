@@ -5,7 +5,7 @@
         <!-- Settings Navigation Sidebar -->
         <div class="settings-sidebar">
           <div class="brand-section">
-            <img src="@/assets/logo-removebg-white.png" alt="GoSevia" class="settings-brand-logo" />
+            <span class="settings-brand-text">GoSevia<span class="brand-arrow">▶</span></span>
           </div>
           
           <!-- Organization Section -->
@@ -2790,10 +2790,17 @@ onMounted(() => {
   font-size: 18px;
 }
 
-.settings-brand-logo {
-  height: 50px;
-  width: auto;
-  object-fit: contain;
+.settings-brand-text {
+  font-family: 'Playfair Display', serif;
+  font-size: 22px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: -0.3px;
+}
+.settings-brand-text .brand-arrow {
+  color: #e8674a;
+  font-size: 13px;
+  margin-left: 4px;
 }
 
 /* Navigation Sections */
