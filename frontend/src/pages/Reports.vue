@@ -527,7 +527,7 @@ const kpiCards = computed(() => {
 const revenueGrowth = computed(() => {
   if (revenueData.value.length < 2) {
     const cur = revenueData.value[0]?.revenue || 0
-    return cur > 0 ? `₱${formatShortCurrency(cur)}` : 'N/A'
+    return cur > 0 ? formatShortCurrency(cur) : 'N/A'
   }
   // Data is sorted chronologically (ASC) — skip current incomplete month
   const sorted = [...revenueData.value].sort((a, b) => (a.month || '').localeCompare(b.month || ''))
@@ -536,7 +536,7 @@ const revenueGrowth = computed(() => {
   if (completedMonths.length < 2) {
     // Not enough complete months — show last complete month revenue instead
     const last = completedMonths[completedMonths.length - 1]?.revenue || 0
-    return last > 0 ? `₱${(last / 1000).toFixed(0)}K` : 'N/A'
+    return last > 0 ? formatShortCurrency(last) : 'N/A'
   }
   const cur = completedMonths[completedMonths.length - 1]?.revenue || 0
   const prev = completedMonths[completedMonths.length - 2]?.revenue || 0
