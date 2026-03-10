@@ -419,10 +419,10 @@
                   <div class="billing-actions-header">
                     <button 
                       v-if="orgStore.subscriptionStatus === 'active' || orgStore.isTrial"
-                      class="btn btn-outline btn-sm"
+                      class="btn btn-primary btn-sm"
                       @click="showRenewModal = true"
                     >
-                      Renew Subscription
+                      {{ orgStore.isTrial ? 'Subscribe Now' : 'Renew Subscription' }}
                     </button>
                   </div>
                 </div>
@@ -455,7 +455,14 @@
                   </div>
                   <div class="status-actions">
                     <button 
-                      v-if="orgStore.isSubscriptionExpired || orgStore.subscriptionStatus === 'pending' || orgStore.subscriptionStatus === 'past_due'"
+                      v-if="orgStore.isTrial"
+                      class="btn btn-primary btn-sm"
+                      @click="showRenewModal = true"
+                    >
+                      Subscribe Now
+                    </button>
+                    <button 
+                      v-else-if="orgStore.isSubscriptionExpired || orgStore.subscriptionStatus === 'pending' || orgStore.subscriptionStatus === 'past_due'"
                       class="btn btn-primary btn-sm"
                       @click="showRenewModal = true"
                     >
@@ -544,7 +551,7 @@
               <Teleport to="body">
                 <div v-if="showRenewModal" class="modal-overlay" @click.self="showRenewModal = false">
                   <div class="modal-content renew-modal">
-                    <h3>{{ orgStore.isSubscriptionExpired || orgStore.subscriptionStatus === 'pending' ? 'Subscribe to GoSevia' : 
+                    <h3>{{ orgStore.isTrial || orgStore.isSubscriptionExpired || orgStore.subscriptionStatus === 'pending' ? 'Subscribe to GoSevia' : 
                          (currentPlan.slug && renewPlan !== currentPlan.slug) ? 'Upgrade Plan' : 'Renew Subscription' }}</h3>
                     <p class="section-description">Choose your plan and billing period</p>
                     
