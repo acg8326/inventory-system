@@ -1766,13 +1766,14 @@
 
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
 import { useOrganizationStore } from '../stores/organization.js'
 import ApiService from '../services/api.js'
 import { PLANS, PLAN_HIERARCHY, getPlanComparison, formatPlanPrice } from '../utils/plans.js'
 
 const router = useRouter()
+const route = useRoute()
 const authStore = useAuthStore()
 const orgStore = useOrganizationStore()
 const subscription = computed(() => orgStore.subscription)
@@ -2791,6 +2792,13 @@ onMounted(() => {
   loadSettingsData()
   loadBillingHistory()
   checkPaymentReturn()
+
+  // Auto-open subscribe modal when navigated with ?subscribe=1
+  if (route.query.subscribe === '1') {
+    activeSection.value = 'billing'
+    showRenewModal.value = true
+    router.replace({ path: '/settings', query: {} })
+  }
 })
 
 </script>

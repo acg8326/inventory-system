@@ -22,7 +22,7 @@
       </template>
     </span>
 
-    <router-link to="/settings" class="pill-action" @click="scrollToBilling">
+    <router-link to="/settings?subscribe=1" class="pill-action">
       {{ isPastDue ? 'Renew' : 'Subscribe' }}
     </router-link>
 
@@ -60,16 +60,6 @@ const urgencyClass = computed(() => {
 function dismissBanner() {
   dismissed.value = true
   sessionStorage.setItem('trialBannerDismissed', 'true')
-}
-
-function scrollToBilling() {
-  // Navigate to settings with billing section
-  setTimeout(() => {
-    const billingSection = document.querySelector('[data-section="billing"]')
-    if (billingSection) {
-      billingSection.scrollIntoView({ behavior: 'smooth' })
-    }
-  }, 100)
 }
 
 onMounted(() => {
