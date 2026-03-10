@@ -176,8 +176,8 @@ class ApiService {
     return response.data
   }
 
-  async checkoutSubscription(plan) {
-    const response = await apiClient.post('/subscription/checkout', { plan })
+  async checkoutSubscription(plan, months = 1, type = 'new') {
+    const response = await apiClient.post('/subscription/checkout', { plan, months, type })
     return response.data
   }
 

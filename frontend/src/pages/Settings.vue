@@ -4,10 +4,6 @@
       <div class="settings-layout">
         <!-- Settings Navigation Sidebar -->
         <div class="settings-sidebar">
-          <div class="brand-section">
-            <span class="settings-brand-text">GoSevia<span class="brand-arrow">▶</span></span>
-          </div>
-          
           <!-- Organization Section -->
           <div v-if="!isStaff" class="nav-section">
             <div class="section-label">ORGANIZATION</div>
@@ -311,7 +307,7 @@
                 </div>
                 
                 <div class="plan-actions" v-if="upgradeAvailable">
-                  <button class="btn btn-primary" @click="showUpgradeModal = true">
+                  <button class="btn btn-primary" @click="requestUpgrade(upgradeAvailable.slug || 'growth')">
                     Upgrade to {{ upgradeAvailable.name }}
                   </button>
                   <span class="upgrade-hint">
@@ -548,7 +544,8 @@
               <Teleport to="body">
                 <div v-if="showRenewModal" class="modal-overlay" @click.self="showRenewModal = false">
                   <div class="modal-content renew-modal">
-                    <h3>{{ orgStore.isSubscriptionExpired || orgStore.subscriptionStatus === 'pending' ? 'Subscribe to GoSevia' : 'Renew Subscription' }}</h3>
+                    <h3>{{ orgStore.isSubscriptionExpired || orgStore.subscriptionStatus === 'pending' ? 'Subscribe to GoSevia' : 
+                         (currentPlan.slug && renewPlan !== currentPlan.slug) ? 'Upgrade Plan' : 'Renew Subscription' }}</h3>
                     <p class="section-description">Choose your plan and billing period</p>
                     
                     <div class="renew-plan-cards">
@@ -1795,7 +1792,6 @@ const sectionTitle = computed(() => {
   return titles[activeSection.value] || 'Settings'
 })
 
-const showUpgradeModal = ref(false)
 const showOrgEditModal = ref(false)
 const savingOrg = ref(false)
 
@@ -2385,7 +2381,12 @@ function getRenewTotal() {
 async function handleCheckout() {
   try {
     checkingOut.value = true
-    const type = orgStore.subscriptionStatus === 'active' ? 'renewal' : 'new'
+    let type = 'new'
+    if (orgStore.subscriptionStatus === 'active' && currentPlan.slug && renewPlan.value !== currentPlan.slug) {
+      type = 'upgrade'
+    } else if (orgStore.subscriptionStatus === 'active' || orgStore.isTrial) {
+      type = 'renewal'
+    }
     const response = await ApiService.checkoutSubscription(renewPlan.value, renewMonths.value, type)
     
     if (response.success && response.data) {
@@ -2556,17 +2557,10 @@ function getFeaturesByCategory(category) {
 }
 
 async function requestUpgrade(planSlug) {
-  try {
-    const response = await ApiService.requestPlanUpgrade(planSlug)
-    if (response.success) {
-      showSuccessMessage(response.message || 'Upgrade request submitted!')
-    } else {
-      error.value = response.error || 'Failed to request upgrade'
-    }
-  } catch (err) {
-    console.error('Upgrade request error:', err)
-    showSuccessMessage('Plan upgrade request received. Our team will contact you shortly.')
-  }
+  // Open the checkout modal pre-set to the selected plan
+  renewPlan.value = planSlug
+  renewMonths.value = 1
+  showRenewModal.value = true
 }
 
 // User Management Functions
@@ -2832,19 +2826,6 @@ onMounted(() => {
   font-weight: 800;
   margin-bottom: 24px;
   font-size: 18px;
-}
-
-.settings-brand-text {
-  font-family: 'Playfair Display', serif;
-  font-size: 22px;
-  font-weight: 700;
-  color: #fff;
-  letter-spacing: -0.3px;
-}
-.settings-brand-text .brand-arrow {
-  color: #e8674a;
-  font-size: 13px;
-  margin-left: 4px;
 }
 
 /* Navigation Sections */
