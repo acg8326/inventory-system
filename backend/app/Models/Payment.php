@@ -11,7 +11,11 @@ class Payment extends Model
 
     protected $fillable = [
         'org_id',
+        'invoice_number',
         'plan',
+        'subtotal',
+        'vat_rate',
+        'vat_amount',
         'amount',
         'currency',
         'months',
@@ -29,6 +33,9 @@ class Payment extends Model
     protected function casts(): array
     {
         return [
+            'subtotal' => 'decimal:2',
+            'vat_rate' => 'decimal:2',
+            'vat_amount' => 'decimal:2',
             'amount' => 'decimal:2',
             'months' => 'integer',
             'period_start' => 'date',
@@ -86,6 +93,51 @@ class Payment extends Model
     public function getFormattedAmountAttribute(): string
     {
         return '₱' . number_format($this->amount, 2);
+    }
+
+    /**
+     * Get formatted subtotal (e.g., "₱3,999.00")
+     */
+    public function getFormattedSubtotalAttribute(): string
+    {
+        return '₱' . number_format($this->subtotal ?? $this->amount, 2);
+    }
+
+    /**
+     * Get formatted VAT amount (e.g., "₱479.88")
+     */
+    public function getFormattedVatAmountAttribute(): string
+    {
+        return '₱' . number_format($this->vat_amount ?? 0, 2);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Invoice Number Generator
+    |--------------------------------------------------------------------------
+    */
+
+    /**
+     * Generate next subscription invoice number.
+     * Format: GSV-{YEAR}-{SEQUENTIAL} e.g. GSV-2026-0001
+     */
+    public static function generateInvoiceNumber(): string
+    {
+        $year = date('Y');
+        $prefix = "GSV-{$year}-";
+
+        $lastPayment = static::where('invoice_number', 'like', "{$prefix}%")
+            ->orderByRaw('CAST(SUBSTRING(invoice_number, ' . (strlen($prefix) + 1) . ') AS UNSIGNED) DESC')
+            ->first();
+
+        if ($lastPayment && $lastPayment->invoice_number) {
+            $lastNum = (int) substr($lastPayment->invoice_number, strlen($prefix));
+            $nextNum = $lastNum + 1;
+        } else {
+            $nextNum = 1;
+        }
+
+        return $prefix . str_pad($nextNum, 4, '0', STR_PAD_LEFT);
     }
 
     /**

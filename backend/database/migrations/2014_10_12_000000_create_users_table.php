@@ -16,10 +16,17 @@ return new class extends Migration
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->enum('role', ['admin', 'staff'])->default('staff');
+            $table->string('invitation_token', 64)->nullable();
+            $table->timestamp('invitation_sent_at')->nullable();
+            $table->timestamp('invitation_accepted_at')->nullable();
+            $table->unsignedBigInteger('invited_by')->nullable();
+            $table->enum('status', ['active', 'pending'])->default('active');
             $table->rememberToken();
             $table->timestamps();
 
             $table->index(['org_id', 'role']);
+            $table->index('invitation_token');
+            $table->foreign('invited_by')->references('id')->on('users')->nullOnDelete();
         });
     }
 

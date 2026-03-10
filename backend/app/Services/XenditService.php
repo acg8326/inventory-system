@@ -57,7 +57,11 @@ class XenditService
             return ['success' => false, 'error' => 'Invalid plan'];
         }
 
-        $amount = $planConfig['price'] * $months; // in PHP pesos
+        // Calculate pricing with 12% VAT
+        $vatRate = 12.00;
+        $subtotal = $planConfig['price'] * $months;           // Base price
+        $vatAmount = round($subtotal * ($vatRate / 100), 2);  // 12% VAT
+        $totalAmount = round($subtotal + $vatAmount, 2);      // Total incl. VAT
 
         $frontendUrl = Config::get('app.frontend_url', env('FRONTEND_URL', 'http://localhost:5173'));
         $successUrl = Config::get('xendit.success_redirect_url') ?? "{$frontendUrl}/settings?payment=success";
@@ -72,7 +76,7 @@ class XenditService
 
         $payload = [
             'external_id' => "gosevia-{$org->id}-{$plan}-" . time(),
-            'amount' => $amount,
+            'amount' => $totalAmount,
             'currency' => Config::get('xendit.currency', 'PHP'),
             'description' => $description,
             'invoice_duration' => Config::get('xendit.invoice_duration', 172800),
@@ -85,13 +89,21 @@ class XenditService
                 'plan' => $plan,
                 'months' => $months,
                 'type' => $type,
-                'amount_pesos' => $amount,
+                'subtotal' => $subtotal,
+                'vat_rate' => $vatRate,
+                'vat_amount' => $vatAmount,
+                'amount_pesos' => $totalAmount,
             ], $metadata),
             'items' => [
                 [
                     'name' => "GoSevia {$planConfig['name']} Plan",
+                    'quantity' => $months,
+                    'price' => $planConfig['price'],
+                ],
+                [
+                    'name' => "VAT ({$vatRate}%)",
                     'quantity' => 1,
-                    'price' => $amount,
+                    'price' => $vatAmount,
                 ],
             ],
         ];
@@ -124,7 +136,9 @@ class XenditService
                     'org_id' => $org->id,
                     'plan' => $plan,
                     'invoice_id' => $invoiceId,
-                    'amount' => $amount,
+                    'subtotal' => $subtotal,
+                    'vat_amount' => $vatAmount,
+                    'total' => $totalAmount,
                 ]);
 
                 return [
@@ -132,7 +146,10 @@ class XenditService
                     'checkout_url' => $invoiceUrl,
                     'invoice_url' => $invoiceUrl,
                     'invoice_id' => $invoiceId,
-                    'amount' => $amount,
+                    'subtotal' => $subtotal,
+                    'vat_rate' => $vatRate,
+                    'vat_amount' => $vatAmount,
+                    'amount' => $totalAmount,
                     'currency' => 'PHP',
                 ];
             }

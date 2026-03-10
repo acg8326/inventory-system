@@ -15,9 +15,15 @@ return new class extends Migration
             $table->id();
             $table->foreignId('org_id')->constrained('orgs')->cascadeOnDelete();
             
+            // Subscription invoice
+            $table->string('invoice_number')->nullable();          // e.g. GSV-2026-0001
+
             // Plan & billing details
             $table->string('plan', 50);                           // basic, growth
-            $table->decimal('amount', 10, 2);                     // Amount in pesos (e.g. 2499.00)
+            $table->decimal('subtotal', 10, 2)->default(0);       // Base price before VAT
+            $table->decimal('vat_rate', 5, 2)->default(12.00);    // VAT percentage (12%)
+            $table->decimal('vat_amount', 10, 2)->default(0);     // Computed VAT amount
+            $table->decimal('amount', 10, 2);                     // Total amount incl. VAT
             $table->string('currency', 3)->default('PHP');
             $table->unsignedTinyInteger('months')->default(1);    // Number of months paid
             

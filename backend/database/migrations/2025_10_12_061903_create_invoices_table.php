@@ -13,7 +13,7 @@ return new class extends Migration
             $table->foreignId('org_id')->constrained('orgs')->restrictOnDelete();
             $table->foreignId('client_id')->constrained('clients')->restrictOnDelete();
             $table->string('invoice_number')->nullable();
-            $table->enum('status', ['draft', 'final', 'paid', 'overdue'])->default('draft');
+            $table->enum('status', ['draft', 'unpaid', 'paid', 'overdue'])->default('draft');
             $table->date('paid_at')->nullable();
             $table->decimal('subtotal', 12, 2)->default(0);
             $table->decimal('discount_total', 12, 2)->default(0);

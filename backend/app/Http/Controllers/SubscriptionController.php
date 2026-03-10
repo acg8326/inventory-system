@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Mail\PaymentConfirmationMail;
+use App\Mail\SubscriptionInvoiceMail;
 use App\Models\Payment;
 use App\Services\XenditService;
 use Carbon\Carbon;
@@ -232,10 +233,19 @@ class SubscriptionController extends Controller
         // Check if Xendit is configured
         if (! $this->xendit->isConfigured()) {
             // Fallback: Create payment record in pending state and return instructions
+            $planPrice = Config::get("plans.plans.{$plan}.price", 0);
+            $subtotal = $planPrice * $months;
+            $vatRate = 12.00;
+            $vatAmount = round($subtotal * ($vatRate / 100), 2);
+            $totalAmount = round($subtotal + $vatAmount, 2);
+
             $payment = Payment::create([
                 'org_id' => $org->id,
                 'plan' => $plan,
-                'amount' => Config::get("plans.plans.{$plan}.price", 0) * $months,
+                'subtotal' => $subtotal,
+                'vat_rate' => $vatRate,
+                'vat_amount' => $vatAmount,
+                'amount' => $totalAmount,
                 'currency' => 'PHP',
                 'months' => $months,
                 'status' => 'pending',
@@ -269,10 +279,18 @@ class SubscriptionController extends Controller
 
         // Create local payment record linked to Xendit invoice
         $planPrice = Config::get("plans.plans.{$plan}.price", 0);
+        $subtotal = $planPrice * $months;
+        $vatRate = $result['vat_rate'] ?? 12.00;
+        $vatAmount = $result['vat_amount'] ?? round($subtotal * ($vatRate / 100), 2);
+        $totalAmount = $result['amount'] ?? round($subtotal + $vatAmount, 2);
+
         $payment = Payment::create([
             'org_id' => $org->id,
             'plan' => $plan,
-            'amount' => $planPrice * $months,
+            'subtotal' => $subtotal,
+            'vat_rate' => $vatRate,
+            'vat_amount' => $vatAmount,
+            'amount' => $totalAmount,
             'currency' => 'PHP',
             'months' => $months,
             'status' => 'pending',
@@ -524,8 +542,30 @@ class SubscriptionController extends Controller
 
         $periodEnd = $periodStart->copy()->addMonths($months);
 
+        // Generate subscription invoice number
+        $invoiceNumber = $payment->invoice_number ?? Payment::generateInvoiceNumber();
+
+        // Ensure VAT fields are populated (for webhook-created payments)
+        if (empty($payment->subtotal) || $payment->subtotal == 0) {
+            $planPrice = Config::get("plans.plans.{$plan}.price", 0);
+            $subtotal = $planPrice * $months;
+            $vatRate = 12.00;
+            $vatAmount = round($subtotal * ($vatRate / 100), 2);
+            $totalAmount = round($subtotal + $vatAmount, 2);
+        } else {
+            $subtotal = $payment->subtotal;
+            $vatRate = $payment->vat_rate;
+            $vatAmount = $payment->vat_amount;
+            $totalAmount = $payment->amount;
+        }
+
         // Update payment record
         $payment->update([
+            'invoice_number' => $invoiceNumber,
+            'subtotal' => $subtotal,
+            'vat_rate' => $vatRate,
+            'vat_amount' => $vatAmount,
+            'amount' => $totalAmount,
             'status' => 'paid',
             'payment_id' => $paymentId,
             'payment_method' => $paymentMethod,
@@ -547,31 +587,63 @@ class SubscriptionController extends Controller
         Log::info('Subscription activated', [
             'org_id' => $org->id,
             'plan' => $plan,
+            'invoice_number' => $invoiceNumber,
             'paid_until' => $periodEnd->toDateString(),
             'payment_id' => $payment->id,
         ]);
 
-        // Send payment confirmation email to org admin
+        // Send emails to org admin
         try {
             $admin = $org->users()->where('role', 'admin')->first();
             if ($admin) {
+                $dashboardUrl = config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:5173'));
+
+                // 1. Quick payment confirmation email
                 Mail::to($admin->email)->send(new PaymentConfirmationMail(
                     [
                         'name' => $org->name,
                         'admin_name' => $admin->name,
-                        'dashboard_url' => config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:5173')),
+                        'dashboard_url' => $dashboardUrl,
                     ],
                     [
                         'plan' => $plan,
-                        'amount' => $payment->amount,
+                        'amount' => $totalAmount,
                         'months' => $months,
                         'payment_method' => $paymentMethod,
                         'period_end' => $periodEnd->format('M d, Y'),
                     ]
                 ));
+
+                // 2. Detailed subscription invoice email
+                Mail::to($admin->email)->send(new SubscriptionInvoiceMail(
+                    [
+                        'name' => $org->name,
+                        'admin_name' => $admin->name,
+                        'admin_email' => $admin->email,
+                        'dashboard_url' => $dashboardUrl,
+                    ],
+                    [
+                        'invoice_number' => $invoiceNumber,
+                        'plan' => $plan,
+                        'plan_name' => ucfirst($plan),
+                        'months' => $months,
+                        'unit_price' => Config::get("plans.plans.{$plan}.price", 0),
+                        'subtotal' => $subtotal,
+                        'vat_rate' => $vatRate,
+                        'vat_amount' => $vatAmount,
+                        'total' => $totalAmount,
+                        'payment_method' => $paymentMethod,
+                        'payment_id' => $paymentId,
+                        'xendit_reference' => $payment->checkout_session_id,
+                        'invoice_date' => now()->format('F j, Y'),
+                        'period_start' => $periodStart->format('M d, Y'),
+                        'period_end' => $periodEnd->format('M d, Y'),
+                        'type' => $payment->type,
+                    ]
+                ));
             }
         } catch (\Exception $e) {
-            Log::warning('Failed to send payment confirmation email', ['error' => $e->getMessage()]);
+            Log::warning('Failed to send payment emails', ['error' => $e->getMessage()]);
         }
     }
 
@@ -613,9 +685,15 @@ class SubscriptionController extends Controller
             ->map(function ($payment) {
                 return [
                     'id' => $payment->id,
+                    'invoice_number' => $payment->invoice_number,
                     'plan' => $payment->plan,
                     'plan_name' => ucfirst($payment->plan),
+                    'subtotal' => $payment->subtotal,
+                    'vat_rate' => $payment->vat_rate,
+                    'vat_amount' => $payment->vat_amount,
                     'amount' => $payment->amount,
+                    'formatted_subtotal' => $payment->formatted_subtotal,
+                    'formatted_vat' => $payment->formatted_vat_amount,
                     'formatted_amount' => $payment->formatted_amount,
                     'currency' => $payment->currency,
                     'months' => $payment->months,
