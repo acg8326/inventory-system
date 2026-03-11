@@ -19,9 +19,8 @@
 
                     <!-- Brand Header -->
                     <tr>
-                        <td style="background:#1a1a2e;padding:24px 40px;text-align:center;">
-                            <span style="font-size:22px;font-weight:700;color:#ffffff;letter-spacing:-0.5px;">GoSevia</span>
-                            <span style="color:#e8674a;font-size:16px;margin-left:2px;">▶</span>
+                        <td style="background:#1a1a2e;text-align:center;">
+                            <img src="{{ asset('images/logo-white.png') }}" alt="GoSevia" style="height:120px;width:auto;" />
                         </td>
                     </tr>
 
@@ -126,8 +125,7 @@
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                                 <tr>
                                     <td style="border-top:1px solid #f0f0f0;padding-top:20px;text-align:center;">
-                                        <span style="font-size:14px;font-weight:700;color:#1a1a2e;">GoSevia</span>
-                                        <span style="color:#e8674a;font-size:11px;">▶</span>
+                                        <img src="{{ asset('images/logo_nobg.png') }}" alt="GoSevia" style="height:24px;width:auto;" />
                                         <br>
                                         <span style="font-size:12px;color:#9ca3af;">© {{ date('Y') }} GoSevia. All rights reserved.</span>
                                         <br>

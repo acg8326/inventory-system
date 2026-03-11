@@ -21,12 +21,11 @@
 
                     <!-- Brand Header -->
                     <tr>
-                        <td style="background:#1a1a2e;padding:28px 40px;">
+                        <td style="background:#1a1a2e;">
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                                 <tr>
                                     <td>
-                                        <span style="font-size:24px;font-weight:700;color:#ffffff;letter-spacing:-0.5px;">GoSevia</span>
-                                        <span style="color:#e8674a;font-size:18px;margin-left:2px;">▶</span>
+                                        <img src="{{ asset('images/logo-white.png') }}" alt="GoSevia" style="height:120px;width:auto;" />
                                         <br>
                                         <span style="font-size:12px;color:#9ca3af;letter-spacing:0.5px;">SUBSCRIPTION INVOICE</span>
                                     </td>
@@ -47,7 +46,7 @@
                                     <td style="vertical-align:top;width:50%;">
                                         <span style="font-size:10px;font-weight:600;color:#9ca3af;text-transform:uppercase;letter-spacing:1px;">From</span>
                                         <br>
-                                        <span style="font-size:14px;font-weight:700;color:#1a1a2e;">GoSevia</span>
+                                        <img src="{{ asset('images/logo_nobg.png') }}" alt="GoSevia" style="height:20px;width:auto;vertical-align:middle;margin:4px 0;" />
                                         <br>
                                         <span style="font-size:12px;color:#6b7280;line-height:1.6;">
                                             Cloud-Based Business Management Software
@@ -216,8 +215,7 @@
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                                 <tr>
                                     <td style="border-top:1px solid #f0f0f0;padding-top:20px;text-align:center;">
-                                        <span style="font-size:14px;font-weight:700;color:#1a1a2e;">GoSevia</span>
-                                        <span style="color:#e8674a;font-size:11px;">▶</span>
+                                        <img src="{{ asset('images/logo_nobg.png') }}" alt="GoSevia" style="height:24px;width:auto;" />
                                         <br>
                                         <span style="font-size:11px;color:#9ca3af;line-height:1.8;">
                                             Cloud-Based Business Management Software
