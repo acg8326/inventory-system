@@ -118,8 +118,7 @@
                             <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                                 <tr>
                                     <td style="border-top:1px solid #f0f0f0;padding-top:20px;text-align:center;">
-                                        <img src="{{ asset('images/logo_nobg.png') }}" alt="GoSevia" style="height:24px;width:auto;" />
-                                        <br>
+
                                         <span style="font-size:12px;color:#9ca3af;line-height:1.8;">
                                             Questions? <a href="mailto:support@gosevia.com" style="color:#e8674a;text-decoration:none;">support@gosevia.com</a>
                                         </span>
