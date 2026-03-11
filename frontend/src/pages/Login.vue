@@ -7,8 +7,7 @@
 
         <!-- Brand -->
         <div class="brand">
-          <span class="brand-name">GoSevia</span>
-          <span class="brand-arrow">▶</span>
+          <img src="/images/logo-white.png" alt="GoSevia" class="brand-logo" />
         </div>
 
         <!-- Hero Copy -->
@@ -43,8 +42,7 @@
 
         <!-- Mobile brand -->
         <div class="mobile-brand">
-          <span class="brand-name">GoSevia</span>
-          <span class="brand-arrow">▶</span>
+          <img src="/images/logo_nobg.png" alt="GoSevia" class="brand-logo" />
         </div>
 
         <div class="form-header">
@@ -289,21 +287,11 @@ onMounted(() => {
 .brand {
   display: flex;
   align-items: center;
-  gap: 6px;
 }
 
-.brand-name {
-  font-family: 'Playfair Display', serif;
-  font-size: 22px;
-  font-weight: 700;
-  color: #fff;
-  letter-spacing: -0.3px;
-}
-
-.brand-arrow {
-  color: #e8674a;
-  font-size: 13px;
-  margin-top: 2px;
+.brand-logo {
+  height: 120px;
+  width: auto;
 }
 
 /* Hero copy */
@@ -788,16 +776,8 @@ onMounted(() => {
     display: flex;
   }
 
-  .mobile-brand .brand-name {
-    font-family: 'Playfair Display', serif;
-    font-size: 22px;
-    font-weight: 700;
-    color: #111827;
-  }
-
-  .mobile-brand .brand-arrow {
-    color: #e8674a;
-    font-size: 13px;
+  .mobile-brand .brand-logo {
+    height: 80px;
   }
 
   .form-container {
