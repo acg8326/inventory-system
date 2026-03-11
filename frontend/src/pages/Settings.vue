@@ -2799,6 +2799,22 @@ onMounted(() => {
     showRenewModal.value = true
     router.replace({ path: '/settings', query: {} })
   }
+
+  // Auto-open subscribe modal when triggered from store (e.g. TrialBanner)
+  if (orgStore.showSubscribeModal) {
+    activeSection.value = 'billing'
+    showRenewModal.value = true
+    orgStore.showSubscribeModal = false
+  }
+})
+
+// Watch for store flag changes (when already on Settings page)
+watch(() => orgStore.showSubscribeModal, (val) => {
+  if (val) {
+    activeSection.value = 'billing'
+    showRenewModal.value = true
+    orgStore.showSubscribeModal = false
+  }
 })
 
 </script>

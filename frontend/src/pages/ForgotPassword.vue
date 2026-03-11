@@ -8,8 +8,7 @@
 
       <!-- Brand -->
       <div class="brand">
-        <span class="brand-name">GoSevia</span>
-        <span class="brand-arrow">▶</span>
+        <img src="/images/logo_nobg.png" alt="GoSevia" class="brand-logo" />
       </div>
 
       <!-- ── STEP 1: Request Reset ── -->
@@ -313,19 +312,13 @@ onUnmounted(() => { if (resendTimer) clearInterval(resendTimer) })
 .brand {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 32px;
+  /* margin-bottom: 32px; */
 }
 
-.brand-name {
-  font-family: 'Playfair Display', serif;
-  font-size: 20px;
-  font-weight: 700;
-  color: #111827;
-  letter-spacing: -0.3px;
+.brand-logo {
+  height: 120px;
+  width: auto;
 }
-
-.brand-arrow { color: #e8674a; font-size: 12px; margin-top: 1px; }
 
 /* Icon wrap */
 .icon-wrap {

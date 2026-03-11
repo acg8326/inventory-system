@@ -22,9 +22,9 @@
       </template>
     </span>
 
-    <router-link to="/settings?subscribe=1" class="pill-action">
+    <button class="pill-action" @click="openSubscribeModal">
       {{ isPastDue ? 'Renew' : 'Subscribe' }}
-    </router-link>
+    </button>
 
     <button class="pill-dismiss" @click="dismissBanner" title="Dismiss">&times;</button>
   </div>
@@ -32,9 +32,18 @@
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import { useOrganizationStore } from '../../stores/organization.js'
 const orgStore = useOrganizationStore()
+const router = useRouter()
 const dismissed = ref(false)
+
+function openSubscribeModal() {
+  orgStore.showSubscribeModal = true
+  if (router.currentRoute.value.path !== '/settings') {
+    router.push('/settings')
+  }
+}
 
 const subscriptionStatus = computed(() => orgStore.subscriptionStatus)
 const daysRemaining = computed(() => orgStore.subscriptionDaysRemaining)

@@ -41,6 +41,9 @@ export const useOrganizationStore = defineStore('organization', () => {
   // Checkout-in-progress flag — suppresses the expired overlay during payment redirect
   const checkoutInProgress = ref(sessionStorage.getItem('gosevia_checkout_in_progress') === '1')
 
+  // Global subscribe modal flag — can be triggered from anywhere
+  const showSubscribeModal = ref(false)
+
   // Getters
   const businessType = computed(() => settings.value?.business_type || 'mixed')
   const isInvoiceBasedInventory = computed(() => inventoryMode.value?.is_invoice_based ?? true)
@@ -342,6 +345,7 @@ export const useOrganizationStore = defineStore('organization', () => {
     isPastDue,
     showExpiredOverlay,
     checkoutInProgress,
+    showSubscribeModal,
     
     // Actions
     fetchOrganization,

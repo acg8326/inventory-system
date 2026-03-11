@@ -6,8 +6,7 @@
       <div class="left-inner">
 
         <div class="brand">
-          <span class="brand-name">GoSevia</span>
-          <span class="brand-arrow">▶</span>
+          <img src="/images/logo-white.png" alt="GoSevia" class="brand-logo" />
         </div>
 
         <div class="hero-copy">
@@ -87,8 +86,7 @@
 
         <!-- Mobile brand -->
         <div class="mobile-brand">
-          <span class="brand-name">GoSevia</span>
-          <span class="brand-arrow">▶</span>
+          <img src="/images/logo_nobg.png" alt="GoSevia" class="brand-logo" />
         </div>
 
         <!-- Header -->
@@ -780,18 +778,16 @@ onMounted(() => document.getElementById('name')?.focus())
 .left-inner {
   position: relative;
   z-index: 1;
-  padding: 32px 48px;
+  padding: 50px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   width: 100%;
   height: 100%;
   overflow: hidden;
 }
 
-.brand { display: flex; align-items: center; gap: 6px; }
-.brand-name { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; color: #fff; letter-spacing: -0.3px; }
-.brand-arrow { color: #e8674a; font-size: 13px; margin-top: 2px; }
+.brand { display: flex; align-items: center; margin-bottom: 40px; }
+.brand-logo { height: 120px; width: auto; }
 
 .eyebrow {
   font-size: 11px; font-weight: 600; letter-spacing: 0.12em;
@@ -803,14 +799,16 @@ onMounted(() => document.getElementById('name')?.focus())
 .hero-title { font-family: 'Playfair Display', serif; font-size: 34px; font-weight: 700; color: #fff; line-height: 1.2; letter-spacing: -0.5px; margin-bottom: 10px; }
 .hero-sub { font-size: 14px; color: #b0b7c3; line-height: 1.6; }
 
-.stats-row { display: flex; align-items: center; gap: 20px; padding: 14px 0; border-top: 1px solid rgba(255,255,255,0.07); border-bottom: 1px solid rgba(255,255,255,0.07); }
+.hero-copy { margin-bottom: auto; }
+
+.stats-row { display: flex; align-items: center; gap: 20px; padding: 14px 0; border-top: 1px solid rgba(255,255,255,0.07); border-bottom: 1px solid rgba(255,255,255,0.07); margin-bottom: auto; }
 .stat { display: flex; flex-direction: column; gap: 2px; }
 .stat-num { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; color: #fff; letter-spacing: -0.5px; }
 .stat-label { font-size: 12px; color: #9ca3af; }
 .stat-divider { width: 1px; height: 32px; background: rgba(255,255,255,0.1); }
 
 /* Step progress on left panel */
-.left-steps { display: flex; flex-direction: column; gap: 0; }
+.left-steps { display: flex; flex-direction: column; gap: 0; margin-bottom: 16px; }
 
 .left-step {
   display: flex; align-items: flex-start; gap: 14px;
@@ -847,7 +845,7 @@ onMounted(() => document.getElementById('name')?.focus())
 .left-step.done .left-step-label { color: #9ca3af; }
 .left-step-desc { font-size: 11.5px; color: #6b7280; margin-top: 1px; }
 
-.trust-badges { display: flex; flex-wrap: wrap; gap: 8px; }
+.trust-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
 .badge { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: #6b7280; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); border-radius: 20px; padding: 5px 12px; font-weight: 500; }
 .badge-icon { font-size: 12px; }
 
@@ -886,8 +884,7 @@ onMounted(() => document.getElementById('name')?.focus())
 }
 
 .mobile-brand { display: none; align-items: center; gap: 6px; margin-bottom: 28px; }
-.mobile-brand .brand-name { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; color: #111827; }
-.mobile-brand .brand-arrow { color: #e8674a; font-size: 13px; }
+.mobile-brand .brand-logo { height: 80px; width: auto; }
 
 /* Form header */
 .form-header { margin-bottom: 28px; }
@@ -1251,17 +1248,19 @@ onMounted(() => document.getElementById('name')?.focus())
 /* ─── RESPONSIVE ─── */
 @media (min-width: 1400px) {
   .hero-title { font-size: 38px; }
-  .left-inner { padding: 40px 56px; }
+  .left-inner { padding: 50px 56px; }
 }
 
 @media (max-width: 1200px) {
-  .left-inner { padding: 28px 36px; }
+  .left-inner { padding: 36px; }
+  .brand-logo { height: 100px; }
   .hero-title { font-size: 30px; }
 }
 
 @media (max-width: 1024px) {
   .hero-title { font-size: 26px; }
   .left-inner { padding: 24px 28px; }
+  .brand-logo { height: 80px; }
   .stat-num { font-size: 20px; }
   .left-step-label { font-size: 12px; }
   .left-step-desc { font-size: 11px; }
