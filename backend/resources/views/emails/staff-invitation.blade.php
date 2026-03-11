@@ -19,8 +19,8 @@
 
                     <!-- Brand Header -->
                     <tr>
-                        <td style="background:#1a1a2e;padding:24px 40px;text-align:center;">
-                            <img src="{{ asset('images/logo-white.png') }}" alt="GoSevia" style="height:32px;width:auto;" />
+                        <td style="background:#1a1a2e;text-align:center;">
+                            <img src="{{ asset('images/logo-white.png') }}" alt="GoSevia" style="height:120px;width:auto;" />
                         </td>
                     </tr>
 
