@@ -120,6 +120,8 @@ class XenditService
         }
 
         try {
+            Log::info('Xendit Create Invoice Request', ['payload' => $payload]);
+            
             $response = Http::withBasicAuth($this->secretKey, '')
                 ->withHeaders([
                     'Accept' => 'application/json',
@@ -128,6 +130,12 @@ class XenditService
                 ->post("{$this->baseUrl}/v2/invoices", $payload);
 
             if ($response->successful()) {
+
+                Log::info('Xendit Create Invoice Response', [
+                    'status' => $response->status(),
+                    'body' => $response->json(),
+                ]);
+
                 $data = $response->json();
                 $invoiceUrl = $data['invoice_url'] ?? null;
                 $invoiceId = $data['id'] ?? null;

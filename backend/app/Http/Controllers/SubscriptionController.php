@@ -422,6 +422,12 @@ class SubscriptionController extends Controller
             return response()->json(['error' => 'Invalid callback token'], 403);
         }
 
+        Log::info('Xendit Webhook Full Payload', [
+            'headers' => $request->header('x-callback-token'),
+            'body' => $request->all(),
+            'ip' => $request->ip(),
+        ]);
+
         // Xendit invoice callback payload is flat JSON
         $invoiceId = $request->input('id');
         $externalId = $request->input('external_id');
