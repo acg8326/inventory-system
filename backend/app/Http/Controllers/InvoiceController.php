@@ -687,38 +687,52 @@ class InvoiceController extends Controller
                 ], 422);
             }
 
-            // Delete existing lines
-            DB::table('invoice_lines')
-                ->where('invoice_id', $id)
-                ->delete();
+            // Recalculate and update lines atomically
+            DB::beginTransaction();
 
-            // Insert new lines
-            foreach ($data['lines'] as $line) {
-                DB::table('invoice_lines')->insert([
-                    'invoice_id' => $id,
-                    'product_id' => $line['product_id'],
-                    'qty' => $line['qty'],
-                    'catalog_price' => $line['catalog_price'],
-                    'final_price' => $line['final_price'],
-                    'line_discount_type' => $line['line_discount_type'] ?? 'amount',
-                    'line_discount_value' => $line['line_discount_value'] ?? 0,
-                    'tax_rate' => $line['tax_rate'] ?? 0,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
+            try {
+                // Delete existing lines
+                DB::table('invoice_lines')
+                    ->where('invoice_id', $id)
+                    ->delete();
+
+                // Insert new lines
+                foreach ($data['lines'] as $line) {
+                    DB::table('invoice_lines')->insert([
+                        'invoice_id' => $id,
+                        'product_id' => $line['product_id'],
+                        'qty' => $line['qty'],
+                        'catalog_price' => $line['catalog_price'],
+                        'final_price' => $line['final_price'],
+                        'line_discount_type' => $line['line_discount_type'] ?? 'amount',
+                        'line_discount_value' => $line['line_discount_value'] ?? 0,
+                        'tax_rate' => $line['tax_rate'] ?? 0,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+
+                // Update invoice totals
+                DB::table('invoices')
+                    ->where('id', $id)
+                    ->update([
+                        'subtotal' => $totals['subtotal'],
+                        'discount_total' => $totals['discount_total'],
+                        'tax_total' => $totals['tax_total'],
+                        'grand_total' => $totals['grand_total'],
+                        'has_manual_pricing' => $totals['has_manual_pricing'],
+                        'updated_at' => now(),
+                    ]);
+
+                DB::commit();
+            } catch (\Exception $e) {
+                DB::rollBack();
+
+                return response()->json([
+                    'error' => 'Failed to update invoice lines',
+                    'message' => 'An error occurred while updating the invoice. Please try again.',
+                ], 500);
             }
-
-            // Update invoice totals
-            DB::table('invoices')
-                ->where('id', $id)
-                ->update([
-                    'subtotal' => $totals['subtotal'],
-                    'discount_total' => $totals['discount_total'],
-                    'tax_total' => $totals['tax_total'],
-                    'grand_total' => $totals['grand_total'],
-                    'has_manual_pricing' => $totals['has_manual_pricing'],
-                    'updated_at' => now(),
-                ]);
         }
 
         // If status update only
@@ -742,14 +756,25 @@ class InvoiceController extends Controller
     {
         $orgId = request()->attributes->get('org_id');
 
-        $deleted = DB::table('invoices')
+        $invoice = DB::table('invoices')
             ->where('id', $id)
             ->where('org_id', $orgId)
-            ->delete();
+            ->first();
 
-        if ($deleted === 0) {
+        if (! $invoice) {
             return response()->json(['success' => false, 'error' => 'Invoice not found'], 404);
         }
+
+        // Prevent deletion of paid or finalized invoices to preserve audit trail
+        if (in_array($invoice->status, ['paid', 'unpaid', 'overdue'])) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Finalized or paid invoices cannot be deleted. Only draft invoices can be removed.',
+            ], 422);
+        }
+
+        DB::table('invoice_lines')->where('invoice_id', $id)->delete();
+        DB::table('invoices')->where('id', $id)->where('org_id', $orgId)->delete();
 
         return response()->json(['success' => true, 'id' => $id, 'deleted' => true]);
     }

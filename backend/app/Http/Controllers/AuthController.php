@@ -575,8 +575,8 @@ class AuthController extends Controller
 
         $monthlyRevenue = DB::table('invoices')
             ->where('org_id', $orgId)
-            ->where('status', 'unpaid')
-            ->whereBetween('created_at', [$monthStart, $monthEnd])
+            ->where('status', 'paid')
+            ->whereBetween('paid_at', [$monthStart, $monthEnd])
             ->sum('grand_total');
 
         return response()->json([

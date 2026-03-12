@@ -4,9 +4,10 @@ namespace App\Services;
 
 use App\Models\Inventory;
 use App\Models\InventoryMovement;
-use App\Models\InvoicesDetails;
+use App\Models\InvoiceLine;
 use App\Models\ServiceUsageLog;
 use App\Models\OrgSetting;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Carbon\Carbon;
 
@@ -148,17 +149,18 @@ class StockIntegrityService
         $movements = InventoryMovement::where('inventory_id', $inventoryId)
             ->orderBy('created_at')
             ->get();
-        
-        $runningStock = 0;
-        
-        foreach ($movements as $movement) {
-            if ($movement->type === 'in') {
-                $runningStock += $movement->quantity;
-            } else {
-                $runningStock -= $movement->quantity;
-            }
+
+        if ($movements->isEmpty()) {
+            return 0;
         }
-        
+
+        // Start from the first movement's quantity_before (initial stock)
+        $runningStock = $movements->first()->quantity_before;
+
+        foreach ($movements as $movement) {
+            $runningStock += $movement->quantity_changed;
+        }
+
         return $runningStock;
     }
     
@@ -171,30 +173,30 @@ class StockIntegrityService
     protected function getMovementSummary($inventoryId)
     {
         $movements = InventoryMovement::where('inventory_id', $inventoryId)
-            ->selectRaw('type, reason, COUNT(*) as count, SUM(quantity) as total_quantity')
-            ->groupBy('type', 'reason')
+            ->selectRaw('reference_type, reason, COUNT(*) as count, SUM(quantity_changed) as total_quantity')
+            ->groupBy('reference_type', 'reason')
             ->get();
-        
+
         $summary = [
             'total_in' => 0,
             'total_out' => 0,
-            'by_reason' => []
+            'by_reason' => [],
         ];
-        
+
         foreach ($movements as $movement) {
-            if ($movement->type === 'in') {
+            if ($movement->total_quantity > 0) {
                 $summary['total_in'] += $movement->total_quantity;
             } else {
-                $summary['total_out'] += $movement->total_quantity;
+                $summary['total_out'] += abs($movement->total_quantity);
             }
-            
-            $key = $movement->type . '_' . $movement->reason;
+
+            $key = $movement->reference_type . '_' . $movement->reason;
             $summary['by_reason'][$key] = [
                 'count' => $movement->count,
-                'total_quantity' => $movement->total_quantity
+                'total_quantity' => $movement->total_quantity,
             ];
         }
-        
+
         return $summary;
     }
     
@@ -218,18 +220,20 @@ class StockIntegrityService
             InventoryMovement::create([
                 'inventory_id' => $inventory->id,
                 'org_id' => $inventory->org_id,
-                'type' => $discrepancy > 0 ? 'out' : 'in',
-                'quantity' => abs($discrepancy),
-                'reason' => 'stock_adjustment',
+                'user_id' => Auth::id() ?? $inventory->org->users()->where('role', 'admin')->value('id'),
+                'reference_type' => 'adjustment',
                 'reference_id' => null,
-                'notes' => "Automatic stock adjustment - integrity audit correction",
+                'quantity_before' => $inventory->qty_on_hand,
+                'quantity_changed' => $correctStock - $inventory->qty_on_hand,
+                'quantity_after' => $correctStock,
+                'reason' => 'Automatic stock adjustment - integrity audit correction',
                 'metadata' => [
                     'audit_correction' => true,
                     'old_stock' => $inventory->qty_on_hand,
                     'calculated_stock' => $correctStock,
                     'discrepancy' => $discrepancy,
-                    'timestamp' => now()->toISOString()
-                ]
+                    'timestamp' => now()->toISOString(),
+                ],
             ]);
             
             DB::commit();
@@ -293,25 +297,25 @@ class StockIntegrityService
         $orphanedCount = 0;
         
         if ($orgSettings->isInvoiceBasedInventory()) {
-            // Check invoice-related movements
+            // Check invoice-related movements — reference_id stores the invoice ID
             $orphanedCount += InventoryMovement::where('inventory_id', $inventoryId)
-                ->where('reason', 'invoice')
+                ->where('reference_type', 'invoice')
                 ->whereNotNull('reference_id')
                 ->whereNotExists(function ($query) {
                     $query->select(DB::raw(1))
-                        ->from('invoices_details')
-                        ->whereColumn('invoices_details.id', 'inventory_movements.reference_id');
+                        ->from('invoices')
+                        ->whereColumn('invoices.id', 'inventory_movements.reference_id');
                 })
                 ->count();
         } else {
             // Check usage-related movements
             $orphanedCount += InventoryMovement::where('inventory_id', $inventoryId)
-                ->where('reason', 'usage')
+                ->where('reference_type', 'usage')
                 ->whereNotNull('reference_id')
                 ->whereNotExists(function ($query) {
                     $query->select(DB::raw(1))
-                        ->from('service_usage_logs')
-                        ->whereColumn('service_usage_logs.id', 'inventory_movements.reference_id');
+                        ->from('service_usage_log')
+                        ->whereColumn('service_usage_log.id', 'inventory_movements.reference_id');
                 })
                 ->count();
         }
@@ -337,31 +341,49 @@ class StockIntegrityService
         }
         
         if ($orgSettings->isInvoiceBasedInventory()) {
-            // Check for invoice details without movements
-            $missingInvoiceMovements = InvoicesDetails::where('product_id', $inventoryId)
-                ->whereDoesntHave('inventoryMovements')
-                ->get(['id', 'invoice_id', 'qty']);
-            
-            foreach ($missingInvoiceMovements as $detail) {
+            // Find finalized invoices with lines for this product but no corresponding movement
+            $invoiceLinesWithoutMovements = DB::table('invoice_lines')
+                ->join('invoices', 'invoice_lines.invoice_id', '=', 'invoices.id')
+                ->where('invoice_lines.product_id', $inventoryId)
+                ->whereIn('invoices.status', ['unpaid', 'paid', 'overdue'])
+                ->whereNotExists(function ($query) {
+                    $query->select(DB::raw(1))
+                        ->from('inventory_movements')
+                        ->where('reference_type', 'invoice')
+                        ->whereColumn('inventory_movements.reference_id', 'invoices.id')
+                        ->whereColumn('inventory_movements.inventory_id', 'invoice_lines.product_id');
+                })
+                ->select('invoice_lines.id', 'invoice_lines.invoice_id', 'invoice_lines.qty')
+                ->get();
+
+            foreach ($invoiceLinesWithoutMovements as $detail) {
                 $missing[] = [
                     'type' => 'invoice',
-                    'reference_id' => $detail->id,
+                    'reference_id' => $detail->invoice_id,
                     'invoice_id' => $detail->invoice_id,
-                    'quantity' => $detail->qty
+                    'quantity' => $detail->qty,
                 ];
             }
         } else {
             // Check for usage logs without movements
-            $missingUsageMovements = ServiceUsageLog::where('inventory_id', $inventoryId)
-                ->whereDoesntHave('inventoryMovements')
-                ->get(['id', 'client_id', 'quantity_used']);
-            
+            $missingUsageMovements = DB::table('service_usage_log')
+                ->where('inventory_id', $inventoryId)
+                ->whereNotExists(function ($query) {
+                    $query->select(DB::raw(1))
+                        ->from('inventory_movements')
+                        ->where('reference_type', 'usage')
+                        ->whereColumn('inventory_movements.reference_id', 'service_usage_log.id')
+                        ->whereColumn('inventory_movements.inventory_id', 'service_usage_log.inventory_id');
+                })
+                ->select('id', 'client_id', 'quantity_used')
+                ->get();
+
             foreach ($missingUsageMovements as $usage) {
                 $missing[] = [
                     'type' => 'usage',
                     'reference_id' => $usage->id,
                     'client_id' => $usage->client_id,
-                    'quantity' => $usage->quantity_used
+                    'quantity' => $usage->quantity_used,
                 ];
             }
         }
@@ -434,19 +456,23 @@ class StockIntegrityService
      */
     protected function createMissingMovement($inventory, $missing)
     {
+        $quantityChanged = -abs($missing['quantity']); // Deduction
+
         InventoryMovement::create([
             'inventory_id' => $inventory->id,
             'org_id' => $inventory->org_id,
-            'type' => 'out',
-            'quantity' => $missing['quantity'],
-            'reason' => $missing['type'],
+            'user_id' => Auth::id() ?? $inventory->org->users()->where('role', 'admin')->value('id'),
+            'reference_type' => $missing['type'],
             'reference_id' => $missing['reference_id'],
-            'notes' => "Auto-created during reconciliation",
+            'quantity_before' => $inventory->qty_on_hand,
+            'quantity_changed' => $quantityChanged,
+            'quantity_after' => $inventory->qty_on_hand + $quantityChanged,
+            'reason' => 'Auto-created during reconciliation',
             'metadata' => [
                 'reconciliation_created' => true,
                 'timestamp' => now()->toISOString(),
-                'original_type' => $missing['type']
-            ]
+                'original_type' => $missing['type'],
+            ],
         ]);
     }
     
@@ -493,7 +519,7 @@ class StockIntegrityService
                 $report['items_low_stock']++;
             }
             
-            $report['total_stock_value'] += ($item->qty_on_hand * $item->cost_price);
+            $report['total_stock_value'] += ($item->qty_on_hand * ($item->catalog_price ?? 0));
         }
         
         // Calculate integrity score

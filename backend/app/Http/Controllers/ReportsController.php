@@ -113,26 +113,6 @@ class ReportsController extends Controller
             ->orderBy('d', 'desc')
             ->get();
 
-        // Debug logging
-        \Log::info('Sales Summary Query Debug', [
-            'org_id' => $orgId,
-            'days' => $days,
-            'start_date' => $startDate,
-            'total_records' => $salesData->count(),
-            'sample_data' => $salesData->take(3),
-        ]);
-
-        // Also check if we have any finalized/paid invoices at all
-        $totalFinalInvoices = DB::table('invoices')
-            ->where('org_id', $orgId)
-            ->whereIn('status', ['unpaid', 'paid'])
-            ->count();
-
-        \Log::info('Total finalized/paid invoices for org', [
-            'org_id' => $orgId,
-            'count' => $totalFinalInvoices,
-        ]);
-
         return response()->json($salesData);
     }
 
@@ -552,15 +532,6 @@ class ReportsController extends Controller
             ->groupBy('month')
             ->orderBy('month', 'desc')
             ->get();
-
-        // Debug logging
-        \Log::info('Revenue Summary Query Debug', [
-            'org_id' => $orgId,
-            'months' => $months,
-            'start_date' => $startDate,
-            'total_records' => $monthlyRevenue->count(),
-            'sample_data' => $monthlyRevenue->take(3),
-        ]);
 
         return response()->json($monthlyRevenue);
     }
