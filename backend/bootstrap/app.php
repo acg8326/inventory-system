@@ -21,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'plan.gate'         => \App\Http\Middleware\PlanGate::class,
             'pricing.guards'    => \App\Http\Middleware\PricingGuards::class,
             'check.subscription'=> \App\Http\Middleware\CheckSubscription::class,
+            'admin.only'        => \App\Http\Middleware\AdminOnly::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

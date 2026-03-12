@@ -11,6 +11,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
@@ -204,9 +205,10 @@ class SubscriptionController extends Controller
             ->where('created_at', '<', now()->subMinutes(5))
             ->update(['status' => 'expired']);
 
-        // If there's a very recent pending checkout for the same plan, reuse it
+        // If there's a very recent pending checkout for the same plan+months, reuse it
         $recentPending = Payment::where('org_id', $org->id)
             ->where('plan', $plan)
+            ->where('months', $months)
             ->where('status', 'pending')
             ->where('created_at', '>=', now()->subMinutes(5))
             ->first();
@@ -364,18 +366,35 @@ class SubscriptionController extends Controller
                 $invoiceStatus = $invoice['status'] ?? 'PENDING';
 
                 if (in_array($invoiceStatus, ['PAID', 'SETTLED'])) {
-                    // Payment was made — process it
+                    // Validate paid amount matches expected plan price
+                    $paidAmount = (float) ($invoice['paid_amount'] ?? $invoice['amount'] ?? 0);
+                    $expectedAmount = (float) $payment->amount;
+
+                    if ($expectedAmount > 0 && abs($paidAmount - $expectedAmount) > 1.00) {
+                        Log::warning('Xendit verify-payment: amount mismatch', [
+                            'payment_id' => $payment->id,
+                            'expected' => $expectedAmount,
+                            'paid' => $paidAmount,
+                        ]);
+
+                        return response()->json([
+                            'success' => false,
+                            'error' => 'Payment amount mismatch. Please contact support.',
+                        ], 422);
+                    }
+
+                    // Payment was made — process with DB lock to prevent race condition
                     $xenditPaymentId = $invoice['payment_id'] ?? null;
                     $paymentMethod = $invoice['payment_method'] ?? $invoice['payment_channel'] ?? null;
 
-                    $this->activateSubscription($payment, $xenditPaymentId, $paymentMethod);
+                    $this->safeActivateSubscription($payment, $xenditPaymentId, $paymentMethod);
 
                     return response()->json([
                         'success' => true,
                         'data' => [
                             'status' => 'paid',
                             'plan' => $payment->plan,
-                            'paid_until' => $payment->org->paid_until?->toDateString(),
+                            'paid_until' => $payment->org->fresh()->paid_until?->toDateString(),
                         ],
                     ]);
                 }
@@ -423,7 +442,6 @@ class SubscriptionController extends Controller
         }
 
         Log::info('Xendit Webhook Full Payload', [
-            'headers' => $request->header('x-callback-token'),
             'body' => $request->all(),
             'ip' => $request->ip(),
         ]);
@@ -471,38 +489,56 @@ class SubscriptionController extends Controller
     {
         // Find local payment by Xendit invoice ID (stored in checkout_session_id)
         $payment = Payment::where('checkout_session_id', $invoiceId)->first();
+        $xenditInvoice = null;
 
         if (! $payment) {
-            // Try metadata org_id + create payment record
-            Log::warning("Xendit webhook: no local payment for invoice {$invoiceId}");
-
-            $orgId = $metadata['org_id'] ?? null;
-            if ($orgId) {
-                $payment = Payment::create([
-                    'org_id' => $orgId,
-                    'plan' => $metadata['plan'] ?? 'basic',
-                    'amount' => ($metadata['amount_pesos'] ?? 0),
-                    'currency' => 'PHP',
-                    'months' => $metadata['months'] ?? 1,
-                    'status' => 'pending',
-                    'type' => $metadata['type'] ?? 'new',
-                    'provider' => 'xendit',
-                    'checkout_session_id' => $invoiceId,
-                ]);
-            } else {
+            // Verify via Xendit API before trusting metadata — prevents forged webhook data
+            $xenditInvoice = $this->xendit->getInvoice($invoiceId);
+            if (! $xenditInvoice || ! in_array($xenditInvoice['status'] ?? '', ['PAID', 'SETTLED'])) {
+                Log::warning("Xendit webhook: no local payment and invoice verification failed for {$invoiceId}");
                 return;
             }
+
+            $orgId = $metadata['org_id'] ?? null;
+            if (! $orgId) {
+                Log::warning("Xendit webhook: no org_id in metadata for invoice {$invoiceId}");
+                return;
+            }
+
+            // Use server-verified amount from Xendit, not metadata
+            $payment = Payment::create([
+                'org_id' => $orgId,
+                'plan' => $metadata['plan'] ?? 'basic',
+                'amount' => $xenditInvoice['amount'] ?? ($metadata['amount_pesos'] ?? 0),
+                'currency' => 'PHP',
+                'months' => $metadata['months'] ?? 1,
+                'status' => 'pending',
+                'type' => $metadata['type'] ?? 'new',
+                'provider' => 'xendit',
+                'checkout_session_id' => $invoiceId,
+            ]);
+
+            Log::warning("Xendit webhook: created fallback payment {$payment->id} for invoice {$invoiceId} (verified via API)");
         }
 
-        // Already processed
-        if ($payment->status === 'paid') {
-            Log::info("Xendit webhook: payment {$payment->id} already processed");
+        // Validate paid amount against local payment record
+        $expectedAmount = (float) $payment->amount;
+        $xenditInvoice = $xenditInvoice ?? $this->xendit->getInvoice($invoiceId);
+        $paidAmount = (float) ($xenditInvoice['paid_amount'] ?? $xenditInvoice['amount'] ?? 0);
 
+        if ($expectedAmount > 0 && abs($paidAmount - $expectedAmount) > 1.00) {
+            Log::warning('Xendit webhook: amount mismatch — activation blocked', [
+                'payment_id' => $payment->id,
+                'expected' => $expectedAmount,
+                'paid' => $paidAmount,
+                'invoice_id' => $invoiceId,
+            ]);
             return;
         }
 
+        // Use DB lock to prevent double activation from concurrent webhook + verifyPayment
         $method = $paymentMethod ?? $paymentChannel;
-        $this->activateSubscription($payment, $invoiceId, $method);
+        $this->safeActivateSubscription($payment, $invoiceId, $method);
 
         Log::info('Xendit webhook: subscription activated', [
             'payment_id' => $payment->id,
@@ -530,7 +566,27 @@ class SubscriptionController extends Controller
     */
 
     /**
+     * Safely activate a subscription with DB transaction + row lock.
+     * Prevents race conditions between webhook and verifyPayment running concurrently.
+     */
+    private function safeActivateSubscription(Payment $payment, ?string $paymentId = null, ?string $paymentMethod = null): void
+    {
+        DB::transaction(function () use ($payment, $paymentId, $paymentMethod) {
+            // Re-fetch with row lock to prevent concurrent activation
+            $lockedPayment = Payment::where('id', $payment->id)->lockForUpdate()->first();
+
+            if (! $lockedPayment || $lockedPayment->status === 'paid') {
+                Log::info("Activation skipped: payment {$payment->id} already processed (lock check)");
+                return;
+            }
+
+            $this->activateSubscription($lockedPayment, $paymentId, $paymentMethod);
+        });
+    }
+
+    /**
      * Activate a subscription after successful payment.
+     * IMPORTANT: Always call via safeActivateSubscription() to ensure DB locking.
      */
     private function activateSubscription(Payment $payment, ?string $paymentId = null, ?string $paymentMethod = null): void
     {
@@ -602,7 +658,7 @@ class SubscriptionController extends Controller
         try {
             $admin = $org->users()->where('role', 'admin')->first();
             if ($admin) {
-                $dashboardUrl = config('app.frontend_url', env('FRONTEND_URL', 'http://localhost:5173'));
+                $dashboardUrl = config('app.frontend_url', 'http://localhost:5173');
 
                 // 1. Quick payment confirmation email
                 Mail::to($admin->email)->send(new PaymentConfirmationMail(
@@ -747,10 +803,18 @@ class SubscriptionController extends Controller
         $org->subscription_status = 'cancelled';
         $org->save();
 
-        // Expire any pending checkout sessions
-        Payment::where('org_id', $org->id)
+        // Expire any pending checkout sessions (locally + on Xendit)
+        $pendingPayments = Payment::where('org_id', $org->id)
             ->where('status', 'pending')
-            ->update(['status' => 'expired']);
+            ->get();
+
+        foreach ($pendingPayments as $pendingPayment) {
+            // Expire the Xendit invoice remotely to prevent late payment reactivating subscription
+            if ($pendingPayment->checkout_session_id && $this->xendit->isConfigured()) {
+                $this->xendit->expireInvoice($pendingPayment->checkout_session_id);
+            }
+            $pendingPayment->update(['status' => 'expired']);
+        }
 
         Log::info('Subscription cancelled', [
             'org_id' => $org->id,
@@ -786,6 +850,14 @@ class SubscriptionController extends Controller
             ], 400);
         }
 
+        // Prevent trial reuse — check if org has ever had a trial
+        if ($org->trial_used_at) {
+            return response()->json([
+                'success' => false,
+                'error' => 'Free trial has already been used for this organization.',
+            ], 400);
+        }
+
         // Expire any pending payment records
         Payment::where('org_id', $org->id)
             ->where('status', 'pending')
@@ -796,6 +868,7 @@ class SubscriptionController extends Controller
         $org->plan = 'growth';
         $org->subscription_status = 'trial';
         $org->trial_ends_at = $trialEndsAt;
+        $org->trial_used_at = Carbon::now();
         $org->paid_until = null;
         $org->save();
 

@@ -216,7 +216,8 @@ async function startTrial() {
     }
   } catch (error) {
     console.error('Start trial error:', error)
-    alert('Could not start trial. Please try again.')
+    const msg = error.response?.data?.error || 'Could not start trial. Please try again.'
+    alert(msg)
   } finally {
     startingTrial.value = false
   }

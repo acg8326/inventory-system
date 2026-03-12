@@ -14,6 +14,7 @@ class Org extends Model
         'plan',
         'subscription_status',
         'trial_ends_at',
+        'trial_used_at',
         'paid_until',
         'payment_customer_id',
     ];
@@ -22,6 +23,7 @@ class Org extends Model
     {
         return [
             'trial_ends_at' => 'date',
+            'trial_used_at' => 'datetime',
             'paid_until' => 'date',
         ];
     }

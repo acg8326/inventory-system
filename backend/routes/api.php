@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ImportController;
@@ -16,7 +17,6 @@ use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\UsageController;
 use App\Http\Controllers\UserController;
-use Illuminate\Support\Facades\Route;
 
 /*
 |--------------------------------------------------------------------------
@@ -63,7 +63,9 @@ Route::middleware(['auth:sanctum', 'load.org.settings', 'check.subscription'])->
         Route::get('/', [PlanController::class, 'index']);
         Route::get('/current', [PlanController::class, 'current']);
         Route::get('/comparison', [PlanController::class, 'comparison']);
+        Route::get('/reports', [PlanController::class, 'reports']);
         Route::get('/check-feature/{feature}', [PlanController::class, 'checkFeature']);
+        Route::post('/upgrade', [PlanController::class, 'requestUpgrade']);
     });
 
     // Subscription
@@ -72,26 +74,35 @@ Route::middleware(['auth:sanctum', 'load.org.settings', 'check.subscription'])->
         Route::post('/checkout', [SubscriptionController::class, 'checkout']);
         Route::post('/verify-payment', [SubscriptionController::class, 'verifyPayment']);
         Route::post('/start-trial', [SubscriptionController::class, 'startTrial']);
+        Route::get('/billing-history', [SubscriptionController::class, 'billingHistory']);
         Route::post('/cancel', [SubscriptionController::class, 'cancel']);
     });
 
     // User Management
     Route::prefix('users')->group(function () {
         Route::get('/', [UserController::class, 'index']);
-        Route::post('/', [UserController::class, 'store']);
         Route::get('/roles', [UserController::class, 'roles']);
         Route::get('/{id}', [UserController::class, 'show']);
-        Route::put('/{id}', [UserController::class, 'update']);
-        Route::delete('/{id}', [UserController::class, 'destroy']);
-        Route::post('/{id}/resend-invite', [UserController::class, 'resendInvite']);
+
+        // Write operations — admin/owner only
+        Route::middleware('admin.only')->group(function () {
+            Route::post('/', [UserController::class, 'store']);
+            Route::put('/{id}', [UserController::class, 'update']);
+            Route::delete('/{id}', [UserController::class, 'destroy']);
+            Route::post('/{id}/resend-invite', [UserController::class, 'resendInvite']);
+        });
     });
 
     // Organization
     Route::apiResource('orgs', OrgController::class);
-    Route::post('/orgs/update', [OrgController::class, 'updateCurrent']);
     Route::get('/orgs/{org}/settings', [OrgSettingController::class, 'show']);
-    Route::post('/orgs/{org}/settings', [OrgSettingController::class, 'store']);
-    Route::put('/orgs/{org}/settings', [OrgSettingController::class, 'update']);
+
+    // Org write operations — admin/owner only
+    Route::middleware('admin.only')->group(function () {
+        Route::post('/orgs/update', [OrgController::class, 'updateCurrent']);
+        Route::post('/orgs/{org}/settings', [OrgSettingController::class, 'store']);
+        Route::put('/orgs/{org}/settings', [OrgSettingController::class, 'update']);
+    });
 
     // Inventory
     Route::apiResource('inventory', InventoryController::class);
@@ -122,8 +133,6 @@ Route::middleware(['auth:sanctum', 'load.org.settings', 'check.subscription'])->
     Route::middleware(['module.guards', 'pricing.guards', 'plan.gate'])->group(function () {
         Route::apiResource('invoices', InvoiceController::class);
         Route::post('/invoices/{invoice}/mark-paid', [InvoiceController::class, 'markPaid']);
-        Route::get('/invoices/stats/overdue', [InvoiceController::class, 'overdue']);
-        Route::get('/invoices/stats/revenue', [InvoiceController::class, 'revenue']);
 
         // Invoice lines (nested)
         Route::apiResource('invoices.lines', InvoiceLineController::class)->except(['index']);
@@ -142,12 +151,9 @@ Route::middleware(['auth:sanctum', 'load.org.settings', 'check.subscription'])->
 
     // Reports
     Route::prefix('reports')->middleware(['module.guards', 'plan.gate'])->group(function () {
-        // Standard reports (all plans)
         Route::get('/low-stock-alert', [ReportsController::class, 'lowStockAlert']);
         Route::get('/top-sales', [ReportsController::class, 'topSales']);
         Route::get('/top-clients', [ReportsController::class, 'topClients']);
-
-        // Enhanced reports (Growth+ — controller also guards individually)
         Route::get('/sales-summary', [ReportsController::class, 'salesSummary']);
         Route::get('/inventory-status', [ReportsController::class, 'inventoryStatus']);
         Route::get('/products-top', [ReportsController::class, 'productsTop']);
@@ -169,10 +175,14 @@ Route::middleware(['auth:sanctum', 'load.org.settings', 'check.subscription'])->
     // Settings
     Route::prefix('settings')->group(function () {
         Route::get('/', [SettingsController::class, 'get']);
-        Route::put('/', [SettingsController::class, 'put']);
         Route::get('/features', [SettingsController::class, 'features']);
         Route::get('/inventory-mode', [SettingsController::class, 'getInventoryMode']);
-        Route::put('/inventory-mode', [SettingsController::class, 'updateInventoryMode']);
+
+        // Write operations — admin/owner only
+        Route::middleware('admin.only')->group(function () {
+            Route::put('/', [SettingsController::class, 'put']);
+            Route::put('/inventory-mode', [SettingsController::class, 'updateInventoryMode']);
+        });
     });
 
     // CSV Import (Growth+ — requires plan gate)

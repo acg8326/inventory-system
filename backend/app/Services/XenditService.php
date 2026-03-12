@@ -63,7 +63,7 @@ class XenditService
         $vatAmount = round($subtotal * ($vatRate / 100), 2);  // 12% VAT
         $totalAmount = round($subtotal + $vatAmount, 2);      // Total incl. VAT
 
-        $frontendUrl = Config::get('app.frontend_url', env('FRONTEND_URL', 'http://localhost:5173'));
+        $frontendUrl = Config::get('app.frontend_url', 'http://localhost:5173');
         $successUrl = Config::get('xendit.success_redirect_url') ?? "{$frontendUrl}/settings?payment=success";
         $failureUrl = Config::get('xendit.failure_redirect_url') ?? "{$frontendUrl}/settings?payment=failed";
 

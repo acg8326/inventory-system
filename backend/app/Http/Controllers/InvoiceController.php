@@ -362,12 +362,13 @@ class InvoiceController extends Controller
         DB::beginTransaction();
 
         try {
-            // Validate stock availability before deducting
+            // Validate stock availability with row-level locks to prevent overselling
             $stockErrors = [];
             foreach ($lines as $line) {
                 $inventory = DB::table('inventory')
                     ->where('id', $line->product_id)
                     ->where('org_id', $orgId)
+                    ->lockForUpdate()
                     ->first();
 
                 if (! $inventory) {
@@ -397,12 +398,13 @@ class InvoiceController extends Controller
                 ->where('org_id', $orgId)
                 ->value('default_low_stock_threshold') ?? 0;
 
-            // Deduct inventory for each line item
+            // Deduct inventory for each line item (rows already locked above)
             foreach ($lines as $line) {
-                // Get current inventory
+                // Re-read with lock held to get current qty
                 $inventory = DB::table('inventory')
                     ->where('id', $line->product_id)
                     ->where('org_id', $orgId)
+                    ->lockForUpdate()
                     ->first();
 
                 if (! $inventory) {

@@ -216,11 +216,14 @@ class AuthController extends Controller
 
         $user = User::where('email', $request->email)->first();
 
+        // Always return success to prevent email enumeration
+        $successResponse = response()->json([
+            'success' => true,
+            'message' => 'If an account exists with that email, a password reset link will be sent.',
+        ]);
+
         if (! $user) {
-            return response()->json([
-                'success' => false,
-                'message' => 'No account found with that email address.',
-            ], 404);
+            return $successResponse;
         }
 
         DB::table('password_resets')->where('email', $request->email)->delete();
@@ -245,10 +248,7 @@ class AuthController extends Controller
             60
         );
 
-        return response()->json([
-            'success' => true,
-            'message' => 'We have sent a password reset link to your email.',
-        ]);
+        return $successResponse;
     }
 
     public function validateResetToken(Request $request)

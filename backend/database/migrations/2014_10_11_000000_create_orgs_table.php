@@ -17,6 +17,7 @@ return new class extends Migration
             $table->enum('subscription_status', ['trial', 'active', 'pending', 'past_due', 'cancelled', 'expired'])
                 ->default('trial');
             $table->date('trial_ends_at')->nullable();
+            $table->timestamp('trial_used_at')->nullable();
             $table->date('paid_until')->nullable();
             $table->string('payment_customer_id')->nullable();
 
