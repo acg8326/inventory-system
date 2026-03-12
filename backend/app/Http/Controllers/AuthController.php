@@ -376,10 +376,10 @@ class AuthController extends Controller
         ]);
 
         $user = User::where('email', $request->email)
-            ->where('invitation_token', $request->token)
+            ->whereNotNull('invitation_token')
             ->first();
 
-        if (!$user) {
+        if (!$user || !Hash::check($request->token, $user->invitation_token)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Invalid or expired invitation link. Please ask your administrator to resend the invitation.',
@@ -412,10 +412,10 @@ class AuthController extends Controller
         ]);
 
         $user = User::where('email', $request->email)
-            ->where('invitation_token', $request->token)
+            ->whereNotNull('invitation_token')
             ->first();
 
-        if (!$user) {
+        if (!$user || !Hash::check($request->token, $user->invitation_token)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Invalid or expired invitation link. Please ask your administrator to resend the invitation.',

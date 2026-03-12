@@ -100,7 +100,7 @@ class ReportsController extends Controller
         $orgId = $request->attributes->get('org_id');
 
         // Get date range parameter (default to 30 days)
-        $days = $request->input('days', 30);
+        $days = max(1, min(365, (int) $request->input('days', 30)));
         $startDate = now()->subDays($days)->startOfDay();
 
         // Query daily sales totals for this organization
@@ -211,14 +211,15 @@ class ReportsController extends Controller
         }
 
         $orgId = $request->attributes->get('org_id');
-        $days = $request->input('days', 30);
-        $limit = $request->input('limit', 10);
+        $days = max(1, min(365, (int) $request->input('days', 30)));
+        $limit = max(1, min(100, (int) $request->input('limit', 10)));
         $startDate = now()->subDays($days)->startOfDay();
 
         // Get top products by quantity sold and revenue
         $topProducts = DB::table('invoice_lines')
             ->join('invoices', 'invoice_lines.invoice_id', '=', 'invoices.id')
             ->join('inventory', 'invoice_lines.product_id', '=', 'inventory.id')
+            ->where('inventory.org_id', $orgId)
             ->select(
                 'inventory.id as product_id',
                 'inventory.name as product_name',
@@ -272,8 +273,8 @@ class ReportsController extends Controller
         }
 
         $orgId = $request->attributes->get('org_id');
-        $days = $request->input('days', 365); // Default to 1 year for customer analysis
-        $limit = $request->input('limit', 20);
+        $days = max(1, min(365, (int) $request->input('days', 365)));
+        $limit = max(1, min(100, (int) $request->input('limit', 20)));
         $startDate = now()->subDays($days)->startOfDay();
 
         // Get customer insights with purchase behavior
@@ -364,8 +365,8 @@ class ReportsController extends Controller
     public function topSales(Request $request): JsonResponse
     {
         $orgId = $request->attributes->get('org_id');
-        $days = $request->input('days', 30);
-        $limit = $request->input('limit', 10);
+        $days = max(1, min(365, (int) $request->input('days', 30)));
+        $limit = max(1, min(100, (int) $request->input('limit', 10)));
         $startDate = now()->subDays($days)->startOfDay();
 
         $topSales = DB::table('invoices')
@@ -419,8 +420,8 @@ class ReportsController extends Controller
     public function topClients(Request $request): JsonResponse
     {
         $orgId = $request->attributes->get('org_id');
-        $days = $request->input('days', 30);
-        $limit = $request->input('limit', 10);
+        $days = max(1, min(365, (int) $request->input('days', 30)));
+        $limit = max(1, min(100, (int) $request->input('limit', 10)));
         $startDate = now()->subDays($days)->startOfDay();
 
         $topClients = DB::table('clients')

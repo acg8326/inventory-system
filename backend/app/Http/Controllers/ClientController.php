@@ -94,11 +94,16 @@ class ClientController extends Controller
         // Get organization ID from middleware
         $orgId = $request->attributes->get('org_id');
         
+        // Normalize email to lowercase for case-insensitive uniqueness
+        if (!empty($data['email'])) {
+            $data['email'] = strtolower($data['email']);
+        }
+
         // Check for duplicate email within organization (if email provided)
         if (!empty($data['email'])) {
             $existingClient = DB::table('clients')
                 ->where('org_id', $orgId)
-                ->where('email', $data['email'])
+                ->whereRaw('LOWER(email) = ?', [strtolower($data['email'])])
                 ->first();
                 
             if ($existingClient) {
@@ -177,11 +182,16 @@ class ClientController extends Controller
             return response()->json(['error' => 'Client not found'], 404);
         }
         
+        // Normalize email to lowercase for case-insensitive uniqueness
+        if (isset($data['email']) && !empty($data['email'])) {
+            $data['email'] = strtolower($data['email']);
+        }
+
         // Check for duplicate email (excluding current client, if email provided)
         if (isset($data['email']) && !empty($data['email'])) {
             $existingClient = DB::table('clients')
                 ->where('org_id', $orgId)
-                ->where('email', $data['email'])
+                ->whereRaw('LOWER(email) = ?', [strtolower($data['email'])])
                 ->where('id', '!=', $id)
                 ->first();
                 
@@ -352,7 +362,7 @@ class ClientController extends Controller
         
         // Validate usage data
         $data = $request->validate([
-            'inventory_id' => 'required|exists:inventories,id',
+            'inventory_id' => 'required|exists:inventory,id',
             'quantity_used' => 'required|numeric|min:0.01',
             'date' => 'required|date',
             'reason' => 'required|string|max:255',

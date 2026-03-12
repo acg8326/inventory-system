@@ -242,6 +242,14 @@ class InvoiceController extends Controller
             'invoice_discount' => $data['invoice_discount'] ?? ['type' => 'amount', 'value' => 0],
         ]);
 
+        // Reject invoices with zero or negative grand total
+        if ($totals['grand_total'] <= 0) {
+            return response()->json([
+                'error' => 'Invalid total',
+                'message' => 'Invoice grand total must be greater than zero. Check your discounts.',
+            ], 422);
+        }
+
         // Calculate due date from terms if not provided
         $invoiceDate = isset($data['invoice_date']) ? \Carbon\Carbon::parse($data['invoice_date']) : now();
         $dueDate = $data['due_date'] ?? null;
@@ -671,6 +679,13 @@ class InvoiceController extends Controller
                 'mode' => $orgSettings->default_pricing_mode ?? 'flex',
                 'invoice_discount' => ['type' => 'amount', 'value' => 0],
             ]);
+
+            if ($totals['grand_total'] <= 0) {
+                return response()->json([
+                    'error' => 'Invalid total',
+                    'message' => 'Invoice grand total must be greater than zero. Check your discounts.',
+                ], 422);
+            }
 
             // Delete existing lines
             DB::table('invoice_lines')

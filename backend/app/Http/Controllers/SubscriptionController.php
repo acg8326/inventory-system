@@ -475,6 +475,10 @@ class SubscriptionController extends Controller
                 $this->handleInvoiceExpired($invoiceId);
                 break;
 
+            case 'FAILED':
+                $this->handleInvoiceFailed($invoiceId);
+                break;
+
             default:
                 Log::info("Xendit unhandled invoice status: {$status}", ['invoice_id' => $invoiceId]);
         }
@@ -556,6 +560,18 @@ class SubscriptionController extends Controller
         if ($payment && $payment->isPending()) {
             $payment->markAsExpired();
             Log::info("Xendit webhook: invoice {$invoiceId} expired, payment {$payment->id} marked as expired");
+        }
+    }
+
+    /**
+     * Handle FAILED invoice webhook from Xendit.
+     */
+    private function handleInvoiceFailed(string $invoiceId): void
+    {
+        $payment = Payment::where('checkout_session_id', $invoiceId)->first();
+        if ($payment && $payment->isPending()) {
+            $payment->update(['status' => 'failed']);
+            Log::info("Xendit webhook: invoice {$invoiceId} failed, payment {$payment->id} marked as failed");
         }
     }
 

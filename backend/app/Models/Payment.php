@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 
 class Payment extends Model
 {
@@ -123,21 +124,24 @@ class Payment extends Model
      */
     public static function generateInvoiceNumber(): string
     {
-        $year = date('Y');
-        $prefix = "GSV-{$year}-";
+        return DB::transaction(function () {
+            $year = date('Y');
+            $prefix = "GSV-{$year}-";
 
-        $lastPayment = static::where('invoice_number', 'like', "{$prefix}%")
-            ->orderByRaw('CAST(SUBSTRING(invoice_number, ' . (strlen($prefix) + 1) . ') AS UNSIGNED) DESC')
-            ->first();
+            $lastPayment = static::where('invoice_number', 'like', "{$prefix}%")
+                ->lockForUpdate()
+                ->orderByRaw('CAST(SUBSTRING(invoice_number, ' . (strlen($prefix) + 1) . ') AS UNSIGNED) DESC')
+                ->first();
 
-        if ($lastPayment && $lastPayment->invoice_number) {
-            $lastNum = (int) substr($lastPayment->invoice_number, strlen($prefix));
-            $nextNum = $lastNum + 1;
-        } else {
-            $nextNum = 1;
-        }
+            if ($lastPayment && $lastPayment->invoice_number) {
+                $lastNum = (int) substr($lastPayment->invoice_number, strlen($prefix));
+                $nextNum = $lastNum + 1;
+            } else {
+                $nextNum = 1;
+            }
 
-        return $prefix . str_pad($nextNum, 4, '0', STR_PAD_LEFT);
+            return $prefix . str_pad($nextNum, 4, '0', STR_PAD_LEFT);
+        });
     }
 
     /**

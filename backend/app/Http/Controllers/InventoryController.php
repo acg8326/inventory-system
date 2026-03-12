@@ -403,6 +403,14 @@ class InventoryController extends Controller
             ], 422);
         }
 
+        // Block zero quantity for add/deduct (no-op that pollutes audit log)
+        if (in_array($request->adjustment_type, ['add', 'deduct']) && $request->quantity == 0) {
+            return response()->json([
+                'success' => false,
+                'errors' => ['quantity' => ['Quantity must be greater than 0 for add/deduct operations.']],
+            ], 422);
+        }
+
         try {
             DB::beginTransaction();
 

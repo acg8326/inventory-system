@@ -120,7 +120,7 @@ class UserController extends Controller
             'email' => $validated['email'],
             'password' => Hash::make(Str::random(32)),
             'role' => $validated['role'],
-            'invitation_token' => $invitationToken,
+            'invitation_token' => Hash::make($invitationToken),
             'invitation_sent_at' => now(),
             'invited_by' => $request->user()->id,
             'status' => 'pending',
@@ -380,7 +380,7 @@ class UserController extends Controller
         // Generate a new invitation token
         $invitationToken = Str::random(64);
         $user->update([
-            'invitation_token' => $invitationToken,
+            'invitation_token' => Hash::make($invitationToken),
             'invitation_sent_at' => now(),
             'status' => 'pending',
         ]);
