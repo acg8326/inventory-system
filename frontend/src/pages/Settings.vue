@@ -586,7 +586,7 @@
                       </div>
                     </div>
 
-                    <div class="renew-months">
+                    <div class="renew-months" v-if="!isUpgrade">
                       <label class="form-label">Billing Period</label>
                       <div class="months-options">
                         <button 
@@ -601,7 +601,39 @@
                       </div>
                     </div>
 
-                    <div class="renew-summary">
+                    <div class="renew-summary" v-if="isUpgrade && upgradePreview">
+                      <div class="proration-info">
+                        <small>Prorated for {{ upgradePreview.remaining_days }} remaining days in your billing cycle</small>
+                      </div>
+                      <div class="summary-row">
+                        <span>{{ renewPlan === 'basic' ? 'Basic' : 'Growth' }} Plan ({{ upgradePreview.remaining_days }} days)</span>
+                        <span>₱{{ formatPrice(upgradePreview.new_plan_cost) }}</span>
+                      </div>
+                      <div class="summary-row credit">
+                        <span>Credit from {{ upgradePreview.current_plan }} plan ({{ upgradePreview.remaining_days }} days unused)</span>
+                        <span>−₱{{ formatPrice(upgradePreview.current_plan_credit) }}</span>
+                      </div>
+                      <div class="summary-row">
+                        <span>Subtotal</span>
+                        <span>₱{{ formatPrice(upgradePreview.subtotal) }}</span>
+                      </div>
+                      <div class="summary-row">
+                        <span>VAT ({{ upgradePreview.vat_rate }}%)</span>
+                        <span>₱{{ formatPrice(upgradePreview.vat_amount) }}</span>
+                      </div>
+                      <div class="summary-total">
+                        <span>Total</span>
+                        <span>₱{{ formatPrice(upgradePreview.total) }}</span>
+                      </div>
+                    </div>
+
+                    <div class="renew-summary" v-else-if="isUpgrade && loadingPreview">
+                      <div class="summary-row">
+                        <span>Calculating prorated price...</span>
+                      </div>
+                    </div>
+
+                    <div class="renew-summary" v-else>
                       <div class="summary-row">
                         <span>{{ renewPlan === 'basic' ? 'Basic' : 'Growth' }} Plan × {{ renewMonths }} {{ renewMonths === 1 ? 'month' : 'months' }}</span>
                         <span>₱{{ formatPrice(getRenewTotal()) }}</span>
@@ -614,7 +646,7 @@
 
                     <div class="modal-actions">
                       <button class="btn btn-secondary" @click="showRenewModal = false">Cancel</button>
-                      <button class="btn btn-primary" @click="handleCheckout" :disabled="checkingOut">
+                      <button class="btn btn-primary" @click="handleCheckout" :disabled="checkingOut || (isUpgrade && loadingPreview)">
                         {{ checkingOut ? 'Processing...' : '🔒 Proceed to Payment' }}
                       </button>
                     </div>
@@ -1816,6 +1848,8 @@ const cancelling = ref(false)
 const checkingOut = ref(false)
 const renewPlan = ref('growth')
 const renewMonths = ref(1)
+const upgradePreview = ref(null)
+const loadingPreview = ref(false)
 
 // User management state
 const users = ref([])
@@ -2377,6 +2411,10 @@ async function loadBillingHistory() {
 }
 
 function getRenewTotal() {
+  // If upgrading with prorated preview, use the prorated subtotal
+  if (isUpgrade.value && upgradePreview.value) {
+    return upgradePreview.value.subtotal
+  }
   const prices = { basic: 2499, growth: 3999 }
   const base = prices[renewPlan.value] || 2499
   let total = base * renewMonths.value
@@ -2385,6 +2423,38 @@ function getRenewTotal() {
   else if (renewMonths.value >= 6) total = Math.round(total * 0.95)
   return total
 }
+
+const isUpgrade = computed(() => {
+  return orgStore.subscriptionStatus === 'active' && currentPlan.value.slug && renewPlan.value !== currentPlan.value.slug && isPlanHigher(renewPlan.value, currentPlan.value.slug)
+})
+
+async function loadUpgradePreview() {
+  if (!isUpgrade.value) {
+    upgradePreview.value = null
+    return
+  }
+  try {
+    loadingPreview.value = true
+    const response = await ApiService.getUpgradePreview(renewPlan.value)
+    if (response.success) {
+      upgradePreview.value = response.data
+    } else {
+      upgradePreview.value = null
+    }
+  } catch (err) {
+    console.error('Failed to load upgrade preview:', err)
+    upgradePreview.value = null
+  } finally {
+    loadingPreview.value = false
+  }
+}
+
+// Watch for plan changes to refresh upgrade preview
+watch([renewPlan, showRenewModal], async () => {
+  if (showRenewModal.value) {
+    await loadUpgradePreview()
+  }
+})
 
 async function handleCheckout() {
   try {
@@ -5911,12 +5981,24 @@ textarea.form-control {
   padding: 12px 16px;
   margin-bottom: 16px;
 }
+.proration-info {
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #e5e7eb;
+}
+.proration-info small {
+  color: #6b7280;
+  font-size: 12px;
+}
 .summary-row {
   display: flex;
   justify-content: space-between;
   font-size: 14px;
   color: #4b5563;
   margin-bottom: 8px;
+}
+.summary-row.credit {
+  color: #059669;
 }
 .summary-total {
   display: flex;

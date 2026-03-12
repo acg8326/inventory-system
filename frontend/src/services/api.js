@@ -181,6 +181,11 @@ class ApiService {
     return response.data
   }
 
+  async getUpgradePreview(plan) {
+    const response = await apiClient.post('/subscription/upgrade-preview', { plan })
+    return response.data
+  }
+
   async verifyPayment(invoiceId) {
     const response = await apiClient.post('/subscription/verify-payment', { invoice_id: invoiceId })
     return response.data

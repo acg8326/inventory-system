@@ -76,6 +76,7 @@ Route::middleware(['auth:sanctum', 'load.org.settings', 'check.subscription'])->
         Route::post('/start-trial', [SubscriptionController::class, 'startTrial']);
         Route::get('/billing-history', [SubscriptionController::class, 'billingHistory']);
         Route::post('/cancel', [SubscriptionController::class, 'cancel']);
+        Route::post('/upgrade-preview', [SubscriptionController::class, 'upgradePreview']);
     });
 
     // User Management

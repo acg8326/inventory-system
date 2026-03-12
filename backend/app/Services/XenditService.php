@@ -42,6 +42,7 @@ class XenditService
      * @param int    $months       Number of months to subscribe
      * @param string $type         Payment type: 'new', 'renewal', 'upgrade'
      * @param array  $metadata     Additional metadata to attach
+     * @param array|null $proration  Proration data for upgrades (from calculateProration)
      * @return array{success: bool, invoice_url?: string, invoice_id?: string, error?: string}
      */
     public function createInvoice(
@@ -49,7 +50,8 @@ class XenditService
         string $plan,
         int $months = 1,
         string $type = 'new',
-        array $metadata = []
+        array $metadata = [],
+        ?array $proration = null
     ): array {
         $planConfig = Config::get("plans.plans.{$plan}");
 
@@ -57,19 +59,30 @@ class XenditService
             return ['success' => false, 'error' => 'Invalid plan'];
         }
 
-        // Calculate pricing with 12% VAT
         $vatRate = 12.00;
-        $subtotal = $planConfig['price'] * $months;           // Base price
-        $vatAmount = round($subtotal * ($vatRate / 100), 2);  // 12% VAT
-        $totalAmount = round($subtotal + $vatAmount, 2);      // Total incl. VAT
+
+        // Use prorated pricing for upgrades, standard pricing otherwise
+        if ($proration && $proration['eligible']) {
+            $subtotal = $proration['subtotal'];
+            $vatAmount = $proration['vat_amount'];
+            $totalAmount = $proration['total'];
+        } else {
+            $subtotal = $planConfig['price'] * $months;
+            $vatAmount = round($subtotal * ($vatRate / 100), 2);
+            $totalAmount = round($subtotal + $vatAmount, 2);
+        }
 
         $frontendUrl = Config::get('app.frontend_url', 'http://localhost:5173');
         $successUrl = Config::get('xendit.success_redirect_url') ?? "{$frontendUrl}/settings?payment=success";
         $failureUrl = Config::get('xendit.failure_redirect_url') ?? "{$frontendUrl}/settings?payment=failed";
 
-        $description = $months > 1
-            ? "GoSevia {$planConfig['name']} Plan - {$months} months"
-            : "GoSevia {$planConfig['name']} Plan - Monthly";
+        if ($proration && $proration['eligible']) {
+            $description = "GoSevia {$planConfig['name']} Plan - Upgrade (prorated {$proration['remaining_days']} days)";
+        } elseif ($months > 1) {
+            $description = "GoSevia {$planConfig['name']} Plan - {$months} months";
+        } else {
+            $description = "GoSevia {$planConfig['name']} Plan - Monthly";
+        }
 
         // Get the admin email for payer_email
         $admin = $org->users()->where('role', 'admin')->first();
@@ -94,18 +107,36 @@ class XenditService
                 'vat_amount' => $vatAmount,
                 'amount_pesos' => $totalAmount,
             ], $metadata),
-            'items' => [
-                [
-                    'name' => "GoSevia {$planConfig['name']} Plan",
-                    'quantity' => $months,
-                    'price' => $planConfig['price'],
+            'items' => $proration && $proration['eligible']
+                ? [
+                    [
+                        'name' => "GoSevia {$planConfig['name']} Plan (prorated {$proration['remaining_days']} days)",
+                        'quantity' => 1,
+                        'price' => $proration['new_plan_cost'],
+                    ],
+                    [
+                        'name' => "Credit from {$proration['current_plan']} plan (unused {$proration['remaining_days']} days)",
+                        'quantity' => 1,
+                        'price' => -$proration['current_plan_credit'],
+                    ],
+                    [
+                        'name' => "VAT ({$vatRate}%)",
+                        'quantity' => 1,
+                        'price' => $vatAmount,
+                    ],
+                ]
+                : [
+                    [
+                        'name' => "GoSevia {$planConfig['name']} Plan",
+                        'quantity' => $months,
+                        'price' => $planConfig['price'],
+                    ],
+                    [
+                        'name' => "VAT ({$vatRate}%)",
+                        'quantity' => 1,
+                        'price' => $vatAmount,
+                    ],
                 ],
-                [
-                    'name' => "VAT ({$vatRate}%)",
-                    'quantity' => 1,
-                    'price' => $vatAmount,
-                ],
-            ],
         ];
 
         if ($admin) {

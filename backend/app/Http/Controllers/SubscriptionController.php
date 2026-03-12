@@ -171,6 +171,149 @@ class SubscriptionController extends Controller
 
     /*
     |--------------------------------------------------------------------------
+    | Upgrade Preview (Proration Calculation)
+    |--------------------------------------------------------------------------
+    */
+
+    /**
+     * Calculate prorated upgrade pricing.
+     * Per Return & Refund Policy §6: "Upgrades take effect immediately.
+     * You will be charged the prorated difference for the remainder of the billing cycle."
+     */
+    public function upgradePreview(Request $request): JsonResponse
+    {
+        $request->validate([
+            'plan' => 'required|string|in:basic,growth',
+        ]);
+
+        $user = Auth::user();
+        $org = $user->org;
+        $targetPlan = $request->input('plan');
+
+        if (! $org) {
+            return response()->json(['success' => false, 'error' => 'No organization found'], 404);
+        }
+
+        $proration = $this->calculateProration($org, $targetPlan);
+
+        if (! $proration['eligible']) {
+            return response()->json([
+                'success' => false,
+                'error' => $proration['reason'],
+            ], 400);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $proration,
+        ]);
+    }
+
+    /**
+     * Calculate proration details for a plan upgrade.
+     *
+     * Returns the prorated amount the user needs to pay for upgrading
+     * mid-cycle, crediting unused time on the current plan.
+     */
+    private function calculateProration($org, string $targetPlan): array
+    {
+        $currentPlan = $org->plan;
+        $paidUntil = $org->paid_until ? Carbon::parse($org->paid_until) : null;
+        $now = Carbon::now();
+
+        // Must be actively subscribed with a paid_until date to prorate
+        if (! in_array($org->subscription_status, ['active', 'past_due']) || ! $paidUntil) {
+            return [
+                'eligible' => false,
+                'reason' => 'Proration only applies to active paid subscriptions.',
+            ];
+        }
+
+        // Must be an actual upgrade
+        $currentLevel = config("plans.hierarchy.{$currentPlan}", 0);
+        $targetLevel = config("plans.hierarchy.{$targetPlan}", 0);
+        if ($targetLevel <= $currentLevel) {
+            return [
+                'eligible' => false,
+                'reason' => 'Target plan must be higher than current plan.',
+            ];
+        }
+
+        // Find the last paid payment to determine the billing cycle
+        $lastPayment = Payment::where('org_id', $org->id)
+            ->where('status', 'paid')
+            ->latest('paid_at')
+            ->first();
+
+        $periodStart = $lastPayment?->period_start
+            ? Carbon::parse($lastPayment->period_start)
+            : $paidUntil->copy()->subMonth();
+        $periodEnd = $paidUntil;
+
+        $totalDays = max(1, (int) $periodStart->diffInDays($periodEnd));
+        $remainingDays = max(0, (int) $now->startOfDay()->diffInDays($periodEnd->startOfDay(), false));
+
+        // Don't prorate if less than 1 day remaining
+        if ($remainingDays <= 0) {
+            return [
+                'eligible' => false,
+                'reason' => 'Current billing cycle has ended. Please renew with the new plan.',
+            ];
+        }
+
+        $currentPrice = (float) Config::get("plans.plans.{$currentPlan}.price", 0);
+        $targetPrice = (float) Config::get("plans.plans.{$targetPlan}.price", 0);
+
+        // Calculate based on last payment's months to handle multi-month cycles
+        $months = $lastPayment?->months ?? 1;
+        $currentTotal = $currentPrice * $months;
+        $targetTotal = $targetPrice * $months;
+
+        // Apply same discounts as frontend for multi-month
+        if ($months >= 12) {
+            $currentTotal = round($currentTotal * 0.9);
+            $targetTotal = round($targetTotal * 0.9);
+        } elseif ($months >= 6) {
+            $currentTotal = round($currentTotal * 0.95);
+            $targetTotal = round($targetTotal * 0.95);
+        }
+
+        // Prorated credit: unused portion of current plan
+        $dailyCurrentRate = $currentTotal / $totalDays;
+        $upgradeCredit = round($dailyCurrentRate * $remainingDays, 2);
+
+        // Prorated cost: remaining portion at new plan rate
+        $dailyTargetRate = $targetTotal / $totalDays;
+        $upgradeCost = round($dailyTargetRate * $remainingDays, 2);
+
+        // Amount due = new plan cost for remaining days - credit from current plan
+        $subtotal = max(0, round($upgradeCost - $upgradeCredit, 2));
+
+        $vatRate = 12.00;
+        $vatAmount = round($subtotal * ($vatRate / 100), 2);
+        $totalAmount = round($subtotal + $vatAmount, 2);
+
+        return [
+            'eligible' => true,
+            'current_plan' => $currentPlan,
+            'target_plan' => $targetPlan,
+            'period_start' => $periodStart->toDateString(),
+            'period_end' => $periodEnd->toDateString(),
+            'total_days' => $totalDays,
+            'remaining_days' => $remainingDays,
+            'current_plan_credit' => $upgradeCredit,
+            'new_plan_cost' => $upgradeCost,
+            'subtotal' => $subtotal,
+            'vat_rate' => $vatRate,
+            'vat_amount' => $vatAmount,
+            'total' => $totalAmount,
+            'current_plan_price' => $currentPrice,
+            'target_plan_price' => $targetPrice,
+        ];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | Checkout (Create Payment Session)
     |--------------------------------------------------------------------------
     */
@@ -236,10 +379,27 @@ class SubscriptionController extends Controller
         if (! $this->xendit->isConfigured()) {
             // Fallback: Create payment record in pending state and return instructions
             $planPrice = Config::get("plans.plans.{$plan}.price", 0);
-            $subtotal = $planPrice * $months;
-            $vatRate = 12.00;
-            $vatAmount = round($subtotal * ($vatRate / 100), 2);
-            $totalAmount = round($subtotal + $vatAmount, 2);
+            $upgradeCredit = 0;
+
+            // Apply proration for upgrades (per Return & Refund Policy §6)
+            if ($type === 'upgrade') {
+                $proration = $this->calculateProration($org, $plan);
+                if ($proration['eligible']) {
+                    $subtotal = $proration['subtotal'];
+                    $vatRate = $proration['vat_rate'];
+                    $vatAmount = $proration['vat_amount'];
+                    $totalAmount = $proration['total'];
+                    $upgradeCredit = $proration['current_plan_credit'];
+                    $months = 0; // Prorated upgrade covers remaining cycle, not full months
+                } else {
+                    return response()->json(['success' => false, 'error' => $proration['reason']], 400);
+                }
+            } else {
+                $subtotal = $planPrice * $months;
+                $vatRate = 12.00;
+                $vatAmount = round($subtotal * ($vatRate / 100), 2);
+                $totalAmount = round($subtotal + $vatAmount, 2);
+            }
 
             $payment = Payment::create([
                 'org_id' => $org->id,
@@ -247,6 +407,7 @@ class SubscriptionController extends Controller
                 'subtotal' => $subtotal,
                 'vat_rate' => $vatRate,
                 'vat_amount' => $vatAmount,
+                'upgrade_credit' => $upgradeCredit,
                 'amount' => $totalAmount,
                 'currency' => 'PHP',
                 'months' => $months,
@@ -268,8 +429,23 @@ class SubscriptionController extends Controller
             ]);
         }
 
-        // Create Xendit invoice
-        $result = $this->xendit->createInvoice($org, $plan, $months, $type);
+        // Create Xendit invoice (with proration for upgrades)
+        $upgradeCredit = 0;
+        $prorationMeta = [];
+        if ($type === 'upgrade') {
+            $proration = $this->calculateProration($org, $plan);
+            if (! $proration['eligible']) {
+                return response()->json(['success' => false, 'error' => $proration['reason']], 400);
+            }
+            $upgradeCredit = $proration['current_plan_credit'];
+            $prorationMeta = [
+                'upgrade_credit' => $upgradeCredit,
+                'remaining_days' => $proration['remaining_days'],
+                'current_plan' => $proration['current_plan'],
+            ];
+        }
+
+        $result = $this->xendit->createInvoice($org, $plan, $months, $type, $prorationMeta, $type === 'upgrade' ? $proration : null);
 
         if (! $result['success']) {
             return response()->json([
@@ -281,10 +457,18 @@ class SubscriptionController extends Controller
 
         // Create local payment record linked to Xendit invoice
         $planPrice = Config::get("plans.plans.{$plan}.price", 0);
-        $subtotal = $planPrice * $months;
-        $vatRate = $result['vat_rate'] ?? 12.00;
-        $vatAmount = $result['vat_amount'] ?? round($subtotal * ($vatRate / 100), 2);
-        $totalAmount = $result['amount'] ?? round($subtotal + $vatAmount, 2);
+        if ($type === 'upgrade' && isset($proration)) {
+            $subtotal = $proration['subtotal'];
+            $vatRate = $proration['vat_rate'];
+            $vatAmount = $proration['vat_amount'];
+            $totalAmount = $proration['total'];
+            $months = 0; // Prorated upgrade covers remaining cycle
+        } else {
+            $subtotal = $planPrice * $months;
+            $vatRate = $result['vat_rate'] ?? 12.00;
+            $vatAmount = $result['vat_amount'] ?? round($subtotal * ($vatRate / 100), 2);
+            $totalAmount = $result['amount'] ?? round($subtotal + $vatAmount, 2);
+        }
 
         $payment = Payment::create([
             'org_id' => $org->id,
@@ -292,6 +476,7 @@ class SubscriptionController extends Controller
             'subtotal' => $subtotal,
             'vat_rate' => $vatRate,
             'vat_amount' => $vatAmount,
+            'upgrade_credit' => $upgradeCredit,
             'amount' => $totalAmount,
             'currency' => 'PHP',
             'months' => $months,
@@ -618,7 +803,12 @@ class SubscriptionController extends Controller
             $periodStart = Carbon::parse($org->paid_until);
         }
 
-        $periodEnd = $periodStart->copy()->addMonths($months);
+        // For upgrades: keep the current billing cycle end date (prorated payment covers remaining days)
+        if ($payment->type === 'upgrade' && $org->paid_until && Carbon::parse($org->paid_until)->isFuture()) {
+            $periodEnd = Carbon::parse($org->paid_until);
+        } else {
+            $periodEnd = $periodStart->copy()->addMonths($months);
+        }
 
         // Generate subscription invoice number
         $invoiceNumber = $payment->invoice_number ?? Payment::generateInvoiceNumber();
@@ -769,6 +959,7 @@ class SubscriptionController extends Controller
                     'subtotal' => $payment->subtotal,
                     'vat_rate' => $payment->vat_rate,
                     'vat_amount' => $payment->vat_amount,
+                    'upgrade_credit' => $payment->upgrade_credit,
                     'amount' => $payment->amount,
                     'formatted_subtotal' => $payment->formatted_subtotal,
                     'formatted_vat' => $payment->formatted_vat_amount,

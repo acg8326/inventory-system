@@ -49,6 +49,9 @@ return new class extends Migration
             $table->string('payment_id')->nullable();             // Xendit payment ID
             $table->string('payment_method')->nullable();         // card, gcash, grab_pay, paymaya
             
+            // Upgrade proration
+            $table->decimal('upgrade_credit', 10, 2)->default(0); // Credit from current plan on upgrade
+
             // Subscription period this payment covers
             $table->date('period_start')->nullable();             // Subscription period start
             $table->date('period_end')->nullable();               // Subscription period end
