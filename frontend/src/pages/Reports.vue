@@ -164,7 +164,7 @@
             <template v-if="canAccessEnhancedReports">
               <div class="side-kpi-label">Inventory Turnover</div>
               <div class="side-kpi-value">{{ inventoryTurnover }}x</div>
-              <div class="side-kpi-sub">{{ inventoryStatus.length }} items tracked</div>
+              <div class="side-kpi-sub">{{ turnoverData ? `${turnoverData.total_sold} units sold / ${dateRange}d` : `${inventoryStatus.length} items tracked` }}</div>
               <div class="side-kpi-bar">
                 <div class="side-kpi-bar-fill orange" style="width: 60%"></div>
               </div>
@@ -545,16 +545,11 @@ const revenueGrowth = computed(() => {
   return g >= 0 ? `+${g.toFixed(1)}` : g.toFixed(1)
 })
 
+const turnoverData = ref(null)
+
 const inventoryTurnover = computed(() => {
-  const totalRevenue = revenueData.value.reduce((s, m) => s + (m.revenue || 0), 0)
-  const months = revenueData.value.length || 1
-  const annualized = (totalRevenue / months) * 12
-  const invValue = inventoryStatus.value.reduce((s, item) => {
-    const price = item.unit_price || item.catalog_price || 0
-    return s + (item.qty_on_hand || 0) * price
-  }, 0)
-  if (invValue === 0) return 'N/A'
-  return (annualized / invValue).toFixed(1)
+  if (!turnoverData.value) return 'N/A'
+  return turnoverData.value.turnover.toFixed(2)
 })
 
 async function loadReportsData() {
@@ -572,10 +567,11 @@ async function loadReportsData() {
     const enhancedPromises = canAccessEnhancedReports.value ? [
       ApiService.getTopProducts({ days: dateRange.value, limit: 10 }).catch(() => ({ data: [] })),
       ApiService.getCustomerInsights({ days: 365, limit: 15 }).catch(() => ({ data: [] })),
-      ApiService.getTopClients({ days: dateRange.value, limit: 5 }).catch(() => [])
-    ] : [Promise.resolve([]), Promise.resolve([]), Promise.resolve([])]
+      ApiService.getTopClients({ days: dateRange.value, limit: 5 }).catch(() => []),
+      ApiService.getInventoryTurnover({ days: dateRange.value }).catch(() => ({ data: null }))
+    ] : [Promise.resolve([]), Promise.resolve([]), Promise.resolve([]), Promise.resolve(null)]
 
-    const [salesR, inventoryR, revenueR, lowStockR, topProdR, custInsR, topCliR] =
+    const [salesR, inventoryR, revenueR, lowStockR, topProdR, custInsR, topCliR, turnoverR] =
       await Promise.all([...basePromises, ...enhancedPromises])
 
     salesSummary.value = processSalesData(salesR.data || salesR || [])
@@ -589,6 +585,7 @@ async function loadReportsData() {
       topProducts.value = topProdR.data || topProdR || []
       customerInsights.value = custInsR.data || custInsR || []
       topCustomers.value = Array.isArray(topCliR) ? topCliR : (topCliR.data || [])
+      turnoverData.value = turnoverR?.data || turnoverR || null
     }
 
     generateSalesChartData()

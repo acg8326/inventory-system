@@ -535,4 +535,57 @@ class ReportsController extends Controller
 
         return response()->json($monthlyRevenue);
     }
+
+    /**
+     * Inventory Turnover Report
+     *
+     * Calculates inventory turnover using quantity-based formula:
+     *   Turnover = Total Quantity Sold / Average Inventory
+     *   Average Inventory = (Beginning Stock + Ending Stock) / 2
+     *   Beginning Stock = Ending Stock + Total Sold (approximation)
+     *
+     * @param  Request  $request  HTTP request containing org_id
+     * @return JsonResponse Turnover metrics
+     */
+    public function inventoryTurnover(Request $request): JsonResponse
+    {
+        if ($blocked = $this->guardEnhancedReport($request)) {
+            return $blocked;
+        }
+
+        $orgId = $request->attributes->get('org_id');
+        $days = max(1, min(365, (int) $request->input('days', 30)));
+        $startDate = now()->subDays($days)->startOfDay();
+
+        // Total quantity sold from finalized invoices in the period
+        $totalSold = (int) DB::table('invoice_lines')
+            ->join('invoices', 'invoice_lines.invoice_id', '=', 'invoices.id')
+            ->where('invoices.org_id', $orgId)
+            ->whereIn('invoices.status', ['unpaid', 'paid'])
+            ->where('invoices.created_at', '>=', $startDate)
+            ->sum('invoice_lines.qty');
+
+        // Current total stock (ending inventory)
+        $endingStock = (int) DB::table('inventory')
+            ->where('org_id', $orgId)
+            ->sum('qty_on_hand');
+
+        // Beginning stock = ending stock + what was sold in the period
+        $beginningStock = $endingStock + $totalSold;
+
+        // Average inventory = (beginning + ending) / 2
+        $avgInventory = ($beginningStock + $endingStock) / 2;
+
+        // Turnover = total sold / average inventory
+        $turnover = $avgInventory > 0 ? round($totalSold / $avgInventory, 2) : 0;
+
+        return response()->json([
+            'turnover' => $turnover,
+            'total_sold' => $totalSold,
+            'beginning_stock' => $beginningStock,
+            'ending_stock' => $endingStock,
+            'avg_inventory' => round($avgInventory, 1),
+            'days' => $days,
+        ]);
+    }
 }

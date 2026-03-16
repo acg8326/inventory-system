@@ -521,6 +521,11 @@ class ApiService {
     return response.data
   }
 
+  async getInventoryTurnover(params = {}) {
+    const response = await apiClient.get('/reports/inventory-turnover', { params })
+    return response.data
+  }
+
   async getTopSales(params = {}) {
     const response = await apiClient.get('/reports/top-sales', { params })
     return response.data

@@ -160,6 +160,7 @@ Route::middleware(['auth:sanctum', 'load.org.settings', 'check.subscription'])->
         Route::get('/products-top', [ReportsController::class, 'productsTop']);
         Route::get('/customers-insights', [ReportsController::class, 'customersInsights']);
         Route::get('/revenue-summary', [ReportsController::class, 'revenueSummary']);
+        Route::get('/inventory-turnover', [ReportsController::class, 'inventoryTurnover']);
     });
 
     // Invoice Templates (Growth+ feature)
