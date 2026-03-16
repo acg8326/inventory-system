@@ -11,9 +11,8 @@ export function useTheme() {
     const saved = localStorage.getItem('gosevia-theme')
     if (saved === 'light' || saved === 'dark') {
       theme.value = saved
-    } else if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
-      theme.value = 'dark'
     }
+    // Default is 'light' — don't auto-detect browser dark mode
     applyTheme()
   }
 
