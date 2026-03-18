@@ -8,7 +8,9 @@
         $primaryColor = $template['primary_color'] ?? '#000000';
         $secondaryColor = $template['secondary_color'] ?? '#000000';
         $accentColor = $template['accent_color'] ?? '#000000';
-        $fontFamily = $template['font_family'] ?? 'DejaVu Sans, Arial, sans-serif';
+        // Always include DejaVu Sans as fallback - it's the only DomPDF font with full currency symbol support (₱, €, £)
+        $rawFont = $template['font_family'] ?? 'DejaVu Sans, sans-serif';
+        $fontFamily = str_contains($rawFont, 'DejaVu Sans') ? $rawFont : $rawFont . ', DejaVu Sans';
         $headerBg = $template['header_bg'] ?? '#ffffff';
         $tableStyle = $template['table_style'] ?? 'bordered';
         $showLogo = $template['show_logo'] ?? false;
