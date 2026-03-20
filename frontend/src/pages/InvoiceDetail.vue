@@ -72,7 +72,7 @@
               <span class="info-value">
                 {{ formatDate(invoice.due_date) || 'Not set' }}
                 <button
-                  v-if="invoice.status === 'unpaid' || effectiveStatus === 'overdue'"
+                  v-if="invoice.status === 'draft' || invoice.status === 'unpaid' || effectiveStatus === 'overdue'"
                   class="due-date-edit-btn"
                   @click="startEditDueDate"
                   title="Edit due date"

@@ -904,9 +904,9 @@ class InvoiceController extends Controller
             return response()->json(['error' => 'Invoice not found'], 404);
         }
 
-        // Only unpaid or overdue invoices can have due date updated
-        if (! in_array($invoice->status, ['unpaid', 'overdue'])) {
-            return response()->json(['error' => 'Due date can only be updated on unpaid or overdue invoices'], 422);
+        // Only draft, unpaid or overdue invoices can have due date updated
+        if (! in_array($invoice->status, ['draft', 'unpaid', 'overdue'])) {
+            return response()->json(['error' => 'Due date can only be updated on draft, unpaid or overdue invoices'], 422);
         }
 
         $validated = $request->validate([
@@ -914,6 +914,23 @@ class InvoiceController extends Controller
         ]);
 
         $dueDate = $validated['due_date'];
+
+        // Draft invoices: just update the due date without changing status
+        if ($invoice->status === 'draft') {
+            DB::table('invoices')
+                ->where('id', $id)
+                ->update([
+                    'due_date' => $dueDate,
+                    'updated_at' => now(),
+                ]);
+
+            return response()->json([
+                'id' => $id,
+                'due_date' => $dueDate,
+                'effective_status' => 'draft',
+                'message' => 'Due date updated successfully',
+            ]);
+        }
 
         // Calculate new effective status and update DB status accordingly
         $effectiveStatus = 'unpaid';
