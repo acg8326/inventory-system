@@ -31,6 +31,9 @@ class Invoice extends Model
         'due_date',
         'terms',
         'notes',
+        'tagged_user_ids',
+        'assigned_by',
+        'internal_note',
         'subtotal',
         'discount_total',
         'tax_total',
@@ -48,6 +51,7 @@ class Invoice extends Model
             'tax_total' => 'decimal:2',
             'grand_total' => 'decimal:2',
             'has_manual_pricing' => 'boolean',
+            'tagged_user_ids' => 'array',
         ];
     }
     
@@ -101,6 +105,13 @@ class Invoice extends Model
     public function client()
     {
         return $this->belongsTo(Client::class);
+    }
+
+    // Relationship: Invoice is assigned/tagged to multiple users
+    public function taggedUsers()
+    {
+        $ids = $this->tagged_user_ids ?? [];
+        return User::whereIn('id', $ids)->get();
     }
     
     // Relationship: Invoice has many invoice lines

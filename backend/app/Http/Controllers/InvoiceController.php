@@ -81,6 +81,18 @@ class InvoiceController extends Controller
                     $invoice->effective_status = $invoice->status;
                 }
 
+                // Include tagged users info (multi-user)
+                $ids = json_decode($invoice->tagged_user_ids ?? '[]', true) ?: [];
+                if (!empty($ids)) {
+                    $invoice->tagged_users = DB::table('users')
+                        ->whereIn('id', $ids)
+                        ->select('id', 'name', 'email')
+                        ->get()
+                        ->all();
+                } else {
+                    $invoice->tagged_users = [];
+                }
+
                 return $invoice;
             });
 
@@ -190,6 +202,9 @@ class InvoiceController extends Controller
             'due_date' => 'nullable|date|after_or_equal:invoice_date',
             'terms' => 'nullable|string|in:due_on_receipt,net_7,net_15,net_30,net_60,custom',
             'notes' => 'nullable|string|max:1000',
+            'tagged_user_ids' => 'nullable|array',
+            'tagged_user_ids.*' => 'integer|exists:users,id',
+            'internal_note' => 'nullable|string|max:2000',
 
             // Line items (must have at least one)
             'lines' => 'required|array|min:1',
@@ -284,6 +299,9 @@ class InvoiceController extends Controller
             'due_date' => $dueDate,
             'terms' => $data['terms'] ?? 'net_30',
             'notes' => $data['notes'] ?? null,
+            'tagged_user_ids' => !empty($data['tagged_user_ids']) ? json_encode(array_map('intval', $data['tagged_user_ids'])) : null,
+            'assigned_by' => !empty($data['tagged_user_ids']) ? $request->user()->id : null,
+            'internal_note' => $data['internal_note'] ?? null,
 
             // Calculated totals
             'subtotal' => $totals['subtotal'],
@@ -311,6 +329,25 @@ class InvoiceController extends Controller
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+        }
+
+        // Notify tagged users
+        if (!empty($data['tagged_user_ids'])) {
+            try {
+                $inv = DB::table('invoices')->where('id', $invoiceId)->first();
+                foreach ($data['tagged_user_ids'] as $taggedId) {
+                    $taggedUser = \App\Models\User::find($taggedId);
+                    if ($taggedUser) {
+                        $taggedUser->notify(new \App\Notifications\InvoiceTaggedNotification(
+                            $inv,
+                            $request->user(),
+                            $data['internal_note'] ?? null
+                        ));
+                    }
+                }
+            } catch (\Exception $e) {
+                \Log::warning('Failed to send invoice tag notification: ' . $e->getMessage());
+            }
         }
 
         return response()->json([
@@ -605,6 +642,18 @@ class InvoiceController extends Controller
         $invoiceData = (array) $invoice;
         $invoiceData['lines'] = $lines;
 
+        // Include tagged users info (multi-user)
+        $ids = json_decode($invoice->tagged_user_ids ?? '[]', true) ?: [];
+        if (!empty($ids)) {
+            $invoiceData['tagged_users'] = DB::table('users')
+                ->whereIn('id', $ids)
+                ->select('id', 'name', 'email')
+                ->get()
+                ->all();
+        } else {
+            $invoiceData['tagged_users'] = [];
+        }
+
         return response()->json($invoiceData);
     }
 
@@ -630,8 +679,10 @@ class InvoiceController extends Controller
             return response()->json(['error' => 'Invoice not found'], 404);
         }
 
-        // Paid invoices cannot be edited
-        if ($invoice->status === 'paid') {
+        // Paid invoices cannot be edited (except assignment/notes)
+        $isAssignOnly = !$request->has('lines') && !$request->has('status')
+            && ($request->has('tagged_user_ids') || $request->has('internal_note'));
+        if ($invoice->status === 'paid' && !$isAssignOnly) {
             return response()->json(['error' => 'Paid invoices cannot be edited'], 422);
         }
 
@@ -646,6 +697,9 @@ class InvoiceController extends Controller
             'lines.*.line_discount_type' => 'nullable|in:amount,percent',
             'lines.*.line_discount_value' => 'nullable|numeric|min:0',
             'lines.*.tax_rate' => 'nullable|numeric|min:0|max:100',
+            'tagged_user_ids' => 'sometimes|nullable|array',
+            'tagged_user_ids.*' => 'integer|exists:users,id',
+            'internal_note' => 'sometimes|nullable|string|max:2000',
         ]);
 
         // If lines are provided, update them and recalculate totals
@@ -740,6 +794,59 @@ class InvoiceController extends Controller
             DB::table('invoices')
                 ->where('id', $id)
                 ->update(['status' => $data['status'], 'updated_at' => now()]);
+        }
+
+        // Only the user who assigned can edit assignment/note
+        if (($request->has('tagged_user_ids') || $request->has('internal_note'))
+            && $invoice->assigned_by
+            && $invoice->assigned_by != $request->user()->id) {
+            return response()->json(['error' => 'Only the user who assigned this invoice can edit the assignment.'], 403);
+        }
+
+        // Update tagged users and/or internal note
+        $tagFields = [];
+        if (array_key_exists('tagged_user_ids', $data)) {
+            $tagFields['tagged_user_ids'] = !empty($data['tagged_user_ids'])
+                ? json_encode(array_map('intval', $data['tagged_user_ids']))
+                : null;
+            // Track who assigned — set on first assignment, clear if unassigned
+            if (!empty($data['tagged_user_ids'])) {
+                $tagFields['assigned_by'] = $invoice->assigned_by ?? $request->user()->id;
+            } else {
+                $tagFields['assigned_by'] = null;
+            }
+        }
+        if (array_key_exists('internal_note', $data)) {
+            $tagFields['internal_note'] = $data['internal_note'];
+        }
+        if (!empty($tagFields)) {
+            $tagFields['updated_at'] = now();
+            DB::table('invoices')->where('id', $id)->update($tagFields);
+
+            // Notify newly tagged users (only users not previously tagged)
+            if (array_key_exists('tagged_user_ids', $data)) {
+                $oldIds = json_decode($invoice->tagged_user_ids ?? '[]', true) ?: [];
+                $newIds = $data['tagged_user_ids'] ?? [];
+                $addedIds = array_diff($newIds, $oldIds);
+
+                if (!empty($addedIds)) {
+                    try {
+                        $inv = DB::table('invoices')->where('id', $id)->first();
+                        foreach ($addedIds as $taggedId) {
+                            $taggedUser = \App\Models\User::find($taggedId);
+                            if ($taggedUser) {
+                                $taggedUser->notify(new \App\Notifications\InvoiceTaggedNotification(
+                                    $inv,
+                                    $request->user(),
+                                    $data['internal_note'] ?? $inv->internal_note ?? null
+                                ));
+                            }
+                        }
+                    } catch (\Exception $e) {
+                        \Log::warning('Failed to send invoice tag notification: ' . $e->getMessage());
+                    }
+                }
+            }
         }
 
         // Return updated invoice with lines

@@ -221,6 +221,7 @@
                 <th v-if="!isStaff">Amount</th>
                 <th>Invoice Date</th>
                 <th>Due Date</th>
+                <th>Assigned</th>
                 <th class="actions-th">Actions</th>
               </tr>
             </thead>
@@ -258,6 +259,68 @@
                     >
                       <svg width="12" height="12" viewBox="0 0 14 14" fill="none"><path d="M10.5 1.5l2 2-8.5 8.5H2v-2l8.5-8.5z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
                     </button>
+                  </template>
+                </td>
+                <td class="meta-cell assign-cell" @click.stop>
+                  <template v-if="editingAssignId === invoice.id">
+                    <div class="assign-popover" @click.stop>
+                      <div class="assign-popover-header">
+                        <span class="assign-popover-title">Assign &amp; Note</span>
+                        <button class="assign-popover-close" @click="editingAssignId = null">&times;</button>
+                      </div>
+                      <textarea
+                        v-model="assignNoteText"
+                        class="assign-note-input"
+                        placeholder="Add a note... type @ to tag users"
+                        rows="2"
+                        @input="handleAssignInput"
+                        @keydown.enter.ctrl="saveAssignment(invoice)"
+                        ref="assignInputRef"
+                      ></textarea>
+                      <div v-if="showAssignDropdown && filteredAssignUsers.length" class="assign-user-dropdown">
+                        <div
+                          v-for="user in filteredAssignUsers"
+                          :key="user.id"
+                          class="assign-user-option"
+                          @click="pickAssignUser(user)"
+                        >
+                          <span class="assign-user-avatar">{{ user.name.charAt(0).toUpperCase() }}</span>
+                          <span class="assign-user-name">{{ user.name }}</span>
+                        </div>
+                      </div>
+                      <div v-if="pickedAssignUsers.length" class="assign-picked-list">
+                        <div v-for="user in pickedAssignUsers" :key="user.id" class="assign-picked">
+                          <span class="assigned-avatar">{{ user.name.charAt(0).toUpperCase() }}</span>
+                          {{ user.name }}
+                          <button class="assign-picked-remove" @click="removeAssignUser(user.id)">&times;</button>
+                        </div>
+                      </div>
+                      <div class="assign-popover-footer">
+                        <span class="assign-hint">Ctrl+Enter to save</span>
+                        <button class="assign-save-btn" @click="saveAssignment(invoice)" :disabled="isSavingAssign">
+                          {{ isSavingAssign ? 'Saving...' : 'Save' }}
+                        </button>
+                      </div>
+                    </div>
+                  </template>
+                  <template v-else>
+                    <div
+                      class="assign-display"
+                      :class="{ 'assign-readonly': !canEditAssign(invoice) }"
+                      @click="canEditAssign(invoice) && startEditAssign(invoice)"
+                      :title="invoice.internal_note ? (invoice.internal_note + (!canEditAssign(invoice) ? ' (Only the assigner can edit)' : '')) : (!canEditAssign(invoice) ? 'Only the assigner can edit' : 'Click to assign')"
+                    >
+                      <template v-if="invoice.tagged_users && invoice.tagged_users.length">
+                        <div class="assigned-badges">
+                          <span v-for="user in invoice.tagged_users" :key="user.id" class="assigned-badge">
+                            <span class="assigned-avatar">{{ user.name.charAt(0).toUpperCase() }}</span>
+                            {{ user.name }}
+                          </span>
+                          <svg v-if="invoice.internal_note" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" class="note-indicator"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                        </div>
+                      </template>
+                      <span v-else class="assign-placeholder">+ Assign</span>
+                    </div>
                   </template>
                 </td>
                 <td>
@@ -673,7 +736,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, watch } from 'vue'
+import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import ApiService from '../services/api.js'
 import { useOrganizationStore } from '../stores/organization.js'
@@ -722,6 +785,31 @@ const selectedInvoiceForEmail = ref(null)
 // Due date editing (for final/overdue invoices)
 const editingDueDateId = ref(null)
 const editDueDateValue = ref('')
+
+// Inline assignment editing
+const orgUsers = ref([])
+const editingAssignId = ref(null)
+const assignNoteText = ref('')
+const pickedAssignUsers = ref([])
+const showAssignDropdown = ref(false)
+const assignSearchQuery = ref('')
+const isSavingAssign = ref(false)
+const assignInputRef = ref(null)
+
+const canEditAssign = (invoice) => {
+  // Anyone can assign if no one has assigned yet
+  if (!invoice.assigned_by) return true
+  // Only the original assigner can edit
+  return invoice.assigned_by === authStore.user?.id
+}
+
+const filteredAssignUsers = computed(() => {
+  const q = assignSearchQuery.value.toLowerCase()
+  const pickedIds = pickedAssignUsers.value.map(u => u.id)
+  return orgUsers.value.filter(u =>
+    !pickedIds.includes(u.id) && (!q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q))
+  )
+})
 
 // Import state
 const importStep = ref('upload')
@@ -817,8 +905,20 @@ onMounted(async () => {
   if (['draft', 'unpaid', 'paid', 'overdue'].includes(status)) {
     activeTab.value = status
   }
-  await Promise.all([loadInvoices(), loadClients(), loadProducts()])
+  await Promise.all([loadInvoices(), loadClients(), loadProducts(), loadOrgUsers()])
+
+  document.addEventListener('click', handleAssignOutsideClick)
 })
+
+onBeforeUnmount(() => {
+  document.removeEventListener('click', handleAssignOutsideClick)
+})
+
+function handleAssignOutsideClick(e) {
+  if (editingAssignId.value && !e.target.closest('.assign-popover') && !e.target.closest('.assign-display')) {
+    editingAssignId.value = null
+  }
+}
 
 // ── Methods ──
 const loadInvoices = async () => {
@@ -902,6 +1002,81 @@ const saveDueDate = async (invoice) => {
   } finally {
     isProcessing.value = false
     editingDueDateId.value = null
+  }
+}
+
+// Inline assignment
+const loadOrgUsers = async () => {
+  try {
+    const r = await ApiService.getUsers()
+    orgUsers.value = r?.users || r?.data || []
+  } catch (_) {}
+}
+
+const startEditAssign = (invoice) => {
+  editingAssignId.value = invoice.id
+  assignNoteText.value = invoice.internal_note || ''
+  pickedAssignUsers.value = invoice.tagged_users ? [...invoice.tagged_users] : []
+  showAssignDropdown.value = false
+  assignSearchQuery.value = ''
+}
+
+const handleAssignInput = (e) => {
+  const val = e.target.value
+  const lastAt = val.lastIndexOf('@')
+  if (lastAt !== -1) {
+    const afterAt = val.substring(lastAt + 1)
+    if (!afterAt.includes(' ') && afterAt.length <= 30) {
+      assignSearchQuery.value = afterAt
+      showAssignDropdown.value = true
+      return
+    }
+  }
+  showAssignDropdown.value = false
+}
+
+const pickAssignUser = (user) => {
+  if (!pickedAssignUsers.value.find(u => u.id === user.id)) {
+    pickedAssignUsers.value.push(user)
+  }
+  const lastAt = assignNoteText.value.lastIndexOf('@')
+  if (lastAt !== -1) {
+    assignNoteText.value = assignNoteText.value.substring(0, lastAt)
+  }
+  showAssignDropdown.value = false
+  assignSearchQuery.value = ''
+}
+
+const removeAssignUser = (userId) => {
+  pickedAssignUsers.value = pickedAssignUsers.value.filter(u => u.id !== userId)
+}
+
+const saveAssignment = async (invoice) => {
+  try {
+    isSavingAssign.value = true
+    const response = await ApiService.updateInvoice(invoice.id, {
+      tagged_user_ids: pickedAssignUsers.value.map(u => u.id),
+      internal_note: assignNoteText.value.trim() || null
+    })
+    if (response) {
+      const index = invoices.value.findIndex(inv => inv.id === invoice.id)
+      if (index !== -1) {
+        invoices.value[index] = {
+          ...invoices.value[index],
+          tagged_user_ids: pickedAssignUsers.value.map(u => u.id),
+          tagged_users: pickedAssignUsers.value.map(u => ({ id: u.id, name: u.name, email: u.email })),
+          internal_note: assignNoteText.value.trim() || null
+        }
+      }
+      successMessage.value = 'Assignment saved!'
+      setTimeout(() => { successMessage.value = '' }, 3000)
+    }
+  } catch (err) {
+    errorMessage.value = err.response?.data?.message || 'Failed to save assignment'
+    setTimeout(() => { errorMessage.value = '' }, 5000)
+  } finally {
+    isSavingAssign.value = false
+    editingAssignId.value = null
   }
 }
 
@@ -1517,6 +1692,197 @@ const formatCurrency = (value) => {
 .amount-cell { font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; }
 .actions-th { text-align: center; width: 1%; white-space: nowrap; }
 
+/* ─── Assigned Badge ─── */
+.assigned-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #1e40af;
+}
+.assigned-avatar {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #e8674a;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.text-muted { color: #cbd5e1; }
+
+/* ─── Inline Assignment Popover ─── */
+.assign-cell { position: relative; }
+.assign-display { cursor: pointer; min-width: 80px; }
+.assign-display:hover { opacity: 0.8; }
+.assign-display.assign-readonly { cursor: default; }
+.assign-display.assign-readonly:hover { opacity: 1; }
+.assign-placeholder {
+  color: #94a3b8;
+  font-size: 13px;
+  cursor: pointer;
+  border: 1px dashed #cbd5e1;
+  border-radius: 6px;
+  padding: 3px 10px;
+  display: inline-block;
+  transition: border-color 0.15s, color 0.15s;
+}
+.assign-placeholder:hover {
+  border-color: #e8674a;
+  color: #e8674a;
+}
+.assign-popover {
+  position: absolute;
+  top: -4px;
+  left: 0;
+  z-index: 100;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.14);
+  width: 300px;
+  padding: 12px;
+}
+.assign-popover-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.assign-popover-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+.assign-popover-close {
+  background: none;
+  border: none;
+  font-size: 18px;
+  color: #94a3b8;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0 2px;
+}
+.assign-popover-close:hover { color: #ef4444; }
+.assign-note-input {
+  width: 100%;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  resize: vertical;
+  min-height: 48px;
+  color: #0f172a;
+  background: #fff;
+  box-sizing: border-box;
+  transition: border-color 0.15s;
+}
+.assign-note-input:focus {
+  outline: none;
+  border-color: #e8674a;
+  box-shadow: 0 0 0 3px rgba(232, 103, 74, 0.1);
+}
+.assign-note-input::placeholder { color: #94a3b8; }
+.assign-user-dropdown {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  max-height: 150px;
+  overflow-y: auto;
+  margin-top: 4px;
+}
+.assign-user-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.1s;
+}
+.assign-user-option:hover { background: #f1f5f9; }
+.assign-user-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #e8674a;
+  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.assign-user-name { color: #0f172a; font-weight: 500; }
+.assign-picked {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  padding: 4px 10px 4px 4px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.assign-picked-remove {
+  background: none;
+  border: none;
+  color: #3b82f6;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+  padding: 0 2px;
+  margin-left: 4px;
+}
+.assign-picked-remove:hover { color: #dc2626; }
+.assign-popover-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid #f1f5f9;
+}
+.assign-hint { font-size: 11px; color: #94a3b8; }
+.assign-save-btn {
+  background: #e8674a;
+  color: #fff;
+  border: none;
+  border-radius: 6px;
+  padding: 5px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: 'DM Sans', sans-serif;
+  transition: background 0.15s;
+}
+.assign-save-btn:hover { background: #d4593e; }
+.assign-save-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.assign-picked-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.assigned-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+.note-indicator { margin-left: 2px; flex-shrink: 0; }
+
 /* ─── Status Badges ─── */
 .status-badge {
   display: inline-flex;
@@ -2117,6 +2483,23 @@ tr:hover .due-date-edit-btn { opacity: 1; }
   .chip { flex-shrink: 0; }
   .form-grid { grid-template-columns: 1fr; }
   .modal { max-width: calc(100vw - 2rem); }
+  .assign-popover {
+    position: fixed;
+    top: auto;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    width: auto;
+    max-height: 70vh;
+    overflow-y: auto;
+    z-index: 1000;
+    border-radius: 14px;
+    box-shadow: 0 -4px 24px rgba(0,0,0,0.18);
+  }
+  .assign-cell { position: static; }
+  .assigned-badges { gap: 3px; }
+  .assigned-badge { font-size: 12px; }
+  .assigned-avatar { width: 20px; height: 20px; font-size: 10px; }
 }
 @media (max-width: 480px) {
   .kpi-strip { grid-template-columns: 1fr; }
@@ -2126,6 +2509,11 @@ tr:hover .due-date-edit-btn { opacity: 1; }
   .data-table tbody td { padding: 10px 8px; font-size: 12px; }
   .filter-group { flex-direction: column; }
   .filter-input { min-width: auto; }
+  .assign-popover { left: 8px; right: 8px; bottom: 8px; padding: 10px; }
+  .assign-note-input { font-size: 14px; min-height: 44px; }
+  .assign-picked { font-size: 12px; padding: 3px 8px 3px 3px; }
+  .assign-user-avatar { width: 20px; height: 20px; font-size: 10px; }
+  .assign-user-option { padding: 6px 8px; font-size: 12px; }
 }
 
 </style>

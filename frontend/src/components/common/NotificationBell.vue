@@ -146,6 +146,10 @@ async function handleNotificationClick(notification) {
   const data = notification.data || {}
   if (data.type === 'low_stock' && data.inventory_id) {
     router.push('/inventory')
+  } else if (data.type === 'invoice_tagged' && data.invoice_id) {
+    router.push(`/invoices/${data.invoice_id}`)
+  } else if (data.type === 'invoice_overdue' && data.invoice_id) {
+    router.push(`/invoices/${data.invoice_id}`)
   }
 
   isOpen.value = false
@@ -192,6 +196,8 @@ function getIcon(data) {
   if (!data) return 'bi-bell'
   if (data.urgency === 'critical') return 'bi-exclamation-triangle-fill text-danger'
   if (data.type === 'low_stock') return 'bi-box-seam text-warning'
+  if (data.type === 'invoice_tagged') return 'bi-person-check text-primary'
+  if (data.type === 'invoice_overdue') return 'bi-receipt text-warning'
   return 'bi-bell text-info'
 }
 

@@ -24,7 +24,12 @@ return new class extends Migration
             $table->date('due_date')->nullable();
             $table->string('terms', 50)->nullable()->comment('Payment terms: net_7, net_15, net_30, net_60, due_on_receipt, custom');
             $table->text('notes')->nullable();
+            $table->json('tagged_user_ids')->nullable();
+            $table->unsignedBigInteger('assigned_by')->nullable();
+            $table->text('internal_note')->nullable();
             $table->timestamps();
+
+            $table->foreign('assigned_by')->references('id')->on('users')->nullOnDelete();
 
             $table->index(['org_id', 'client_id', 'status']);
             $table->index(['org_id', 'status', 'created_at']);

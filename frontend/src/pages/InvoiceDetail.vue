@@ -368,10 +368,12 @@ import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useRouter, useRoute, onBeforeRouteLeave } from 'vue-router'
 import ApiService from '../services/api.js'
 import { useOrganizationStore } from '../stores/organization.js'
+import { useAuthStore } from '../stores/auth.js'
 
 const router = useRouter()
 const route = useRoute()
 const orgStore = useOrganizationStore()
+const authStore = useAuthStore()
 
 const businessType = computed(() => orgStore.businessType || 'mixed')
 const itemLabel = computed(() => businessType.value === 'service' ? 'Service' : businessType.value === 'product' ? 'Product' : 'Item')
