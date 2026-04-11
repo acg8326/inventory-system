@@ -22,7 +22,7 @@
     <!-- Header Row -->
     <div class="detail-header">
       <div class="header-left">
-        <h1>Invoice #INV-{{ String(invoice?.id || '').padStart(4, '0') }}</h1>
+        <h1>Invoice #{{ invoice?.invoice_number || '' }}</h1>
         <span class="status-pill" :class="getStatusClass(invoice?.status)">
           {{ formatStatus(invoice?.status) }}
         </span>
@@ -294,7 +294,7 @@
           <button class="gs-modal-close" @click="closeEmailModal">&times;</button>
         </div>
         <div class="gs-modal-body">
-          <p class="modal-lead">Send Invoice #INV-{{ String(invoice?.id).padStart(4, '0') }} to the client via email.</p>
+          <p class="modal-lead">Send Invoice #{{ invoice?.invoice_number }} to the client via email.</p>
           <div class="form-group">
             <label>To</label>
             <input v-model="emailForm.to" type="email" class="form-input" :placeholder="clientEmail || 'Client email'" />

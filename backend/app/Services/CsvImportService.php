@@ -25,6 +25,9 @@ class CsvImportService
         $records = [];
         $headers = [];
         
+        // Strip UTF-8 BOM (Byte Order Mark) that Microsoft Excel commonly prepends to CSV files
+        $csvContent = preg_replace('/^\x{FEFF}/u', '', $csvContent);
+        
         // Split content into lines
         $lines = preg_split('/\r\n|\r|\n/', trim($csvContent));
         
@@ -778,32 +781,16 @@ class CsvImportService
     
     /**
      * Generate a unique invoice number for the organization
+     * Matches the same format as InvoiceController::store(): INV-XXXXXX
      */
     private function generateInvoiceNumber(int $orgId): string
     {
-        $prefix = 'INV';
-        $year = date('Y');
-        
-        // Get the last invoice number for this org
         $lastInvoice = DB::table('invoices')
             ->where('org_id', $orgId)
-            ->where('invoice_number', 'like', "{$prefix}-{$year}-%")
-            ->orderBy('invoice_number', 'desc')
+            ->orderByDesc('id')
             ->first();
         
-        if ($lastInvoice) {
-            // Extract number and increment
-            preg_match('/-(\d+)$/', $lastInvoice->invoice_number, $matches);
-            $nextNum = isset($matches[1]) ? ((int)$matches[1] + 1) : 1;
-        } else {
-            // Count existing invoices to start after them
-            $count = DB::table('invoices')
-                ->where('org_id', $orgId)
-                ->count();
-            $nextNum = $count + 1;
-        }
-        
-        return "{$prefix}-{$year}-" . str_pad($nextNum, 4, '0', STR_PAD_LEFT);
+        return 'INV-' . str_pad(($lastInvoice ? $lastInvoice->id + 1 : 1), 6, '0', STR_PAD_LEFT);
     }
     
     /**

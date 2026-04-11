@@ -228,7 +228,7 @@
             <tbody>
               <tr v-for="invoice in paginatedInvoices" :key="invoice.id" class="clickable-row" @click="viewInvoice(invoice)">
                 <td class="name-cell">
-                  <div>INV-{{ String(invoice.id).padStart(4, '0') }}</div>
+                  <div>{{ invoice.invoice_number }}</div>
                 </td>
                 <td class="meta-cell">{{ getClientName(invoice.client_id) }}</td>
                 <td>
@@ -483,7 +483,7 @@
             </button>
           </div>
           <div class="modal-body">
-            <p class="modal-lead">Send invoice #INV-{{ String(selectedInvoiceForEmail?.id).padStart(4, '0') }} to client</p>
+            <p class="modal-lead">Send invoice #{{ selectedInvoiceForEmail?.invoice_number }} to client</p>
             <form @submit.prevent="sendInvoiceEmail" class="form-grid email-form">
               <div class="field full">
                 <label for="emailTo">To *</label>
@@ -669,7 +669,7 @@
             </svg>
           </div>
           <h2>Mark as Paid</h2>
-          <p>Mark invoice <strong>#INV-{{ String(invoiceToMarkPaid?.id).padStart(4, '0') }}</strong> as paid for <strong>₱{{ formatCurrency(invoiceToMarkPaid?.grand_total) }}</strong>?</p>
+          <p>Mark invoice <strong>#{{ invoiceToMarkPaid?.invoice_number }}</strong> as paid for <strong>₱{{ formatCurrency(invoiceToMarkPaid?.grand_total) }}</strong>?</p>
           <div class="confirm-actions">
             <button class="modal-btn secondary" @click="showPaidConfirm = false">Cancel</button>
             <button class="modal-btn success" @click="executeMarkPaid">
@@ -696,7 +696,7 @@
             </svg>
           </div>
           <h2>Delete Invoice</h2>
-          <p>Are you sure you want to delete <strong>#INV-{{ String(invoiceToDelete?.id).padStart(4, '0') }}</strong>? This action cannot be undone.</p>
+          <p>Are you sure you want to delete <strong>#{{ invoiceToDelete?.invoice_number }}</strong>? This action cannot be undone.</p>
           <div class="confirm-actions">
             <button class="modal-btn secondary" @click="showDeleteConfirm = false">Cancel</button>
             <button class="modal-btn danger" @click="executeDelete">
@@ -847,7 +847,7 @@ const filteredInvoices = computed(() => {
     let searchMatch = true
     if (searchQuery.value) {
       const q = searchQuery.value.toLowerCase()
-      const invNum = 'INV-' + String(invoice.id).padStart(4, '0')
+      const invNum = invoice.invoice_number || ('INV-' + String(invoice.id).padStart(4, '0'))
       const clientName = getClientName(invoice.client_id)
       searchMatch =
         invNum.toLowerCase().includes(q) ||
