@@ -145,6 +145,11 @@ class ApiService {
     return response.data
   }
 
+  async getPublicPlans() {
+    const response = await apiClient.get('/plans/public')
+    return response.data
+  }
+
   async getCurrentPlan() {
     const response = await apiClient.get('/plans/current')
     return response.data

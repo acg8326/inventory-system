@@ -1,6 +1,6 @@
 # GoSevia — Invoice & Inventory Management Platform
 
-A multi-tenant SaaS for small businesses in the Philippines. Manage invoices, inventory, clients, and reports — all behind a subscription paywall powered by **Xendit**.
+A multi-tenant SaaS for small businesses in the Philippines. Manage invoices, inventory, clients, and reports — all behind a subscription paywall powered by **HitPay**.
 
 ---
 
@@ -11,7 +11,7 @@ A multi-tenant SaaS for small businesses in the Philippines. Manage invoices, in
 | **Backend** | PHP 8.2 · Laravel 12 · Sanctum 4 |
 | **Frontend** | Vue 3 · Vue Router 4 · Pinia · Vite · Bootstrap 5 |
 | **Database** | MySQL |
-| **Payments** | Xendit (PH — GCash, GrabPay, Maya, Credit Card) |
+| **Payments** | HitPay (PH/SEA — Cards, GCash, QR methods) |
 | **PDF** | DomPDF |
 | **Email** | ZeptoMail |
 
@@ -58,11 +58,12 @@ gosevia/
 ### Subscription & Billing
 - **14-day free trial** with Growth features for new accounts
 - **Two paid plans**: Basic (₱2,499/mo) and Growth (₱3,999/mo)
-- **Xendit integration** — hosted checkout, webhook confirmation, payment simulation (dev)
+- **HitPay integration** — hosted checkout, verify-payment fallback, webhook confirmation
 - **Plan gating** — features locked by plan tier (template editor, bulk import, enhanced reports, etc.)
 - **Subscription lifecycle** — trial → active → past_due → expired/cancelled
 
 See [docs/SUBSCRIPTION_BILLING.md](docs/SUBSCRIPTION_BILLING.md) for full payment flow and setup.
+See [backend/docs/HITPAY_WEBHOOK_GUIDE.md](backend/docs/HITPAY_WEBHOOK_GUIDE.md) for webhook retries, verification, and audit logging.
 
 ---
 
@@ -120,9 +121,18 @@ DB_PASSWORD=
 APP_URL=http://localhost:8000
 FRONTEND_URL=http://localhost:5173
 
-# Xendit (optional for local dev — empty = simulate mode)
-XENDIT_SECRET_KEY=
-XENDIT_WEBHOOK_VERIFICATION_TOKEN=
+# HitPay
+HITPAY_API_KEY=
+HITPAY_SALT=
+HITPAY_API_URL=https://api.sandbox.hit-pay.com
+HITPAY_CURRENCY=PHP
+HITPAY_PAYMENT_METHODS=
+HITPAY_SUCCESS_URL=http://localhost:5173/settings?payment=success
+HITPAY_FAILURE_URL=http://localhost:5173/settings?payment=failed
+
+# Plan pricing (in cents)
+BASIC_PLAN_PRICE=249900
+GROWTH_PLAN_PRICE=399900
 
 # Mail (ZeptoMail)
 MAIL_MAILER=smtp
@@ -232,7 +242,8 @@ Production crontab:
 
 | Service | Purpose |
 |---------|---------|
-| `XenditService` | Payment gateway — invoice creation, webhook verification |
+| `HitPayService` | Payment gateway — checkout creation, status verification, webhook verification |
+| `PaymentAuditService` | Records checkout/verify/webhook audit events for payment investigations |
 | `PlanService` | Plan tier lookups, feature gating |
 | `InvoiceCalcService` | Invoice total calculation |
 | `InvoicePdfService` | PDF generation (DomPDF) |
@@ -249,7 +260,8 @@ Production crontab:
 
 | File | Topic |
 |------|-------|
-| [docs/SUBSCRIPTION_BILLING.md](docs/SUBSCRIPTION_BILLING.md) | Plans, payment flow, Xendit setup, webhooks |
+| [docs/SUBSCRIPTION_BILLING.md](docs/SUBSCRIPTION_BILLING.md) | Plans, payment flow, HitPay setup, webhooks |
+| [backend/docs/HITPAY_WEBHOOK_GUIDE.md](backend/docs/HITPAY_WEBHOOK_GUIDE.md) | HitPay webhook behavior, retries, troubleshooting, audit logs |
 | [docs/ALERT_SYSTEM.md](docs/ALERT_SYSTEM.md) | Low stock + overdue alert architecture |
 | [docs/14-day-trial.md](docs/14-day-trial.md) | Trial features, limits, expiry flow |
 | [docs/QA_TEST_CASES.md](docs/QA_TEST_CASES.md) | Comprehensive QA test scenarios |
@@ -265,8 +277,10 @@ Production crontab:
 | `APP_KEY` | ✅ | `php artisan key:generate` |
 | `DB_DATABASE` | ✅ | MySQL database name |
 | `FRONTEND_URL` | ✅ | CORS + email links |
-| `XENDIT_SECRET_KEY` | ⬡ | Empty = simulate mode in dev |
-| `XENDIT_WEBHOOK_VERIFICATION_TOKEN` | ⬡ | Empty = auto-pass in dev |
+| `HITPAY_API_KEY` | ⬡ | Required for real checkout sessions |
+| `HITPAY_SALT` | ⬡ | Required for webhook signature verification |
+| `BASIC_PLAN_PRICE` | ✅ | Plan price in cents (`249900` = ₱2,499) |
+| `GROWTH_PLAN_PRICE` | ✅ | Plan price in cents (`399900` = ₱3,999) |
 | `ZEPTOMAIL_TOKEN` | ⬡ | For transactional emails |
 | `MAIL_FROM_ADDRESS` | ✅ | Sender address for all emails |
 
@@ -287,7 +301,7 @@ Production crontab:
 | `invoice_audit` | Invoice change log |
 | `invoice_email_log` | Sent email records |
 | `invoice_templates` | Template customization |
-| `payments` | Xendit payment records |
+| `payments` | HitPay payment records |
 | `service_usage_log` | Usage-based deductions |
 | `notifications` | In-app notifications |
 | `personal_access_tokens` | Sanctum tokens |

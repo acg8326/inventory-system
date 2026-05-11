@@ -43,11 +43,11 @@ return new class extends Migration
                 'upgrade',       // Plan upgrade
             ])->default('new');
             
-            // Provider details (Xendit)
-            $table->string('provider', 50)->default('xendit');
-            $table->string('checkout_session_id')->nullable();    // Xendit invoice ID
-            $table->string('payment_id')->nullable();             // Xendit payment ID
-            $table->string('payment_method')->nullable();         // card, gcash, grab_pay, paymaya
+            // Payment provider details
+            $table->string('provider', 50)->default('hitpay');
+            $table->string('checkout_session_id')->nullable();    // Provider checkout/invoice ID
+            $table->string('payment_id')->nullable();             // Provider payment transaction ID
+            $table->string('payment_method')->nullable();         // card, gcash, paynow_online, etc.
             
             // Upgrade proration
             $table->decimal('upgrade_credit', 10, 2)->default(0); // Credit from current plan on upgrade

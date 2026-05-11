@@ -562,7 +562,7 @@
                         @click="renewPlan = 'basic'"
                       >
                         <div class="plan-name">Basic</div>
-                        <div class="plan-price">₱2,499<span>/mo</span></div>
+                        <div class="plan-price">₱{{ formatPrice(availablePlans.basic?.price || 0) }}<span>/mo</span></div>
                         <ul>
                           <li>1 user</li>
                           <li>50 invoices/month</li>
@@ -576,7 +576,7 @@
                       >
                         <div class="popular-tag">Most Popular</div>
                         <div class="plan-name">Growth</div>
-                        <div class="plan-price">₱3,999<span>/mo</span></div>
+                        <div class="plan-price">₱{{ formatPrice(availablePlans.growth?.price || 0) }}<span>/mo</span></div>
                         <ul>
                           <li>Up to 5 users</li>
                           <li>Unlimited invoices</li>
@@ -653,7 +653,7 @@
 
                     <p class="payment-note">
                       <span class="lock-icon">🔒</span>
-                      Secure payment powered by Xendit. Supports GCash, GrabPay, Maya, and credit/debit cards.
+                      Secure payment powered by HitPay. Supports GCash, GrabPay, Maya, and credit/debit cards.
                     </p>
                   </div>
                 </div>
@@ -1802,7 +1802,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '../stores/auth.js'
 import { useOrganizationStore } from '../stores/organization.js'
 import ApiService from '../services/api.js'
-import { PLANS, PLAN_HIERARCHY, getPlanComparison, formatPlanPrice } from '../utils/plans.js'
+import { PLAN_HIERARCHY, getPlanComparison } from '../utils/plans.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -1968,7 +1968,7 @@ const userProfile = ref({
 const currentPlan = ref({
   slug: 'basic',
   name: 'Basic',
-  price: 2499,
+  price: 0,
   tagline: 'Core Tools',
   featureSummary: [
     'Inventory (single location)',
@@ -1994,20 +1994,30 @@ const planUsage = ref({
 
 const upgradeAvailable = ref(null)
 const planComparisonData = ref(null)
+const planCatalog = ref({})
 
 // Computed
 const availablePlans = computed(() => {
-  const plans = {}
-  for (const [slug, plan] of Object.entries(PLANS)) {
-    plans[slug] = {
-      name: plan.name,
-      price: plan.price,
-      tagline: plan.display.tagline,
-      highlight: plan.display.highlight,
-      featureSummary: plan.display.featureSummary
-    }
+  if (Object.keys(planCatalog.value).length > 0) {
+    return planCatalog.value
   }
-  return plans
+
+  return {
+    basic: {
+      name: 'Basic',
+      price: 0,
+      tagline: 'Core Tools',
+      highlight: false,
+      featureSummary: [],
+    },
+    growth: {
+      name: 'Growth',
+      price: 0,
+      tagline: 'Most Popular',
+      highlight: true,
+      featureSummary: [],
+    },
+  }
 })
 
 const canEditTemplates = computed(() => {
@@ -2415,8 +2425,7 @@ function getRenewTotal() {
   if (isUpgrade.value && upgradePreview.value) {
     return upgradePreview.value.subtotal
   }
-  const prices = { basic: 2499, growth: 3999 }
-  const base = prices[renewPlan.value] || 2499
+  const base = Number(availablePlans.value?.[renewPlan.value]?.price || 0)
   let total = base * renewMonths.value
   // Apply discount for longer periods
   if (renewMonths.value >= 12) total = Math.round(total * 0.9)
@@ -2473,10 +2482,10 @@ async function handleCheckout() {
         if (response.data.invoice_id) {
           localStorage.setItem('gosevia_pending_invoice', response.data.invoice_id)
         }
-        // Redirect to Xendit checkout page
+        // Redirect to HitPay checkout page
         window.location.href = response.data.checkout_url
       } else if (response.data.mode === 'manual') {
-        // Xendit not configured — show instructions
+        // HitPay not configured — show instructions
         showRenewModal.value = false
         showSuccessMessage(response.data.instructions || 'Please contact support to complete payment.')
       }
@@ -2515,15 +2524,36 @@ async function checkPaymentReturn() {
   // Check if user is returning from a payment checkout
   const urlParams = new URLSearchParams(window.location.search)
   const paymentStatus = urlParams.get('payment')
-  // Retrieve invoice ID stored before Xendit redirect
-  const invoiceId = localStorage.getItem('gosevia_pending_invoice')
+  const hitpayStatus = (urlParams.get('status') || '').toLowerCase()
+  const hitpayReference =
+    urlParams.get('reference') ||
+    urlParams.get('payment_request_id') ||
+    urlParams.get('invoice_id')
+
+  // Retrieve invoice ID stored before HitPay redirect, fallback to provider callback params.
+  const invoiceId = localStorage.getItem('gosevia_pending_invoice') || hitpayReference
+
+  const completedStatuses = ['paid', 'completed', 'succeeded', 'successful']
+  const failedStatuses = ['failed', 'cancelled', 'canceled', 'expired', 'error']
+  const isCompleted = completedStatuses.includes(hitpayStatus)
+  const isFailed = failedStatuses.includes(hitpayStatus)
+  const looksSuccessful = paymentStatus === 'success' || isCompleted
+  const looksFailed = paymentStatus === 'failed' || paymentStatus === 'cancelled' || isFailed
 
   // Always clear checkout-in-progress flag when returning from payment gateway
-  if (paymentStatus) {
+  if (paymentStatus || hitpayStatus) {
     orgStore.clearCheckoutInProgress()
   }
 
-  if (paymentStatus === 'success' && invoiceId) {
+  if (looksFailed) {
+    activeSection.value = 'billing'
+    localStorage.removeItem('gosevia_pending_invoice')
+    error.value = 'Payment was not completed. You can try again anytime.'
+    window.history.replaceState({}, '', window.location.pathname)
+    return
+  }
+
+  if (looksSuccessful && invoiceId) {
     activeSection.value = 'billing'
     localStorage.removeItem('gosevia_pending_invoice')
     try {
@@ -2535,24 +2565,22 @@ async function checkPaymentReturn() {
         await loadBillingHistory()
       } else if (response.data?.status === 'pending') {
         showSuccessMessage('Payment is being processed. Your subscription will be activated shortly.')
+      } else {
+        error.value = 'Payment is not completed yet. Please wait a moment and try refreshing this page.'
       }
     } catch (err) {
       console.error('Payment verification error:', err)
+      error.value = 'Unable to verify payment yet. Please refresh this page in a moment.'
     }
     // Clean URL parameters
     window.history.replaceState({}, '', window.location.pathname)
-  } else if (paymentStatus === 'success' && !invoiceId) {
-    // Xendit redirected but no stored invoice — just refresh status
+  } else if (looksSuccessful && !invoiceId) {
+    // A return without verifiable reference should not be treated as paid.
     activeSection.value = 'billing'
-    showSuccessMessage('Payment received! Refreshing your subscription status...')
+    error.value = 'Returned from payment page, but we could not verify the payment reference.'
     await orgStore.loadSubscriptionStatus()
     await orgStore.loadPlanData()
     await loadBillingHistory()
-    window.history.replaceState({}, '', window.location.pathname)
-  } else if (paymentStatus === 'failed' || paymentStatus === 'cancelled') {
-    activeSection.value = 'billing'
-    localStorage.removeItem('gosevia_pending_invoice')
-    error.value = 'Payment was not completed. You can try again anytime.'
     window.history.replaceState({}, '', window.location.pathname)
   }
 }
@@ -2560,7 +2588,7 @@ async function checkPaymentReturn() {
 function formatPaymentMethod(method) {
   if (!method) return '—'
   const methods = {
-    // Xendit payment method/channel names
+    // HitPay payment method/channel names
     'CREDIT_CARD': '💳 Credit Card',
     'DEBIT_CARD': '💳 Debit Card',
     'GCASH': 'GCash',
@@ -2587,8 +2615,11 @@ function formatDate(dateStr) {
 // Plan-related methods
 async function loadPlanData() {
   try {
-    // Try to load plan from API
-    const planResponse = await ApiService.getCurrentPlan()
+    // Load current plan + available plans for dynamic pricing
+    const [planResponse, plansResponse] = await Promise.all([
+      ApiService.getCurrentPlan(),
+      ApiService.getPlans(),
+    ])
     
     if (planResponse.success && planResponse.data) {
       const plan = planResponse.data.plan
@@ -2607,6 +2638,27 @@ async function loadPlanData() {
       if (planResponse.data.upgrade_available) {
         upgradeAvailable.value = planResponse.data.upgrade_available
       }
+    }
+
+    const plansList = Array.isArray(plansResponse?.data) ? plansResponse.data : []
+    if (plansList.length > 0) {
+      const catalog = {}
+      const dynamicPrices = {}
+
+      for (const plan of plansList) {
+        catalog[plan.slug] = {
+          name: plan.name,
+          price: Number(plan.price || 0),
+          tagline: plan.display?.tagline || '',
+          highlight: !!plan.display?.highlight,
+          featureSummary: plan.display?.feature_summary || [],
+        }
+        dynamicPrices[plan.slug] = Number(plan.price || 0)
+      }
+
+      planCatalog.value = catalog
+      planComparisonData.value = getPlanComparison(dynamicPrices)
+      return
     }
     
     // Load plan comparison
