@@ -16,7 +16,7 @@ export const useOrganizationStore = defineStore('organization', () => {
   const currentPlan = ref({
     slug: 'basic',
     name: 'Basic',
-    price: 2499,
+    price: 0,
     features: {},
     limits: { users: 1 }
   })

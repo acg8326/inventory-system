@@ -24,7 +24,7 @@ return [
         'basic' => [
             'name' => 'Basic',
             'slug' => 'basic',
-            'price' => 2499,
+            'price' => (int) env('BASIC_PLAN_PRICE', 0) / 100,
             'currency' => 'PHP',
             'billing_period' => 'monthly',
             'description' => 'Core tools for small businesses',
@@ -103,7 +103,7 @@ return [
         'growth' => [
             'name' => 'Growth',
             'slug' => 'growth',
-            'price' => 3999,
+            'price' => (int) env('GROWTH_PLAN_PRICE', 0) / 100,
             'currency' => 'PHP',
             'billing_period' => 'monthly',
             'description' => 'Everything in Basic, plus advanced features for growing teams',

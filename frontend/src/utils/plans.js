@@ -9,7 +9,7 @@ export const PLANS = {
   basic: {
     name: 'Basic',
     slug: 'basic',
-    price: 2499,
+    price: 0,
     currency: 'PHP',
     billingPeriod: 'monthly',
     description: 'Core tools for small businesses',
@@ -84,7 +84,7 @@ export const PLANS = {
   growth: {
     name: 'Growth',
     slug: 'growth',
-    price: 3999,
+    price: 0,
     currency: 'PHP',
     billingPeriod: 'monthly',
     description: 'Everything in Basic, plus advanced features for growing teams',
@@ -389,7 +389,7 @@ export function formatPlanPrice(price, currency = 'PHP') {
  * Get plan comparison data for display
  * @returns {object}
  */
-export function getPlanComparison() {
+export function getPlanComparison(planPrices = {}) {
   const featureList = [
     { key: 'inventoryManagement', label: 'Inventory Management', category: 'Core' },
     { key: 'clientManagement', label: 'Client Management', category: 'Core' },
@@ -410,9 +410,10 @@ export function getPlanComparison() {
 
   const plans = {}
   for (const [slug, plan] of Object.entries(PLANS)) {
+    const dynamicPrice = Number(planPrices[slug])
     plans[slug] = {
       name: plan.name,
-      price: plan.price,
+      price: Number.isNaN(dynamicPrice) ? 0 : dynamicPrice,
       currency: plan.currency,
       billingPeriod: plan.billingPeriod,
       tagline: plan.display.tagline,

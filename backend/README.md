@@ -11,7 +11,7 @@ The REST API powering GoSevia, built with Laravel 12 and Sanctum authentication.
 | **Framework** | Laravel 12 (PHP 8.2) |
 | **Auth** | Laravel Sanctum 4 (token-based) |
 | **Database** | MySQL |
-| **Payments** | Xendit (PH — GCash, GrabPay, Maya, Credit Card) |
+| **Payments** | HitPay (PH/SEA — Cards, GCash, QR methods) |
 | **PDF** | DomPDF |
 | **Email** | ZeptoMail (SMTP) |
 | **Queue** | Sync (default), database driver available |
@@ -45,7 +45,7 @@ API runs at **http://localhost:8000**
 | `Invoice` | `invoices` | Lifecycle: `draft` → `final` → `paid`/`overdue`. Dates, terms, notes, invoice number |
 | `InvoiceLine` | `invoice_lines` | Line items — catalog price, final price, discount (amount/percent), tax rate |
 | `InvoiceAudit` | `invoice_audit` | Change log for invoice edits (field, old value, new value) |
-| `Payment` | `payments` | Xendit payment records — status, type, method, period, checkout session |
+| `Payment` | `payments` | HitPay payment records — status, type, method, period, checkout session |
 | `ServiceUsageLog` | `service_usage_log` | Usage-based inventory deductions (client, product, quantity, date) |
 
 ---
@@ -77,7 +77,7 @@ API runs at **http://localhost:8000**
 
 | Service | Purpose |
 |---------|---------|
-| `XenditService` | Payment gateway — invoice creation, status check, webhook verification |
+| `HitPayService` | Payment gateway — payment request creation, status check, webhook verification |
 | `PlanService` | Plan tier lookups, feature gating, limit checks |
 | `InvoiceCalcService` | Invoice total calculation (subtotal, discount, tax, grand total) |
 | `InvoicePdfService` | PDF generation using DomPDF |
@@ -113,7 +113,7 @@ Configured in `bootstrap/app.php` (Laravel 12 style — no Kernel.php).
 | **Error Handling** | All catch blocks return generic error messages; raw exceptions are logged server-side via `Log::error()` |
 | **File Uploads** | SVG blocked from logo uploads to prevent XSS |
 | **No Debug Endpoints** | All test controllers, debug files, and simulation routes have been removed |
-| **Webhook Verification** | Xendit webhook token verified on every callback |
+| **Webhook Verification** | HitPay HMAC signature verified on every callback |
 
 ---
 
@@ -144,7 +144,7 @@ Configured in `bootstrap/app.php` (Laravel 12 style — no Kernel.php).
 | `InvoiceStatusMail` | Notifies about invoice status changes |
 | `LowStockAlertMail` | Daily low stock digest email to org admins |
 | `PasswordResetMail` | Password reset link email |
-| `PaymentConfirmationMail` | Payment receipt after successful Xendit payment |
+| `PaymentConfirmationMail` | Payment receipt after successful HitPay payment |
 | `TrialExpiringMail` | Trial expiry reminder (3 days & 1 day before) |
 | `TrialFunnelMail` | 8-step drip email funnel for trial users (welcome through post-expiry) |
 
@@ -213,7 +213,7 @@ php artisan plan:sync-features --org=1
 | File | Purpose |
 |------|---------|
 | `config/plans.php` | Plan definitions — prices, limits, features, gates, hierarchy |
-| `config/xendit.php` | Xendit API key, webhook token, payment methods, redirect URLs |
+| `config/hitpay.php` | HitPay API key, salt, payment methods, redirect URLs |
 | `config/cors.php` | CORS settings for frontend |
 | `config/sanctum.php` | Sanctum stateful domains |
 | `config/dompdf.php` | PDF generation settings |

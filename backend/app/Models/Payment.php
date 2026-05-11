@@ -58,6 +58,11 @@ class Payment extends Model
         return $this->belongsTo(Org::class);
     }
 
+    public function auditLogs()
+    {
+        return $this->hasMany(PaymentAuditLog::class);
+    }
+
     /*
     |--------------------------------------------------------------------------
     | Scopes

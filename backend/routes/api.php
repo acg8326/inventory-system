@@ -35,8 +35,9 @@ Route::post('/validate-invite-token', [AuthController::class, 'validateInviteTok
 Route::post('/setup-password', [AuthController::class, 'setupPassword']);
 Route::post('/check-org-name', [AuthController::class, 'checkOrgName']);
 Route::post('/check-email', [AuthController::class, 'checkEmail']);
+Route::get('/plans/public', [PlanController::class, 'index']);
 
-// Xendit webhook (server-to-server, no auth — verified by x-callback-token header)
+// HitPay webhook (server-to-server, no auth — verified by Hitpay-Signature header)
 Route::post('/subscription/webhook', [SubscriptionController::class, 'webhook']);
 
 // CSV Import Templates (public — no sensitive data, just column headers)

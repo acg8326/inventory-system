@@ -154,13 +154,13 @@
                                 @if(!empty($invoice['payment_method']))
                                 <tr>
                                     <td style="padding:4px 0;font-size:13px;color:#6b7280;width:140px;">Payment Method</td>
-                                    <td style="padding:4px 0;font-size:13px;color:#374151;font-weight:500;">{{ strtoupper(str_replace('_', ' ', $invoice['payment_method'])) }} (Processed via Xendit)</td>
+                                    <td style="padding:4px 0;font-size:13px;color:#374151;font-weight:500;">{{ strtoupper(str_replace('_', ' ', $invoice['payment_method'])) }} (Processed via HitPay)</td>
                                 </tr>
                                 @endif
-                                @if(!empty($invoice['xendit_reference']))
+                                @if(!empty($invoice['hitpay_reference']))
                                 <tr>
                                     <td style="padding:4px 0;font-size:13px;color:#6b7280;width:140px;">Transaction Ref</td>
-                                    <td style="padding:4px 0;font-size:13px;color:#374151;font-weight:500;font-family:monospace;font-size:11px;">{{ $invoice['xendit_reference'] }}</td>
+                                    <td style="padding:4px 0;font-size:13px;color:#374151;font-weight:500;font-family:monospace;font-size:11px;">{{ $invoice['hitpay_reference'] }}</td>
                                 </tr>
                                 @endif
                                 <tr>

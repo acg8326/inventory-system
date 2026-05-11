@@ -5,7 +5,8 @@ namespace App\Http\Controllers;
 use App\Mail\PaymentConfirmationMail;
 use App\Mail\SubscriptionInvoiceMail;
 use App\Models\Payment;
-use App\Services\XenditService;
+use App\Services\HitPayService;
+use App\Services\PaymentAuditService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -20,7 +21,7 @@ use Illuminate\Support\Facades\Mail;
  *
  * Handles subscription lifecycle:
  * - Status checks and trial management
- * - Invoice creation (Xendit)
+ * - Invoice creation (HitPay)
  * - Webhook handling for payment confirmation
  * - Billing history
  * - Plan upgrades and renewals
@@ -29,7 +30,7 @@ use Illuminate\Support\Facades\Mail;
 class SubscriptionController extends Controller
 {
     public function __construct(
-        private XenditService $xendit
+        private HitPayService $hitpay
     ) {}
 
     /*
@@ -159,7 +160,7 @@ class SubscriptionController extends Controller
                 'show_past_due_banner' => $isPastDue,
                 'show_expired_overlay' => $isExpired,
                 'urgency' => $this->getUrgencyLevel($daysRemaining),
-                'payment_configured' => $this->xendit->isConfigured(),
+                'payment_configured' => $this->hitpay->isConfigured(),
                 'last_payment' => $lastPayment ? [
                     'amount' => $lastPayment->formatted_amount,
                     'date' => $lastPayment->paid_at?->toDateString(),
@@ -319,7 +320,7 @@ class SubscriptionController extends Controller
     */
 
     /**
-     * Create a Xendit Invoice for subscription payment.
+     * Create a HitPay Invoice for subscription payment.
      */
     public function checkout(Request $request): JsonResponse
     {
@@ -356,27 +357,31 @@ class SubscriptionController extends Controller
             ->where('created_at', '>=', now()->subMinutes(5))
             ->first();
 
-        if ($recentPending && $recentPending->checkout_session_id && $this->xendit->isConfigured()) {
-            $existingInvoice = $this->xendit->getInvoice($recentPending->checkout_session_id);
-            if ($existingInvoice && in_array($existingInvoice['status'] ?? '', ['PENDING', 'UNPAID'])) {
+        if ($recentPending && $recentPending->checkout_session_id && $this->hitpay->isConfigured()) {
+            $existingInvoice = $this->hitpay->getInvoice($recentPending->checkout_session_id);
+            $existingStatus = strtolower((string) ($existingInvoice['status'] ?? ''));
+
+            if ($existingInvoice && in_array($existingStatus, ['pending', 'unpaid'])) {
+                PaymentAuditService::logApiCall($recentPending, $request, 200, 'checkout_created');
+
                 return response()->json([
                     'success' => true,
                     'data' => [
-                        'checkout_url' => $existingInvoice['invoice_url'] ?? null,
+                        'checkout_url' => $existingInvoice['url'] ?? $existingInvoice['invoice_url'] ?? null,
                         'invoice_id' => $recentPending->checkout_session_id,
                         'payment_id' => $recentPending->id,
                         'plan' => $plan,
                         'amount' => $recentPending->formatted_amount,
                         'months' => $months,
-                        'mode' => 'xendit',
+                        'mode' => 'hitpay',
                         'reused' => true,
                     ],
                 ]);
             }
         }
 
-        // Check if Xendit is configured
-        if (! $this->xendit->isConfigured()) {
+        // Check if HitPay is configured
+        if (! $this->hitpay->isConfigured()) {
             // Fallback: Create payment record in pending state and return instructions
             $planPrice = Config::get("plans.plans.{$plan}.price", 0);
             $upgradeCredit = 0;
@@ -416,6 +421,15 @@ class SubscriptionController extends Controller
                 'provider' => 'manual',
             ]);
 
+            PaymentAuditService::log($payment, 'checkout_created', [
+                'actor' => 'system',
+                'http_method' => $request->method(),
+                'http_status' => 200,
+                'client_ip' => $request->ip(),
+                'payment_method_requested' => 'manual',
+                'notes' => 'Manual fallback checkout created (gateway not configured).',
+            ]);
+
             return response()->json([
                 'success' => true,
                 'data' => [
@@ -423,13 +437,13 @@ class SubscriptionController extends Controller
                     'plan' => $plan,
                     'amount' => $payment->formatted_amount,
                     'mode' => 'manual',
-                    'instructions' => 'Xendit is not yet configured. Please contact support to complete your payment.',
+                    'instructions' => 'HitPay is not yet configured. Please contact support to complete your payment.',
                     'support_email' => 'support@gosevia.com',
                 ],
             ]);
         }
 
-        // Create Xendit invoice (with proration for upgrades)
+        // Create HitPay invoice (with proration for upgrades)
         $upgradeCredit = 0;
         $prorationMeta = [];
         if ($type === 'upgrade') {
@@ -445,7 +459,7 @@ class SubscriptionController extends Controller
             ];
         }
 
-        $result = $this->xendit->createInvoice($org, $plan, $months, $type, $prorationMeta, $type === 'upgrade' ? $proration : null);
+        $result = $this->hitpay->createInvoice($org, $plan, $months, $type, $prorationMeta, $type === 'upgrade' ? $proration : null);
 
         if (! $result['success']) {
             return response()->json([
@@ -455,7 +469,7 @@ class SubscriptionController extends Controller
             ], 500);
         }
 
-        // Create local payment record linked to Xendit invoice
+        // Create local payment record linked to HitPay invoice
         $planPrice = Config::get("plans.plans.{$plan}.price", 0);
         if ($type === 'upgrade' && isset($proration)) {
             $subtotal = $proration['subtotal'];
@@ -482,8 +496,19 @@ class SubscriptionController extends Controller
             'months' => $months,
             'status' => 'pending',
             'type' => $type,
-            'provider' => 'xendit',
+            'provider' => 'hitpay',
             'checkout_session_id' => $result['invoice_id'],
+        ]);
+
+        PaymentAuditService::log($payment, 'checkout_created', [
+            'actor' => 'system',
+            'http_method' => $request->method(),
+            'http_status' => 200,
+            'client_ip' => $request->ip(),
+            'hitpay_payment_id' => $result['invoice_id'] ?? null,
+            'payment_method_requested' => implode(',', (array) config('hitpay.payment_methods', [])),
+            'amount_expected' => (float) $payment->amount,
+            'notes' => 'Hosted checkout created via HitPay.',
         ]);
 
         return response()->json([
@@ -495,7 +520,7 @@ class SubscriptionController extends Controller
                 'plan' => $plan,
                 'amount' => $payment->formatted_amount,
                 'months' => $months,
-                'mode' => 'xendit',
+                'mode' => 'hitpay',
             ],
         ]);
     }
@@ -508,7 +533,7 @@ class SubscriptionController extends Controller
 
     /**
      * Verify a payment after client-side redirect.
-     * Called by frontend after returning from Xendit invoice page.
+     * Called by frontend after returning from HitPay invoice page.
      */
     public function verifyPayment(Request $request): JsonResponse
     {
@@ -533,6 +558,8 @@ class SubscriptionController extends Controller
 
         // If already processed, return current status
         if ($payment->status === 'paid') {
+            PaymentAuditService::logApiCall($payment, $request, 200, 'verification_checked');
+
             return response()->json([
                 'success' => true,
                 'data' => [
@@ -543,23 +570,30 @@ class SubscriptionController extends Controller
             ]);
         }
 
-        // Check with Xendit
-        if ($this->xendit->isConfigured()) {
-            $invoice = $this->xendit->getInvoice($invoiceId);
+        // Check with HitPay
+        if ($this->hitpay->isConfigured()) {
+            $invoice = $this->hitpay->getInvoice($invoiceId);
 
             if ($invoice) {
-                $invoiceStatus = $invoice['status'] ?? 'PENDING';
+                $invoiceStatus = strtolower((string) ($invoice['status'] ?? 'pending'));
 
-                if (in_array($invoiceStatus, ['PAID', 'SETTLED'])) {
+                if (in_array($invoiceStatus, ['completed', 'succeeded', 'paid'])) {
                     // Validate paid amount matches expected plan price
-                    $paidAmount = (float) ($invoice['paid_amount'] ?? $invoice['amount'] ?? 0);
+                    $paidAmount = (float) ($invoice['amount'] ?? 0);
                     $expectedAmount = (float) $payment->amount;
 
                     if ($expectedAmount > 0 && abs($paidAmount - $expectedAmount) > 1.00) {
-                        Log::warning('Xendit verify-payment: amount mismatch', [
+                        Log::warning('HitPay verify-payment: amount mismatch', [
                             'payment_id' => $payment->id,
                             'expected' => $expectedAmount,
                             'paid' => $paidAmount,
+                        ]);
+
+                        PaymentAuditService::logAmountMismatch($payment, $expectedAmount, $paidAmount, [
+                            'event_type' => 'verification_checked',
+                            'http_method' => $request->method(),
+                            'http_status' => 422,
+                            'client_ip' => $request->ip(),
                         ]);
 
                         return response()->json([
@@ -569,10 +603,21 @@ class SubscriptionController extends Controller
                     }
 
                     // Payment was made — process with DB lock to prevent race condition
-                    $xenditPaymentId = $invoice['payment_id'] ?? null;
-                    $paymentMethod = $invoice['payment_method'] ?? $invoice['payment_channel'] ?? null;
+                    $hitpayPaymentId = $invoice['id'] ?? null;
+                    $paymentMethod = $this->extractPaymentMethod($invoice);
 
-                    $this->safeActivateSubscription($payment, $xenditPaymentId, $paymentMethod);
+                    $this->safeActivateSubscription($payment, $hitpayPaymentId, $paymentMethod);
+
+                    PaymentAuditService::log($payment, 'verification_checked', [
+                        'actor' => 'user_verify',
+                        'http_method' => $request->method(),
+                        'http_status' => 200,
+                        'client_ip' => $request->ip(),
+                        'hitpay_payment_id' => $hitpayPaymentId,
+                        'payment_method_received' => $paymentMethod,
+                        'amount_received' => $paidAmount,
+                        'amount_expected' => $expectedAmount,
+                    ]);
 
                     return response()->json([
                         'success' => true,
@@ -584,16 +629,50 @@ class SubscriptionController extends Controller
                     ]);
                 }
 
-                if ($invoiceStatus === 'EXPIRED') {
+                if ($invoiceStatus === 'expired') {
                     $payment->markAsExpired();
+
+                    PaymentAuditService::log($payment, 'payment_expired', [
+                        'actor' => 'user_verify',
+                        'http_method' => $request->method(),
+                        'http_status' => 200,
+                        'client_ip' => $request->ip(),
+                        'notes' => 'Payment marked expired from verify-payment flow.',
+                    ]);
 
                     return response()->json([
                         'success' => true,
                         'data' => ['status' => 'expired'],
                     ]);
                 }
+
+                if (in_array($invoiceStatus, ['failed', 'canceled', 'cancelled'])) {
+                    $payment->markAsFailed();
+
+                    PaymentAuditService::log($payment, 'payment_failed', [
+                        'actor' => 'user_verify',
+                        'http_method' => $request->method(),
+                        'http_status' => 200,
+                        'client_ip' => $request->ip(),
+                        'error_code' => 'VERIFY_PAYMENT_FAILED',
+                        'error_message' => "HitPay invoice status was {$invoiceStatus}",
+                    ]);
+
+                    return response()->json([
+                        'success' => true,
+                        'data' => ['status' => 'failed'],
+                    ]);
+                }
             }
         }
+
+        PaymentAuditService::log($payment, 'verification_checked', [
+            'actor' => 'user_verify',
+            'http_method' => $request->method(),
+            'http_status' => 200,
+            'client_ip' => $request->ip(),
+            'notes' => 'Verify-payment called, payment still pending.',
+        ]);
 
         return response()->json([
             'success' => true,
@@ -606,157 +685,204 @@ class SubscriptionController extends Controller
 
     /*
     |--------------------------------------------------------------------------
-    | Webhook (Xendit server-to-server callback)
+    | Webhook (HitPay server-to-server callback)
     |--------------------------------------------------------------------------
     */
 
     /**
-     * Handle Xendit webhook (invoice callback).
-     * This endpoint is called by Xendit's servers (no auth required).
-     * Xendit sends an x-callback-token header for verification.
+     * Handle HitPay webhook callback.
+     * This endpoint is called by HitPay servers (no auth required).
      */
     public function webhook(Request $request): JsonResponse
     {
-        $callbackToken = $request->header('x-callback-token', '');
+        $rawPayload = $request->getContent();
+        $signature = $request->header('Hitpay-Signature', '');
+        $hitpayRequestId = $request->header('X-Request-Id') ?? $request->header('Hitpay-Request-Id');
 
-        // Verify webhook token
-        if (! $this->xendit->verifyWebhookToken($callbackToken)) {
-            Log::warning('Xendit webhook token verification failed');
+        if (! $signature || ! $this->hitpay->verifyWebhookToken($signature, $rawPayload)) {
+            Log::warning('HitPay webhook signature verification failed', [
+                'ip' => $request->ip(),
+                'has_signature' => (bool) $signature,
+                'request_id' => $hitpayRequestId,
+            ]);
 
-            return response()->json(['error' => 'Invalid callback token'], 403);
+            // Log signature failure for audit trail
+            PaymentAuditService::logSignatureVerification(
+                null,
+                $request,
+                false,
+                $signature,
+                '',
+                []
+            );
+
+            return response()->json(['error' => 'Invalid signature'], 403);
         }
 
-        Log::info('Xendit Webhook Full Payload', [
-            'body' => $request->all(),
+        $payload = $request->json()->all();
+        $eventName = $payload['type'] ?? $payload['event'] ?? null;
+
+        if (! $eventName) {
+            $eventObject = strtolower((string) $request->header('Hitpay-Event-Object', ''));
+            $eventType = strtolower((string) $request->header('Hitpay-Event-Type', ''));
+            $eventName = $eventObject && $eventType ? "{$eventObject}.{$eventType}" : null;
+        }
+
+        $paymentData = is_array($payload['data'] ?? null) ? $payload['data'] : $payload;
+        $paymentRequestId = $paymentData['id'] ?? $paymentData['payment_request_id'] ?? null;
+        $status = strtolower((string) ($paymentData['status'] ?? ''));
+
+        Log::info('HitPay Webhook Full Payload', [
+            'body' => $payload,
             'ip' => $request->ip(),
+            'event' => $eventName,
         ]);
 
-        // Xendit invoice callback payload is flat JSON
-        $invoiceId = $request->input('id');
-        $externalId = $request->input('external_id');
-        $status = $request->input('status');
-        $paidAmount = $request->input('paid_amount');
-        $paymentMethod = $request->input('payment_method');
-        $paymentChannel = $request->input('payment_channel');
-        $metadata = $request->input('metadata', []);
-
-        Log::info('Xendit webhook received', [
-            'invoice_id' => $invoiceId,
-            'external_id' => $externalId,
+        Log::info('HitPay webhook received', [
+            'payment_request_id' => $paymentRequestId,
             'status' => $status,
+            'event' => $eventName,
         ]);
 
-        if (! $invoiceId) {
-            return response()->json(['error' => 'Missing invoice ID'], 400);
+        if (! $paymentRequestId) {
+            Log::warning('HitPay webhook: missing payment request ID');
+            return response()->json(['error' => 'Missing payment request ID'], 400);
         }
 
-        switch ($status) {
-            case 'PAID':
-            case 'SETTLED':
-                $this->handleInvoicePaid($invoiceId, $externalId, $metadata, $paymentMethod, $paymentChannel);
-                break;
+        // Find the payment record associated with this HitPay invoice
+        $payment = Payment::where('checkout_session_id', $paymentRequestId)->first();
 
-            case 'EXPIRED':
-                $this->handleInvoiceExpired($invoiceId);
-                break;
+        // Log webhook received with full context
+        PaymentAuditService::logWebhook(
+            $payment,
+            $request,
+            'webhook_received',
+            $paymentData,
+            ['hitpay_request_id' => $hitpayRequestId]
+        );
 
-            case 'FAILED':
-                $this->handleInvoiceFailed($invoiceId);
-                break;
+        if (in_array($eventName, ['payment_request.completed', 'charge.created']) || in_array($status, ['completed', 'succeeded', 'paid'])) {
+            $this->handlePaymentCompleted($paymentRequestId, $payload);
+        } elseif (in_array($eventName, ['payment_request.failed']) || in_array($status, ['failed', 'error', 'canceled', 'cancelled'])) {
+            $this->handlePaymentFailed($paymentRequestId, $payload);
+        } elseif ($status === 'expired') {
+            $this->handleInvoiceExpired($paymentRequestId);
+        } else {
+            Log::info('HitPay webhook unhandled event', [
+                'event' => $eventName,
+                'status' => $status,
+                'payment_request_id' => $paymentRequestId,
+            ]);
 
-            default:
-                Log::info("Xendit unhandled invoice status: {$status}", ['invoice_id' => $invoiceId]);
+            if ($payment) {
+                PaymentAuditService::log($payment, 'webhook_processed', [
+                    'http_status' => 200,
+                    'notes' => "Unhandled event type: {$eventName} with status: {$status}",
+                ]);
+            }
         }
 
         return response()->json(['received' => true]);
     }
 
     /**
-     * Handle PAID/SETTLED invoice webhook from Xendit.
+     * Handle completed payment request webhook from HitPay.
      */
-    private function handleInvoicePaid(string $invoiceId, ?string $externalId, array $metadata, ?string $paymentMethod, ?string $paymentChannel): void
+    private function handlePaymentCompleted(string $invoiceId, array $payload): void
     {
-        // Find local payment by Xendit invoice ID (stored in checkout_session_id)
         $payment = Payment::where('checkout_session_id', $invoiceId)->first();
-        $xenditInvoice = null;
 
         if (! $payment) {
-            // Verify via Xendit API before trusting metadata — prevents forged webhook data
-            $xenditInvoice = $this->xendit->getInvoice($invoiceId);
-            if (! $xenditInvoice || ! in_array($xenditInvoice['status'] ?? '', ['PAID', 'SETTLED'])) {
-                Log::warning("Xendit webhook: no local payment and invoice verification failed for {$invoiceId}");
-                return;
-            }
-
-            $orgId = $metadata['org_id'] ?? null;
-            if (! $orgId) {
-                Log::warning("Xendit webhook: no org_id in metadata for invoice {$invoiceId}");
-                return;
-            }
-
-            // Use server-verified amount from Xendit, not metadata
-            $payment = Payment::create([
-                'org_id' => $orgId,
-                'plan' => $metadata['plan'] ?? 'basic',
-                'amount' => $xenditInvoice['amount'] ?? ($metadata['amount_pesos'] ?? 0),
-                'currency' => 'PHP',
-                'months' => $metadata['months'] ?? 1,
-                'status' => 'pending',
-                'type' => $metadata['type'] ?? 'new',
-                'provider' => 'xendit',
-                'checkout_session_id' => $invoiceId,
-            ]);
-
-            Log::warning("Xendit webhook: created fallback payment {$payment->id} for invoice {$invoiceId} (verified via API)");
+            Log::warning("HitPay webhook: payment not found for {$invoiceId}");
+            return;
         }
 
-        // Validate paid amount against local payment record
-        $expectedAmount = (float) $payment->amount;
-        $xenditInvoice = $xenditInvoice ?? $this->xendit->getInvoice($invoiceId);
-        $paidAmount = (float) ($xenditInvoice['paid_amount'] ?? $xenditInvoice['amount'] ?? 0);
-
-        if ($expectedAmount > 0 && abs($paidAmount - $expectedAmount) > 1.00) {
-            Log::warning('Xendit webhook: amount mismatch — activation blocked', [
+        if (! $payment->isPending()) {
+            // Log duplicate/already-processed webhook
+            PaymentAuditService::log($payment, 'webhook_processed', [
+                'notes' => 'Payment already processed, skipping reactivation',
+                'http_status' => 200,
+            ]);
+            Log::info('HitPay webhook: payment already processed, skipping', [
                 'payment_id' => $payment->id,
-                'expected' => $expectedAmount,
-                'paid' => $paidAmount,
-                'invoice_id' => $invoiceId,
+                'status' => $payment->status,
             ]);
             return;
         }
 
-        // Use DB lock to prevent double activation from concurrent webhook + verifyPayment
-        $method = $paymentMethod ?? $paymentChannel;
-        $this->safeActivateSubscription($payment, $invoiceId, $method);
+        $paymentData = is_array($payload['data'] ?? null) ? $payload['data'] : $payload;
+        $reportedAmount = (float) ($paymentData['amount'] ?? 0);
+        $expectedAmount = (float) $payment->amount;
 
-        Log::info('Xendit webhook: subscription activated', [
+        if ($expectedAmount > 0 && $reportedAmount > 0 && abs($reportedAmount - $expectedAmount) > 1.00) {
+            Log::warning('HitPay webhook: amount mismatch — activation blocked', [
+                'payment_id' => $payment->id,
+                'expected' => $expectedAmount,
+                'paid' => $reportedAmount,
+                'invoice_id' => $invoiceId,
+            ]);
+
+            // Log amount mismatch for investigation
+            PaymentAuditService::logAmountMismatch($payment, $expectedAmount, $reportedAmount, [
+                'event_type' => 'webhook_processed',
+                'notes' => 'Payment rejected due to amount mismatch',
+            ]);
+            return;
+        }
+
+        $method = $this->extractPaymentMethod($paymentData);
+        $this->safeActivateSubscription($payment, $paymentData['id'] ?? $invoiceId, $method);
+
+        Log::info('HitPay webhook: subscription activated', [
             'payment_id' => $payment->id,
             'org_id' => $payment->org_id,
             'plan' => $payment->plan,
         ]);
+
+        // Log successful activation
+        PaymentAuditService::log($payment, 'payment_activated', [
+            'http_status' => 200,
+            'payment_method_received' => $method,
+            'amount_received' => $reportedAmount,
+        ]);
     }
 
     /**
-     * Handle EXPIRED invoice webhook from Xendit.
+     * Handle EXPIRED invoice webhook from HitPay.
      */
     private function handleInvoiceExpired(string $invoiceId): void
     {
         $payment = Payment::where('checkout_session_id', $invoiceId)->first();
         if ($payment && $payment->isPending()) {
             $payment->markAsExpired();
-            Log::info("Xendit webhook: invoice {$invoiceId} expired, payment {$payment->id} marked as expired");
+
+            PaymentAuditService::log($payment, 'payment_expired', [
+                'http_status' => 200,
+            ]);
+
+            Log::info("HitPay webhook: invoice {$invoiceId} expired, payment {$payment->id} marked as expired");
         }
     }
 
     /**
-     * Handle FAILED invoice webhook from Xendit.
+     * Handle FAILED invoice webhook from HitPay.
      */
-    private function handleInvoiceFailed(string $invoiceId): void
+    private function handlePaymentFailed(string $invoiceId, array $payload): void
     {
         $payment = Payment::where('checkout_session_id', $invoiceId)->first();
         if ($payment && $payment->isPending()) {
             $payment->update(['status' => 'failed']);
-            Log::info("Xendit webhook: invoice {$invoiceId} failed, payment {$payment->id} marked as failed");
+
+            PaymentAuditService::log($payment, 'payment_failed', [
+                'http_status' => 200,
+                'error_code' => 'PAYMENT_FAILED',
+                'error_message' => 'Payment failed at HitPay',
+            ]);
+
+            Log::info('HitPay webhook: payment failed', [
+                'invoice_id' => $invoiceId,
+                'payment_id' => $payment->id,
+            ]);
         }
     }
 
@@ -776,8 +902,8 @@ class SubscriptionController extends Controller
             // Re-fetch with row lock to prevent concurrent activation
             $lockedPayment = Payment::where('id', $payment->id)->lockForUpdate()->first();
 
-            if (! $lockedPayment || $lockedPayment->status === 'paid') {
-                Log::info("Activation skipped: payment {$payment->id} already processed (lock check)");
+            if (! $lockedPayment || ! $lockedPayment->isPending()) {
+                Log::info("Activation skipped: payment {$payment->id} is not pending (lock check)");
                 return;
             }
 
@@ -902,7 +1028,7 @@ class SubscriptionController extends Controller
                         'total' => $totalAmount,
                         'payment_method' => $paymentMethod,
                         'payment_id' => $paymentId,
-                        'xendit_reference' => $payment->checkout_session_id,
+                        'hitpay_reference' => $payment->checkout_session_id,
                         'invoice_date' => now()->format('F j, Y'),
                         'period_start' => $periodStart->format('M d, Y'),
                         'period_end' => $periodEnd->format('M d, Y'),
@@ -1010,15 +1136,15 @@ class SubscriptionController extends Controller
         $org->subscription_status = 'cancelled';
         $org->save();
 
-        // Expire any pending checkout sessions (locally + on Xendit)
+        // Expire any pending checkout sessions (locally + on HitPay)
         $pendingPayments = Payment::where('org_id', $org->id)
             ->where('status', 'pending')
             ->get();
 
         foreach ($pendingPayments as $pendingPayment) {
-            // Expire the Xendit invoice remotely to prevent late payment reactivating subscription
-            if ($pendingPayment->checkout_session_id && $this->xendit->isConfigured()) {
-                $this->xendit->expireInvoice($pendingPayment->checkout_session_id);
+            // Expire the HitPay invoice remotely to prevent late payment reactivating subscription
+            if ($pendingPayment->checkout_session_id && $this->hitpay->isConfigured()) {
+                $this->hitpay->expireInvoice($pendingPayment->checkout_session_id);
             }
             $pendingPayment->update(['status' => 'expired']);
         }
@@ -1121,5 +1247,22 @@ class SubscriptionController extends Controller
         }
 
         return 'low';
+    }
+
+    private function extractPaymentMethod(array $payload): ?string
+    {
+        if (! empty($payload['payment_method'])) {
+            return (string) $payload['payment_method'];
+        }
+
+        if (! empty($payload['payment_provider']['charge']['method'])) {
+            return (string) $payload['payment_provider']['charge']['method'];
+        }
+
+        if (! empty($payload['payment_provider']['code'])) {
+            return (string) $payload['payment_provider']['code'];
+        }
+
+        return null;
     }
 }

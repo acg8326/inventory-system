@@ -407,7 +407,7 @@
                 </svg>
                 <div>
                   <strong>No credit card required.</strong>
-                  After 14 days, choose Basic (₱2,499/mo) or Growth (₱3,999/mo) to continue.
+                  {{ trialPricingCopy }}
                 </div>
               </div>
 
@@ -418,6 +418,18 @@
                   <span class="payment-amount">₱{{ selectedPlanDetails.price.toLocaleString() }}/mo</span>
                 </div>
                 <div class="payment-row muted">
+                  <span>Subtotal</span>
+                  <span>₱{{ formatPrice(paidPlanSubtotal) }}</span>
+                </div>
+                <div class="payment-row muted">
+                  <span>VAT ({{ vatRate }}%)</span>
+                  <span>₱{{ formatPrice(paidPlanVat) }}</span>
+                </div>
+                <div class="payment-row total-row">
+                  <span>Total to pay now</span>
+                  <span class="payment-amount">₱{{ formatPrice(paidPlanTotal) }}</span>
+                </div>
+                <div class="payment-row muted">
                   <span>Billed monthly</span>
                   <span>Cancel anytime</span>
                 </div>
@@ -426,7 +438,7 @@
                     <rect x="1" y="3" width="12" height="9" rx="1.5" stroke="currentColor" stroke-width="1.2"/>
                     <path d="M1 6h12" stroke="currentColor" stroke-width="1.2"/>
                   </svg>
-                  You'll be redirected to our secure Xendit payment page
+                  You'll be redirected to our secure HitPay payment page
                 </div>
               </div>
 
@@ -439,9 +451,9 @@
                 </button>
                 <button type="button" class="submit-btn flex-1"
                   :class="{ 'green-btn': form.selected_plan === 'trial' }"
-                  @click="confirmPlanAndRegister" :disabled="isLoading">
+                  @click="confirmPlanAndRegister" :disabled="isLoading || redirectingToCheckout">
                   <span v-if="isLoading" class="btn-spinner"></span>
-                  <template v-if="!isLoading">
+                  <template v-if="!isLoading && !redirectingToCheckout">
                     <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                       <path v-if="form.selected_plan === 'trial'" d="M8 2l1.5 3 3.5.5-2.5 2.5.5 3.5L8 10l-3 1.5.5-3.5L3 5.5l3.5-.5L8 2z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/>
                       <rect v-else x="3" y="7" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.3"/>
@@ -449,7 +461,8 @@
                     </svg>
                     {{ form.selected_plan === 'trial' ? 'Start Free Trial' : 'Create Account & Pay' }}
                   </template>
-                  <template v-else>Creating account...</template>
+                  <template v-else-if="isLoading">Creating account...</template>
+                  <template v-else>Redirecting to HitPay...</template>
                 </button>
               </div>
 
@@ -512,6 +525,7 @@ const checkingOrgName = ref(false)
 const checkingEmail = ref(false)
 const selectedPlanDetails = ref(null)
 const submitted = ref(false)
+const redirectingToCheckout = ref(false)
 
 const businessTypes = [
   { value: 'service', label: 'Service', icon: '🔧', desc: 'Consulting, repairs, freelance' },
@@ -519,7 +533,12 @@ const businessTypes = [
   { value: 'mixed', label: 'Mixed', icon: '⚡', desc: 'Both products & services' },
 ]
 
-const plans = {
+const defaultPlanPrices = {
+  basic: 0,
+  growth: 0,
+}
+
+const plans = ref({
   trial: {
     name: 'Free Trial', icon: '🎉', price: 0,
     features: ['Up to 5 User Accounts','Multiple Locations','Inventory Management',
@@ -527,24 +546,24 @@ const plans = {
       'Bulk CSV Import','Enhanced Reports & Export','Priority Support']
   },
   basic: {
-    name: 'Basic', icon: '🚀', price: 2499,
+    name: 'Basic', icon: '🚀', price: defaultPlanPrices.basic,
     features: ['1 User Account','Single Location','Inventory Management',
       'Client Management','Up to 50 Invoices/month','Standard Reports','Email Support']
   },
   growth: {
-    name: 'Growth', icon: '⚡', price: 3999,
+    name: 'Growth', icon: '⚡', price: defaultPlanPrices.growth,
     features: ['Up to 5 User Accounts','Multiple Locations','Everything in Basic',
       'Unlimited Invoices','Template Editor & Discounts','Bulk CSV Import',
       'Enhanced Reports & Export','Priority Support']
   }
-}
+})
 
-const paidPlans = [
-  { slug: 'basic', name: 'Basic', icon: '🚀', price: 2499, tagline: 'Perfect for solo operators', recommended: false,
+const paidPlans = ref([
+  { slug: 'basic', name: 'Basic', icon: '🚀', price: defaultPlanPrices.basic, tagline: 'Perfect for solo operators', recommended: false,
     features: ['1 User Account','Single Location','Inventory Management','Client Management','Up to 50 Invoices/mo','Standard Reports','Email Support'] },
-  { slug: 'growth', name: 'Growth', icon: '⚡', price: 3999, tagline: 'For growing teams', recommended: true,
+  { slug: 'growth', name: 'Growth', icon: '⚡', price: defaultPlanPrices.growth, tagline: 'For growing teams', recommended: true,
     features: ['Up to 5 Users','Multiple Locations','Everything in Basic','Unlimited Invoices','Template Editor','Bulk CSV Import','Enhanced Reports','Priority Support'] },
-]
+])
 
 const progressWidth = computed(() => `${(currentStep.value / 3) * 100}%`)
 
@@ -574,6 +593,30 @@ const passwordStrength = computed(() => {
 const passwordStrengthText = computed(() => {
   const t = ['', 'Weak', 'Fair', 'Good', 'Strong', 'Very Strong']
   return t[passwordStrength.value] || 'Very Weak'
+})
+
+const vatRate = 12
+const paidPlanSubtotal = computed(() =>
+  selectedPlanDetails.value && form.value.selected_plan !== 'trial'
+    ? selectedPlanDetails.value.price
+    : 0
+)
+const paidPlanVat = computed(() =>
+  selectedPlanDetails.value && form.value.selected_plan !== 'trial'
+    ? Number((paidPlanSubtotal.value * (vatRate / 100)).toFixed(2))
+    : 0
+)
+const paidPlanTotal = computed(() =>
+  selectedPlanDetails.value && form.value.selected_plan !== 'trial'
+    ? Number((paidPlanSubtotal.value + paidPlanVat.value).toFixed(2))
+    : 0
+)
+
+const trialPricingCopy = computed(() => {
+  const basic = Number(plans.value.basic?.price ?? defaultPlanPrices.basic)
+  const growth = Number(plans.value.growth?.price ?? defaultPlanPrices.growth)
+
+  return `After 14 days, choose Basic (₱${basic.toLocaleString()}/mo) or Growth (₱${growth.toLocaleString()}/mo) to continue.`
 })
 
 const isStepValid = computed(() => {
@@ -664,13 +707,47 @@ async function goToPlanSelection() {
 
 function selectPlan(slug) {
   form.value.selected_plan = slug
-  selectedPlanDetails.value = plans[slug]
+  selectedPlanDetails.value = plans.value[slug]
+}
+
+async function loadPlanPricing() {
+  try {
+    const response = await ApiService.getPublicPlans()
+    const apiPlans = Array.isArray(response?.data) ? response.data : []
+
+    if (apiPlans.length === 0) {
+      return
+    }
+
+    for (const apiPlan of apiPlans) {
+      const slug = apiPlan?.slug
+      const price = Number(apiPlan?.price)
+
+      if (!slug || Number.isNaN(price) || !plans.value[slug]) {
+        continue
+      }
+
+      plans.value[slug].price = price
+      paidPlans.value = paidPlans.value.map((plan) =>
+        plan.slug === slug ? { ...plan, price } : plan
+      )
+    }
+
+    if (selectedPlanDetails.value && form.value.selected_plan in plans.value) {
+      selectedPlanDetails.value = plans.value[form.value.selected_plan]
+    }
+  } catch (e) {
+    console.warn('Failed to load plan pricing from API, using defaults.', e)
+  }
 }
 
 async function confirmPlanAndRegister() {
+  if (isLoading.value || redirectingToCheckout.value) return
+
   submitted.value = true
   error.value = ''; errors.value = {}; success.value = ''
   isLoading.value = true
+  redirectingToCheckout.value = false
   try {
     // For paid plans, set checkout flag BEFORE registration so overlay never flashes
     if (form.value.selected_plan !== 'trial') {
@@ -691,6 +768,8 @@ async function confirmPlanAndRegister() {
           const checkout = await ApiService.checkoutSubscription(form.value.selected_plan)
           if (checkout.data?.checkout_url) {
             if (checkout.data?.invoice_id) localStorage.setItem('gosevia_pending_invoice', checkout.data.invoice_id)
+            redirectingToCheckout.value = true
+            isLoading.value = false
             setTimeout(() => { window.location.href = checkout.data.checkout_url }, 1000)
             return
           }
@@ -698,6 +777,7 @@ async function confirmPlanAndRegister() {
           console.error('Checkout failed:', e)
           // Checkout failed — clear the flag so overlay can show
           orgStore.clearCheckoutInProgress()
+          redirectingToCheckout.value = false
         }
       }
       success.value = 'Account created! Redirecting to dashboard...'
@@ -705,12 +785,18 @@ async function confirmPlanAndRegister() {
     } else {
       error.value = result.error
       orgStore.clearCheckoutInProgress()
+      redirectingToCheckout.value = false
     }
   } catch (e) {
     error.value = 'An unexpected error occurred. Please try again.'
     orgStore.clearCheckoutInProgress()
+    redirectingToCheckout.value = false
   }
-  finally { isLoading.value = false }
+  finally {
+    if (!redirectingToCheckout.value) {
+      isLoading.value = false
+    }
+  }
 }
 
 let orgNameTimeout = null
@@ -720,7 +806,17 @@ function handleOrgNameInput() {
   orgNameTimeout = setTimeout(() => { if (form.value.org_name) validateOrgName() }, 1000)
 }
 
-onMounted(() => document.getElementById('name')?.focus())
+onMounted(() => {
+  document.getElementById('name')?.focus()
+  loadPlanPricing()
+})
+
+function formatPrice(value) {
+  return Number(value || 0).toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })
+}
 
 </script>
 
@@ -863,7 +959,9 @@ onMounted(() => document.getElementById('name')?.focus())
 }
 
 .right-panel.full-width {
-  align-items: flex-start;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
   overflow-y: auto;
   padding: 40px 32px;
 }
@@ -1212,6 +1310,13 @@ onMounted(() => document.getElementById('name')?.focus())
 .payment-summary { padding: 16px 24px; border-bottom: 1px solid #f3f4f6; display: flex; flex-direction: column; gap: 8px; }
 .payment-row { display: flex; justify-content: space-between; font-size: 14px; color: #111827; }
 .payment-row.muted { font-size: 12px; color: #9ca3af; }
+.payment-row.total-row {
+  font-size: 13px;
+  font-weight: 700;
+  color: #111827;
+  padding-top: 4px;
+  border-top: 1px dashed #e5e7eb;
+}
 .payment-amount { font-weight: 700; }
 .payment-note { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #9ca3af; margin-top: 4px; }
 
@@ -1226,6 +1331,21 @@ onMounted(() => document.getElementById('name')?.focus())
   padding: 14px 24px;
   text-align: center;
   z-index: 20;
+}
+
+/* In plan step, footer should flow below content (no overlap on cards). */
+.right-panel.full-width .register-footer {
+  position: static;
+  padding: 16px 0 8px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.right-panel.full-width .register-footer-inner {
+  justify-content: center;
+  flex-direction: row;
+  gap: 8px;
 }
 .register-footer-inner {
   display: flex;
@@ -1291,5 +1411,9 @@ onMounted(() => document.getElementById('name')?.focus())
   .input-wrap input { font-size: 16px; }
   .register-footer-inner { flex-direction: column; gap: 6px; text-align: center; }
   .footer-dot { display: none; }
+
+  /* Keep legal links inline on payment step for centered checkout feel. */
+  .right-panel.full-width .register-footer-inner { flex-direction: row; gap: 8px; }
+  .right-panel.full-width .footer-dot { display: inline; }
 }
 </style>

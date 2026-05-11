@@ -34,7 +34,7 @@
               <div class="plan-body">
                 <div class="plan-top">
                   <span class="plan-name">Basic</span>
-                  <span class="plan-price">₱2,499<span class="plan-mo">/mo</span></span>
+                  <span class="plan-price">₱{{ formatPrice(planPrices.basic) }}<span class="plan-mo">/mo</span></span>
                 </div>
                 <p class="plan-desc">Core tools for small businesses</p>
               </div>
@@ -48,7 +48,7 @@
               <div class="plan-body">
                 <div class="plan-top">
                   <span class="plan-name">Growth</span>
-                  <span class="plan-price">₱3,999<span class="plan-mo">/mo</span></span>
+                  <span class="plan-price">₱{{ formatPrice(planPrices.growth) }}<span class="plan-mo">/mo</span></span>
                 </div>
                 <p class="plan-desc">Everything in Basic + advanced features</p>
               </div>
@@ -160,7 +160,7 @@
             </span>
           </button>
 
-          <p class="cta-note">Secure payment via Xendit · Cancel anytime</p>
+          <p class="cta-note">Secure payment via HitPay · Cancel anytime</p>
 
           <!-- Start trial option for pending users -->
           <button v-if="isPending" class="trial-link" @click="startTrial" :disabled="startingTrial">
@@ -182,7 +182,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useOrganizationStore } from '../../stores/organization.js'
 import { useAuthStore } from '../../stores/auth.js'
@@ -193,6 +193,7 @@ const authStore = useAuthStore()
 
 const selectedPlan = ref(orgStore.plan || 'growth')
 const subscribing = ref(false)
+const planPrices = ref({ basic: 0, growth: 0 })
 
 const isPending = computed(() => orgStore.subscription?.original_status === 'pending')
 const isCancelled = computed(() => orgStore.subscription?.original_status === 'cancelled')
@@ -201,6 +202,25 @@ const isExpiredFromPaid = computed(() => {
   return sub?.original_status === 'expired' && sub?.was_paid
 })
 const startingTrial = ref(false)
+
+function formatPrice(value) {
+  return Number(value || 0).toLocaleString()
+}
+
+async function loadPlanPrices() {
+  try {
+    const response = await ApiService.getPlans()
+    const plans = Array.isArray(response?.data) ? response.data : []
+
+    for (const plan of plans) {
+      if (plan?.slug === 'basic' || plan?.slug === 'growth') {
+        planPrices.value[plan.slug] = Number(plan.price || 0)
+      }
+    }
+  } catch (error) {
+    console.warn('Failed to load overlay plan prices.', error)
+  }
+}
 
 async function startTrial() {
   startingTrial.value = true
@@ -246,10 +266,10 @@ async function subscribe() {
       if (response.data?.invoice_id) {
         localStorage.setItem('gosevia_pending_invoice', response.data.invoice_id)
       }
-      // Redirect to Xendit payment page
+      // Redirect to HitPay payment page
       window.location.href = response.data.checkout_url
     } else if (response.data?.mode === 'manual') {
-      // Xendit not configured yet
+      // HitPay not configured yet
       orgStore.clearCheckoutInProgress()
       alert(response.data.instructions || 'Please contact support to set up your subscription.')
       router.push('/settings')
@@ -271,6 +291,10 @@ async function logout() {
   await authStore.logout()
   router.push('/login')
 }
+
+onMounted(() => {
+  loadPlanPrices()
+})
 
 </script>
 
