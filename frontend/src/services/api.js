@@ -657,6 +657,99 @@ class ApiService {
     return response.data
   }
 
+  // ─── AI Assistant (chatbot) ───────────────────────────────────────────
+  async getChatConversations() {
+    const response = await apiClient.get('/chat')
+    return response.data
+  }
+
+  async getChatConversation(id) {
+    const response = await apiClient.get(`/chat/${id}`)
+    return response.data
+  }
+
+  async sendChatMessage(message, conversationId = null) {
+    // The assistant may run a tool loop on Opus — allow well beyond the
+    // default 30s client timeout for this one call.
+    const response = await apiClient.post(
+      '/chat',
+      { message, conversation_id: conversationId },
+      { timeout: 120000 }
+    )
+    return response.data
+  }
+
+  /**
+   * Streaming send over Server-Sent Events. Uses fetch (not EventSource) so we
+   * can POST a body and send the Bearer token. `handlers` may include
+   * onStart({conversation_id}), onStatus({text}), onDelta({text}),
+   * onDone({message_id}), onError({message}).
+   */
+  async streamChatMessage(message, conversationId = null, handlers = {}) {
+    const token = getAuthToken()
+    const res = await fetch(`${API_BASE_URL}/chat/stream`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'text/event-stream',
+        ...(token ? { Authorization: `Bearer ${token}` } : {})
+      },
+      body: JSON.stringify({ message, conversation_id: conversationId })
+    })
+
+    if (!res.ok || !res.body) {
+      let msg = 'Request failed'
+      try { msg = (await res.json()).error || msg } catch { /* non-JSON */ }
+      const err = new Error(msg)
+      err.status = res.status
+      throw err
+    }
+
+    const reader = res.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+
+      let sep
+      while ((sep = buffer.indexOf('\n\n')) !== -1) {
+        const frame = buffer.slice(0, sep)
+        buffer = buffer.slice(sep + 2)
+
+        let event = 'message'
+        let data = ''
+        for (const line of frame.split('\n')) {
+          if (line.startsWith('event:')) event = line.slice(6).trim()
+          else if (line.startsWith('data:')) data += line.slice(5).trim()
+        }
+        let payload = {}
+        try { payload = data ? JSON.parse(data) : {} } catch { /* ignore */ }
+
+        const map = {
+          start: handlers.onStart,
+          status: handlers.onStatus,
+          delta: handlers.onDelta,
+          done: handlers.onDone,
+          error: handlers.onError
+        }
+        map[event]?.(payload)
+      }
+    }
+  }
+
+  async deleteChatConversation(id) {
+    const response = await apiClient.delete(`/chat/${id}`)
+    return response.data
+  }
+
+  async getChatUsage() {
+    const response = await apiClient.get('/chat/usage')
+    return response.data
+  }
+
   // Generic API calls
   async get(endpoint, params = {}) {
     const response = await apiClient.get(endpoint, { params })

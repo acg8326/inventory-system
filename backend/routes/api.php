@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ChatController;
 use App\Http\Controllers\ClientController;
 use App\Http\Controllers\ImportController;
 use App\Http\Controllers\InventoryController;
@@ -213,5 +214,15 @@ Route::middleware(['auth:sanctum', 'load.org.settings', 'check.subscription'])->
         Route::get('/unread-count', [NotificationController::class, 'unreadCount']);
         Route::post('/{id}/read', [NotificationController::class, 'markAsRead']);
         Route::post('/read-all', [NotificationController::class, 'markAllAsRead']);
+    });
+
+    // AI Assistant (chatbot)
+    Route::prefix('chat')->group(function () {
+        Route::get('/', [ChatController::class, 'index']);
+        Route::get('/usage', [ChatController::class, 'usage']);
+        Route::post('/', [ChatController::class, 'send'])->middleware('throttle:20,1');
+        Route::post('/stream', [ChatController::class, 'stream'])->middleware('throttle:20,1');
+        Route::get('/{id}', [ChatController::class, 'show']);
+        Route::delete('/{id}', [ChatController::class, 'destroy']);
     });
 });

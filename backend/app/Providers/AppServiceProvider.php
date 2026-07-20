@@ -43,5 +43,9 @@ class AppServiceProvider extends ServiceProvider
             $limit = $request->user() ? 120 : 60;
             return Limit::perMinute($limit)->by($request->user()?->id ?: $request->ip());
         });
+
+        // Note: the AI assistant's send endpoint is rate-limited inline via
+        // `throttle:20,1` on its route (see routes/api.php) — 20 requests per
+        // minute per user — so it needs no named limiter here.
     }
 }

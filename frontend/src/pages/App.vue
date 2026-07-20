@@ -133,6 +133,9 @@
       <router-view v-else />
     </main>
 
+    <!-- AI Assistant (floating chatbot) — authenticated app pages only -->
+    <ChatWidget v-if="authStore.isAuthenticated && !hideNavbar" />
+
     <!-- Global Error Toast -->
     <div class="toast-container position-fixed bottom-0 end-0 p-3">
       <div 
@@ -166,6 +169,7 @@ import LoadingSpinner from '../components/common/LoadingSpinner.vue'
 import TrialBanner from '../components/common/TrialBanner.vue'
 import ExpiredTrialOverlay from '../components/common/ExpiredTrialOverlay.vue'
 import NotificationBell from '../components/common/NotificationBell.vue'
+import ChatWidget from '../components/common/ChatWidget.vue'
 import { getInitials, getAvatarColor } from '../utils/formatters.js'
 import { useTheme } from '../composables/useTheme.js'
 const router = useRouter()
